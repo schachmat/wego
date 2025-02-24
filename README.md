@@ -5,7 +5,7 @@
 ## Features
 
 * show forecast for 1 to 7 days
-* multiple backends: `openweathermap`, `weatherapi`, `open-meteo`, `smhi`, `yr.no`, `caiyun`, `worldweatheronline`, `pirateweather`, and `json`
+* multiple backends: `openweathermap`, `weatherapi`, `open-meteo`, `smhi`, `yr.no`, `caiyun`, `worldweatheronline`, `pirateweather`, `weatherxu`, and `json`
 * multiple frontends: `ascii-art-table` (default), `emoji`, `markdown`, and `json`
 * displayed info:
   * temperature range ([felt](https://en.wikipedia.org/wiki/Wind_chill) and measured)
@@ -141,6 +141,14 @@ __[Pirateweather](https://pirateweather.net/)__ — free API key available (requ
 backend=pirateweather.net
 location=40.71,-74.01
 pirateweather-api-key=YOUR_PIRATEWEATHER_API_KEY_HERE
+```
+
+__[WeatherXu](https://weatherxu.com/)__ — free API key available (requires lat,lon location):
+* [Sign up](https://weatherxu.com/register) for a free API key.
+```
+backend=weatherxu
+location=21.033333,105.849998
+weatherxu-api-key=YOUR_WEATHERXU_API_KEY_HERE
 ```
 
 __JSON file__ — read weather data from a local JSON file (useful for testing or offline use):
