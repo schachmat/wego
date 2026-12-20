@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"flag"
 	"os"
@@ -136,8 +137,8 @@ func TestResolveConfigPath(t *testing.T) {
 }
 
 func TestCacheFilePath(t *testing.T) {
-	p1 := cacheFilePath("owm", "40.748,-73.985", 3)
-	p2 := cacheFilePath("owm", "40.748,-73.985", 3)
+	p1 := cacheFilePath("owm", "40.748,-73.985", 3, "en")
+	p2 := cacheFilePath("owm", "40.748,-73.985", 3, "en")
 
 	if p1 != p2 {
 		t.Fatalf("expected deterministic path, got %q and %q", p1, p2)
@@ -150,15 +151,80 @@ func TestCacheFilePath(t *testing.T) {
 		t.Errorf("unexpected cache filename %q", base)
 	}
 
-	if cacheFilePath("openmeteo", "40.748,-73.985", 3) == p1 {
+	if cacheFilePath("openmeteo", "40.748,-73.985", 3, "en") == p1 {
 		t.Error("expected different path for different backend")
 	}
-	if cacheFilePath("owm", "52.52,13.405", 3) == p1 {
+	if cacheFilePath("owm", "52.52,13.405", 3, "en") == p1 {
 		t.Error("expected different path for different location")
 	}
-	if cacheFilePath("owm", "40.748,-73.985", 5) == p1 {
+	if cacheFilePath("owm", "40.748,-73.985", 5, "en") == p1 {
 		t.Error("expected different path for different numdays")
 	}
+	if cacheFilePath("owm", "40.748,-73.985", 3, "de") == p1 {
+		t.Error("expected different path for different lang")
+	}
+}
+
+func TestResolveLanguage(t *testing.T) {
+	tests := []struct {
+		name                   string
+		globalLang             string
+		backendLang            string
+		globalCLI, backendCLI  bool
+		wantUI, wantEffBackend string
+	}{
+		{"both empty", "", "", false, false, "en", ""},
+		{"global CLI only", "de", "", true, false, "de", "de"},
+		{"global config only", "fr", "", false, false, "fr", "fr"},
+		{"backend CLI only", "", "pt_br", false, true, "pt_br", "pt_br"},
+		{"backend config only", "", "es", false, false, "es", "es"},
+		{"global CLI and backend CLI", "de", "en", true, true, "de", "en"},
+		{"global CLI overrides backend config", "de", "en", true, false, "de", "de"},
+		{"backend CLI overrides global config", "de", "fr", false, true, "de", "fr"},
+		{"both in config backend wins for backend", "de", "fr", false, false, "de", "fr"},
+		{"clearing global CLI leaves backend empty", "", "", true, false, "en", ""},
+		{"clearing global CLI keeps backend config", "", "es", true, false, "es", "es"},
+		{"whitespace trimmed", " de ", " fr ", false, true, "de", "fr"},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			gotUI, gotBE := resolveLanguage(tc.globalLang, tc.backendLang, tc.globalCLI, tc.backendCLI)
+			if gotUI != tc.wantUI || gotBE != tc.wantEffBackend {
+				t.Errorf("resolveLanguage(%q, %q, %v, %v) = (%q, %q), want (%q, %q)",
+					tc.globalLang, tc.backendLang, tc.globalCLI, tc.backendCLI,
+					gotUI, gotBE, tc.wantUI, tc.wantEffBackend)
+			}
+		})
+	}
+}
+
+type fakeLangBackend struct {
+	lang       string
+	fetches    int
+	lastLang   string
+	returnData func(lang string) iface.Data
+}
+
+func (f *fakeLangBackend) Setup() {
+	flag.StringVar(&f.lang, "fake-lang", "", "fake backend lang")
+}
+
+func (f *fakeLangBackend) Lang() string        { return f.lang }
+func (f *fakeLangBackend) SetLang(lang string) { f.lang = lang }
+
+func (f *fakeLangBackend) Fetch(_ context.Context, _ string, _ int) (iface.Data, error) {
+	f.fetches++
+	f.lastLang = f.lang
+	if f.returnData != nil {
+		return f.returnData(f.lang), nil
+	}
+	temp := float32(20)
+	desc := "lang=" + f.lang
+	return iface.Data{
+		Location: "Fake City",
+		Current:  iface.Cond{Code: iface.CodeSunny, Desc: desc, TempC: &temp},
+	}, nil
 }
 
 func TestSaveAndLoadCache(t *testing.T) {
@@ -563,7 +629,7 @@ func TestMainCLI(t *testing.T) {
 		tmp := t.TempDir()
 		wegorc := filepath.Join(tmp, "wegorc")
 		fixture := writeCLIFixture(t, tmp)
-		cachePath := cacheFilePath("json", fixture, 3)
+		cachePath := cacheFilePath("json", fixture, 3, "")
 		t.Cleanup(func() { _ = os.Remove(cachePath) })
 
 		_, stderr, code := runWegoCLI(t, wegorc, "--backend", "json", "--frontend", "json", "--cache-ttl", "1h", "-l", fixture)
@@ -771,16 +837,135 @@ func TestMainCLI(t *testing.T) {
 		}
 	})
 
-	t.Run("--man includes unit override flags", func(t *testing.T) {
+	t.Run("--man includes unit override and lang flags", func(t *testing.T) {
 		wegorc := filepath.Join(t.TempDir(), "wegorc")
 		stdout, stderr, code := runWegoCLI(t, wegorc, "--man")
 		if code != 0 {
 			t.Fatalf("expected exit 0, got %d (stderr: %s)", code, stderr)
 		}
-		for _, flagName := range []string{"fB-temp-unit", "fB-wind-unit", "fB-dist-unit"} {
+		for _, flagName := range []string{"fB-temp-unit", "fB-wind-unit", "fB-dist-unit", "fB-lang"} {
 			if !strings.Contains(stdout, flagName) {
 				t.Errorf("expected man page to contain %q", flagName)
 			}
 		}
+	})
+
+	t.Run("global --lang and backend *-lang wiring", func(t *testing.T) {
+		fake := &fakeLangBackend{}
+		iface.AllBackends["fake"] = fake
+		t.Cleanup(func() { delete(iface.AllBackends, "fake") })
+
+		t.Run("--lang de sets both UI and backend", func(t *testing.T) {
+			wegorc := filepath.Join(t.TempDir(), "wegorc")
+			stdout, stderr, code := runWegoCLI(t, wegorc, "--backend", "fake", "--frontend", "md", "--cache-ttl", "0", "--lang", "de")
+			if code != 0 {
+				t.Fatalf("unexpected exit %d (stderr: %s)", code, stderr)
+			}
+			if !strings.Contains(stdout, "## Wetter für Fake City") || !strings.Contains(stdout, "lang=de") {
+				t.Errorf("unexpected output:\n%s", stdout)
+			}
+		})
+
+		t.Run("--lang de --fake-lang en splits UI and backend", func(t *testing.T) {
+			wegorc := filepath.Join(t.TempDir(), "wegorc")
+			stdout, stderr, code := runWegoCLI(t, wegorc, "--backend", "fake", "--frontend", "md", "--cache-ttl", "0", "--lang", "de", "--fake-lang", "en")
+			if code != 0 {
+				t.Fatalf("unexpected exit %d (stderr: %s)", code, stderr)
+			}
+			if !strings.Contains(stdout, "## Wetter für Fake City") || !strings.Contains(stdout, "lang=en") {
+				t.Errorf("unexpected output:\n%s", stdout)
+			}
+		})
+
+		t.Run("--fake-lang pt_br sets both UI and backend", func(t *testing.T) {
+			wegorc := filepath.Join(t.TempDir(), "wegorc")
+			stdout, stderr, code := runWegoCLI(t, wegorc, "--backend", "fake", "--frontend", "md", "--cache-ttl", "0", "--fake-lang", "pt_br")
+			if code != 0 {
+				t.Fatalf("unexpected exit %d (stderr: %s)", code, stderr)
+			}
+			if !strings.Contains(stdout, "## Tempo para Fake City") || !strings.Contains(stdout, "lang=pt_br") {
+				t.Errorf("unexpected output:\n%s", stdout)
+			}
+		})
+
+		t.Run("persisted fake-lang=en overridden by CLI --lang fr", func(t *testing.T) {
+			wegorc := filepath.Join(t.TempDir(), "wegorc")
+			if err := os.WriteFile(wegorc, []byte("fake-lang=en\n"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			stdout, stderr, code := runWegoCLI(t, wegorc, "--backend", "fake", "--frontend", "md", "--cache-ttl", "0", "--lang", "fr")
+			if code != 0 {
+				t.Fatalf("unexpected exit %d (stderr: %s)", code, stderr)
+			}
+			if !strings.Contains(stdout, "## Météo pour Fake City") || !strings.Contains(stdout, "lang=fr") {
+				t.Errorf("unexpected output:\n%s", stdout)
+			}
+		})
+
+		t.Run("persisted lang=de with empty fake-lang sets both", func(t *testing.T) {
+			wegorc := filepath.Join(t.TempDir(), "wegorc")
+			if err := os.WriteFile(wegorc, []byte("lang=de\nfake-lang=\n"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			stdout, stderr, code := runWegoCLI(t, wegorc, "--backend", "fake", "--frontend", "md", "--cache-ttl", "0")
+			if code != 0 {
+				t.Fatalf("unexpected exit %d (stderr: %s)", code, stderr)
+			}
+			if !strings.Contains(stdout, "## Wetter für Fake City") || !strings.Contains(stdout, "lang=de") {
+				t.Errorf("unexpected output:\n%s", stdout)
+			}
+		})
+
+		t.Run("persisted owm-lang does not leak into json backend UI", func(t *testing.T) {
+			tmp := t.TempDir()
+			wegorc := filepath.Join(tmp, "wegorc")
+			if err := os.WriteFile(wegorc, []byte("owm-lang=de\n"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			fixture := writeCLIFixture(t, tmp)
+			stdout, stderr, code := runWegoCLI(t, wegorc, "--backend", "json", "--frontend", "md", "--cache-ttl", "0", "-l", fixture)
+			if code != 0 {
+				t.Fatalf("unexpected exit %d (stderr: %s)", code, stderr)
+			}
+			if !strings.Contains(stdout, "## Weather for CLI Test City") {
+				t.Errorf("expected English UI header, got:\n%s", stdout)
+			}
+		})
+
+		t.Run("cache separates entries by backend language", func(t *testing.T) {
+			wegorc := filepath.Join(t.TempDir(), "wegorc")
+			loc := "cache-lang-test-city"
+			enCache := cacheFilePath("fake", loc, 3, "en")
+			deCache := cacheFilePath("fake", loc, 3, "de")
+			t.Cleanup(func() {
+				_ = os.Remove(enCache)
+				_ = os.Remove(deCache)
+			})
+			fake.fetches = 0
+
+			outEN, stderr, code := runWegoCLI(t, wegorc, "--backend", "fake", "--frontend", "md", "--cache-ttl", "1h", "-l", loc, "--lang", "en")
+			if code != 0 {
+				t.Fatalf("en run failed exit %d (stderr: %s)", code, stderr)
+			}
+			outDE, stderr, code := runWegoCLI(t, wegorc, "--backend", "fake", "--frontend", "md", "--cache-ttl", "1h", "-l", loc, "--lang", "de")
+			if code != 0 {
+				t.Fatalf("de run failed exit %d (stderr: %s)", code, stderr)
+			}
+			if fake.fetches != 2 {
+				t.Errorf("expected 2 fetches (separate cache entries), got %d", fake.fetches)
+			}
+			if !strings.Contains(outEN, "lang=en") || !strings.Contains(outDE, "lang=de") {
+				t.Errorf("unexpected cached outputs:\nEN:\n%s\nDE:\n%s", outEN, outDE)
+			}
+
+			// Second --lang de run should hit cache.
+			outDE2, stderr, code := runWegoCLI(t, wegorc, "--backend", "fake", "--frontend", "md", "--cache-ttl", "1h", "-l", loc, "--lang", "de")
+			if code != 0 {
+				t.Fatalf("second de run failed exit %d (stderr: %s)", code, stderr)
+			}
+			if fake.fetches != 2 || !strings.Contains(outDE2, "lang=de") {
+				t.Errorf("expected cache hit for second de run: fetches=%d out:\n%s", fake.fetches, outDE2)
+			}
+		})
 	})
 }

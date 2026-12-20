@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/schachmat/wego/iface"
@@ -173,9 +174,12 @@ var owmCodes = map[int]iface.WeatherCode{
 func (c *owmConfig) Setup() {
 	flag.StringVar(&c.apiKey, "owm-api-key", "", "owm backend: the api `KEY` to use")
 	flag.StringVar(&c.apiKeyFile, "owm-api-key-file", "", "owm backend: the path to a `FILE` containing the api key")
-	flag.StringVar(&c.lang, "owm-lang", "en", "owm backend: the `LANGUAGE` to request from OpenWeatherMap")
+	flag.StringVar(&c.lang, "owm-lang", "", "owm backend: the `LANGUAGE` to request from OpenWeatherMap (empty inherits --lang, default en)")
 	flag.BoolVar(&c.debug, "owm-debug", false, "owm backend: print raw requests and responses")
 }
+
+func (c *owmConfig) Lang() string        { return c.lang }
+func (c *owmConfig) SetLang(lang string) { c.lang = lang }
 
 func owmErrorResponseHandler(body []byte, safeURL string) error {
 	var resp owmErrorResponse
@@ -267,7 +271,11 @@ func (c *owmConfig) Fetch(ctx context.Context, location string, numdays int) (if
 	if base == "" {
 		base = owmDefaultURI
 	}
-	resp, err := c.fetch(ctx, fmt.Sprintf(base, locParam, apiKey, url.QueryEscape(c.lang)), apiKey)
+	lang := strings.TrimSpace(c.lang)
+	if lang == "" {
+		lang = "en"
+	}
+	resp, err := c.fetch(ctx, fmt.Sprintf(base, locParam, apiKey, url.QueryEscape(lang)), apiKey)
 	if err != nil {
 		return iface.Data{}, err
 	}

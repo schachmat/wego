@@ -554,7 +554,7 @@ func TestFrontendFlagsRegistered(t *testing.T) {
 	(&mdConfig{}).Setup()
 	(&jsonConfig{}).Setup()
 
-	for _, name := range []string{"monochrome", "lang", "dual-temp", "aat-coords", "aat-compact", "md-coords", "json-no-indent"} {
+	for _, name := range []string{"monochrome", "dual-temp", "aat-coords", "aat-compact", "md-coords", "json-no-indent"} {
 		if flag.Lookup(name) == nil {
 			t.Errorf("expected flag %q to be registered", name)
 		}

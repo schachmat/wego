@@ -18,8 +18,8 @@ type cacheEntry struct {
 	Data    iface.Data `json:"data"`
 }
 
-func cacheFilePath(backend, location string, numdays int) string {
-	key := fmt.Sprintf("%s|%s|%d", backend, location, numdays)
+func cacheFilePath(backend, location string, numdays int, lang string) string {
+	key := fmt.Sprintf("%s|%s|%d|%s", backend, location, numdays, lang)
 	hash := sha256.Sum256([]byte(key))
 	return filepath.Join(os.TempDir(), fmt.Sprintf("wego-cache-%x.json", hash))
 }

@@ -150,9 +150,12 @@ var weatherapiCodes = map[int]iface.WeatherCode{
 func (c *weatherapiConfig) Setup() {
 	flag.StringVar(&c.apiKey, "weatherapi-api-key", "", "weatherapi backend: the api `KEY` to use")
 	flag.StringVar(&c.apiKeyFile, "weatherapi-api-key-file", "", "weatherapi backend: the path to a `FILE` containing the api key")
-	flag.StringVar(&c.lang, "weatherapi-lang", "en", "weatherapi backend: the `LANGUAGE` to request from weatherapi")
+	flag.StringVar(&c.lang, "weatherapi-lang", "", "weatherapi backend: the `LANGUAGE` to request from weatherapi (empty inherits --lang, default en)")
 	flag.BoolVar(&c.debug, "weatherapi-debug", false, "weatherapi backend: print raw requests and responses")
 }
+
+func (c *weatherapiConfig) Lang() string        { return c.lang }
+func (c *weatherapiConfig) SetLang(lang string) { c.lang = lang }
 
 func (c *weatherapiConfig) fetch(ctx context.Context, apiURL, apiKey string) (*weatherapiResponse, error) {
 	var resp weatherapiResponse
@@ -310,7 +313,11 @@ func (c *weatherapiConfig) Fetch(ctx context.Context, location string, numdays i
 	if base == "" {
 		base = weatherapiDefaultURI
 	}
-	reqURL := fmt.Sprintf(base, apiKey, url.QueryEscape(location), strconv.Itoa(reqDays), url.QueryEscape(c.lang))
+	lang := strings.TrimSpace(c.lang)
+	if lang == "" {
+		lang = "en"
+	}
+	reqURL := fmt.Sprintf(base, apiKey, url.QueryEscape(location), strconv.Itoa(reqDays), url.QueryEscape(lang))
 	resp, err := c.fetch(ctx, reqURL, apiKey)
 	if err != nil {
 		return iface.Data{}, err

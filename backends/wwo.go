@@ -247,9 +247,12 @@ func wwoUnmarshalLang(body []byte, r *wwoResponse, lang string) error {
 func (c *wwoConfig) Setup() {
 	flag.StringVar(&c.apiKey, "wwo-api-key", "", "wwo backend: the api `KEY` to use")
 	flag.StringVar(&c.apiKeyFile, "wwo-api-key-file", "", "wwo backend: the path to a `FILE` containing the api key")
-	flag.StringVar(&c.language, "wwo-lang", "en", "wwo backend: the `LANGUAGE` to request from WorldWeatherOnline")
+	flag.StringVar(&c.language, "wwo-lang", "", "wwo backend: the `LANGUAGE` to request from WorldWeatherOnline (empty inherits --lang, default en)")
 	flag.BoolVar(&c.debug, "wwo-debug", false, "wwo backend: print raw requests and responses")
 }
+
+func (c *wwoConfig) Lang() string        { return c.language }
+func (c *wwoConfig) SetLang(lang string) { c.language = lang }
 
 func (c *wwoConfig) getCoordinatesFromAPI(ctx context.Context, queryParams []string, apiKey string, res chan *iface.LatLon) {
 	searchBase := c.searchBaseURL
