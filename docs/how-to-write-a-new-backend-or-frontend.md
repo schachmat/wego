@@ -39,7 +39,21 @@ func init() {
 }
 ```
 
-In the `github.com/schachmat/wego/iface` package you can find the type definitions and see that a frontend has to implement the two methods `Setup()` and `Render()`. In `init()`, the frontend has to register itself against wego to be usable.
+In the `github.com/schachmat/wego/iface` package you can find the current plugin interfaces:
+
+```go
+type Backend interface {
+	Setup()
+	Fetch(location string, numdays int) (Data, error)
+}
+
+type Frontend interface {
+	Setup()
+	Render(weather Data, unitSystem UnitSystem)
+}
+```
+
+A frontend has to implement `Setup()` and `Render(weather Data, unitSystem UnitSystem)`, and register itself in `init()` via `iface.AllFrontends["<name>"]` to be usable.
 
 ## Setup()
 
@@ -73,13 +87,16 @@ func (c *jsnConfig) Render(r iface.Data, unitSystem iface.UnitSystem) {
 		b, err = json.MarshalIndent(r, "", "\t")
 	}
 	if err != nil {
-		log.Fatal(err)
+		_, _ = fmt.Fprintf(os.Stderr, "json frontend: %v\n", err)
+		return
 	}
-	os.Stdout.Write(b)
+	if _, err := os.Stdout.Write(b); err != nil {
+		_, _ = fmt.Fprintf(os.Stderr, "json frontend: %v\n", err)
+	}
 }
 ```
 
-Note that it is ok to quit the program with `log.Fatal` if there is an error which cannot be gracefully ignored.
+Do not call `log.Fatal` or `os.Exit` from plugins. Backends **must** return errors from `Fetch` (wrapped with `%w`), and frontends should report errors gracefully to `os.Stderr` rather than terminating the process directly.
 
 ## The end result
 
@@ -91,7 +108,7 @@ package frontends
 import (
 	"encoding/json"
 	"flag"
-	"log"
+	"fmt"
 	"os"
 
 	"github.com/schachmat/wego/iface"
@@ -114,15 +131,86 @@ func (c *jsnConfig) Render(r iface.Data, unitSystem iface.UnitSystem) {
 		b, err = json.MarshalIndent(r, "", "\t")
 	}
 	if err != nil {
-		log.Fatal(err)
+		_, _ = fmt.Fprintf(os.Stderr, "json frontend: %v\n", err)
+		return
 	}
-	os.Stdout.Write(b)
+	if _, err := os.Stdout.Write(b); err != nil {
+		_, _ = fmt.Fprintf(os.Stderr, "json frontend: %v\n", err)
+	}
 }
 
 func init() {
 	iface.AllFrontends["json"] = &jsnConfig{}
 }
 ```
+
+## Writing a Backend
+
+Backends live under `backends/` and register themselves in `init()` via `iface.AllBackends["<name>"]`. They follow the same flag-prefixing convention as frontends:
+
+```go
+package backends
+
+import (
+	"flag"
+	"fmt"
+	"io"
+	"net/http"
+
+	"github.com/schachmat/wego/iface"
+)
+
+type exampleConfig struct {
+	apiKey     string
+	apiKeyFile string
+}
+
+func (c *exampleConfig) Setup() {
+	flag.StringVar(&c.apiKey, "example-api-key", "", "example backend: the api `KEY` to use")
+	flag.StringVar(&c.apiKeyFile, "example-api-key-file", "", "example backend: the path to a `FILE` containing the api key")
+}
+
+func (c *exampleConfig) Fetch(location string, numdays int) (iface.Data, error) {
+	key, err := ResolveAPIKey(c.apiKey, c.apiKeyFile)
+	if err != nil {
+		return iface.Data{}, err
+	}
+	if key == "" {
+		return iface.Data{}, fmt.Errorf("example: missing api key")
+	}
+
+	coords, displayName, err := ResolveLatLon(location)
+	if err != nil {
+		return iface.Data{}, fmt.Errorf("example: %w", err)
+	}
+
+	reqURL := fmt.Sprintf("https://api.example.com/weather?loc=%s&key=%s", coords, key)
+	res, err := httpClient.Get(reqURL)
+	if err != nil {
+		return iface.Data{}, fmt.Errorf("example: request failed: %s", RedactAPIKey(err.Error(), key))
+	}
+	defer func() { _ = res.Body.Close() }()
+
+	if res.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(io.LimitReader(res.Body, 512))
+		return iface.Data{}, fmt.Errorf("example: http status %d: %s", res.StatusCode, RedactAPIKey(string(body), key))
+	}
+
+	// Decode JSON, normalize to canonical iface.Cond units, and leave unknown
+	// optional pointer fields nil rather than fabricating zeros.
+	return iface.Data{Location: displayName}, nil
+}
+
+func init() {
+	iface.AllBackends["example"] = &exampleConfig{}
+}
+```
+
+Key requirements for backends:
+- **Return errors, never exit**: return wrapped errors (`%w`) from `Fetch` and never call `log.Fatal` or `os.Exit`.
+- **Use shared helpers**: resolve API keys with `ResolveAPIKey` and redact them in logs and errors with `RedactAPIKey` (`backends/apikey.go`), make requests with `httpClient` (`backends/httpclient.go`), and use `ResolveLatLon` (`backends/geocode.go`) when the upstream API requires `lat,lon`.
+- **Check HTTP status and close bodies**: verify non-2xx responses and always `defer func() { _ = res.Body.Close() }()`.
+- **Canonical units & optional pointers**: normalize `TempC`/`FeelsLikeC` to `°C`, `PrecipM` to `m/h`, `VisibleDistM` to `m`, and `WindspeedKmph`/`WindGustKmph` to `km/h`. Leave unknown `*float32`/`*int` fields `nil` instead of fabricating zeros.
 
 ## Next steps
 
