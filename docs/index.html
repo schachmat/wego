@@ -484,7 +484,7 @@ wego -b json -l weather.json --cache-ttl 0 -f json -jsn-no-indent</code></pre>
           <li><code>$WEGORC</code> environment variable (highest precedence).</li>
           <li><code>$XDG_CONFIG_HOME/wego/wegorc</code> (or OS equivalent via <code>os.UserConfigDir()</code>), if it already exists.</li>
           <li><code>$HOME/.wegorc</code> (legacy location for backward compatibility), if it already exists.</li>
-          <li>If none of the above exist, a new file is created at <code>$XDG_CONFIG_HOME/wego/wegorc</code> (for example, <code>~/.config/wego/wegorc</code> on Linux).</li>
+          <li>If none of the above exist, a new file is created at <code>$XDG_CONFIG_HOME/wego/wegorc</code> (for example, <code>~/.config/wego/wegorc</code> on Linux) with <code>0600</code> (owner read/write only) permissions.</li>
         </ol>
 
         <div class="builder js-only" id="config-builder">

@@ -85,6 +85,6 @@ go test -v ./...
 golangci-lint run   # CI uses golangci-lint v2.14 with only-new-issues: true
 ```
 
-- **Current test coverage**: Offline unit tests live in `main_test.go`, `aliases_test.go`, `iface/iface_test.go`, `frontends/frontends_test.go`, and `backends/*_test.go`. When adding or modifying logic, add focused unit tests that run completely offline (use `net/http/httptest` or JSON fixtures — never live weather API calls).
+- **Current test coverage**: Offline unit tests live in `main_test.go`, `config_test.go`, `aliases_test.go`, `iface/iface_test.go`, `frontends/frontends_test.go`, and `backends/*_test.go`. When adding or modifying logic, add focused unit tests that run completely offline (use `net/http/httptest` or JSON fixtures — never live weather API calls).
 - **Offline smoke testing**: Combine `--backend json` with a local `iface.Data` JSON fixture and `--cache-ttl 0` to verify frontends, unit systems, and `--monochrome` / `NO_COLOR` without API keys or network access. Also verify `wego --man` when changing flags.
 - **PRs**: Follow `.github/pull_request_template.md` (Motivation and Context, Description, Steps for Testing, Screenshots for UI/frontend changes).
