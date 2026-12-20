@@ -120,16 +120,26 @@ func (c *emojiConfig) printAstro(astro iface.Astro) {
 	}
 }
 
+func (c *emojiConfig) renderRow(rowSlots []iface.Cond) []string {
+	rows := make([]string, 2)
+	for i := range rows {
+		rows[i] = "│"
+	}
+	for _, s := range rowSlots {
+		rows = c.formatCond(rows, s, false)
+		for i := range rows {
+			rows[i] += "│"
+		}
+	}
+	return rows
+}
+
 func (c *emojiConfig) printDay(day iface.Day) (ret []string) {
 	desiredTimesOfDay := []time.Duration{
 		8 * time.Hour,
 		12 * time.Hour,
 		19 * time.Hour,
 		23 * time.Hour,
-	}
-	ret = make([]string, 5)
-	for i := range ret {
-		ret[i] = "│"
 	}
 
 	c.printAstro(day.Astronomy)
@@ -147,23 +157,60 @@ func (c *emojiConfig) printDay(day iface.Day) (ret []string) {
 		}
 	}
 
-	for _, s := range cols {
-		ret = c.formatCond(ret, s, false)
-		for i := range ret {
-			ret[i] = ret[i] + "│"
-		}
-	}
+	termWidth, _ := getTerminalWidth()
+	perRow := colsPerRow(15, termWidth)
 
-	dateFmt := "┤  " + day.Date.Format("Mon") + "  ├"
-	ret = append([]string{
-		"                            ┌───────┐ ",
-		"┌───────────────┬───────────" + dateFmt + "───────────┬───────────────┐",
-		"│    Morning    │    Noon   └───┬───┘ Evening   │     Night     │",
-		"├───────────────┼───────────────┼───────────────┼───────────────┤"},
-		ret...)
-	return append(ret,
-		"└───────────────┴───────────────┴───────────────┴───────────────┘",
-		" ")
+	dayName := day.Date.Format("Mon")
+	dateFmt := "┤  " + dayName + "  ├"
+	switch perRow {
+	case 4:
+		ret = append([]string{
+			"                            ┌───────┐ ",
+			"┌───────────────┬───────────" + dateFmt + "───────────┬───────────────┐",
+			"│    Morning    │    Noon   └───┬───┘ Evening   │     Night     │",
+			"├───────────────┼───────────────┼───────────────┼───────────────┤"},
+			c.renderRow(cols)...)
+		ret = append(ret,
+			"└───────────────┴───────────────┴───────────────┴───────────────┘",
+			" ")
+	case 2:
+		ret = append([]string{
+			"            ┌───────┐",
+			"┌───────────" + dateFmt + "───────────┐",
+			"│  Morning  └───┬───┘   Noon    │",
+			"├───────────────┼───────────────┤"},
+			c.renderRow(cols[0:2])...)
+		ret = append(ret,
+			"├───────────────┼───────────────┤",
+			"│    Evening    │     Night     │",
+			"├───────────────┼───────────────┤")
+		ret = append(ret, c.renderRow(cols[2:4])...)
+		ret = append(ret,
+			"└───────────────┴───────────────┘",
+			" ")
+	default:
+		headers := []string{
+			"│    Morning    │",
+			"│     Noon      │",
+			"│    Evening    │",
+			"│     Night     │",
+		}
+		ret = []string{
+			"┌───────────────┐",
+			"│      " + dayName + "      │",
+		}
+		for i, h := range headers {
+			ret = append(ret,
+				"├───────────────┤",
+				h,
+				"├───────────────┤")
+			ret = append(ret, c.renderRow(cols[i:i+1])...)
+		}
+		ret = append(ret,
+			"└───────────────┘",
+			" ")
+	}
+	return ret
 }
 
 func (c *emojiConfig) Setup() {
