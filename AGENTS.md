@@ -1,0 +1,84 @@
+# AGENTS.md
+
+Guidance for coding agents working in `github.com/schachmat/wego` (a terminal weather client written in Go).
+
+## Project Rules & Constraints
+
+- **No new Go dependencies**: Do not add external Go modules to `go.mod` (`CONTRIBUTING.md` explicitly forbids new dependencies to keep OS distro packaging simple). Stick to the Go standard library and existing dependencies (`go-colorable`, `go-runewidth`, `mango`, `roff`, `ingo`).
+- **New backends require a free tier**: Per `CONTRIBUTING.md`, only add weather backends that offer at least a free tier.
+- **Go version**: `go.mod` targets Go `1.27`. License is ISC.
+
+## Architecture & Repository Layout
+
+`wego` uses a lightweight compile-time plugin registry via `init()` side effects:
+
+- `main.go` — Entry point. Blank-imports `backends` and `frontends`, calls `Setup()` on every registered plugin, defines global flags, handles `--man` man-page generation (`mango`/`roff`), resolves config path, parses config + flags via `schachmat/ingo`, applies positional shortcut args (single-digit integer overrides `-days`, any other positional arg overrides `-location`), checks/writes disk cache (`os.TempDir()/wego-cache-<sha256>.json`, default `--cache-ttl=1h`, `0` disables), calls `be.Fetch(...)`, maps `--units` to `iface.UnitSystem`, and calls `fe.Render(...)`.
+- `iface/iface.go` — Shared domain model (`Data`, `Day`, `Cond`, `Astro`, `LatLon`, `WeatherCode`), unit conversion helpers (`UnitSystem.Temp`, `Speed`, `Distance`), `Backend` / `Frontend` interfaces, and global plugin maps (`iface.AllBackends`, `iface.AllFrontends`).
+- `backends/` — Weather data providers. Each file registers itself in `init()` into `iface.AllBackends["<name>"]` and declares its flags in `Setup()`.
+- `frontends/` — Output renderers. Each file registers itself in `init()` into `iface.AllFrontends["<name>"]` and declares its flags in `Setup()`.
+  - `frontends/colors.go` — Shared terminal color utilities: registers `--monochrome` in `init()`, honors `NO_COLOR` (`isMonochrome()`), and inspects `COLORFGBG` for dark vs. light terminal palette contrast (`darkBackground()`).
+
+### Registered Backends
+
+Note that several registered keys differ slightly from filenames or README prose:
+
+| Registry key (`--backend`) | File | Auth / Location | Flags |
+|---|---|---|---|
+| `openweathermap` *(default)* | `backends/openweathermap.org.go` | API key; city or `lat,lon` | `-owm-api-key`, `-owm-lang`, `-owm-debug` |
+| `openmeteo` | `backends/open-meteo.com.go` | Keyless (commercial key optional); `lat,lon` | `-openmeteo-api-key`, `-openmeteo-debug` |
+| `smhi` | `backends/smhi.go` | Keyless; `lat,lon` (Nordics only; SNOW v1 API) | *(none)* |
+| `weatherapi` | `backends/weatherapi.com.go` | API key; city or `lat,lon` | `-weather-api-key`, `-weather-api-lang`, `-weather-api-debug` |
+| `pirateweather.net` | `backends/pirateweather.net.go` | API key; `lat,lon` | `-pirateweather-api-key`, `-pirateweather-debug` |
+| `caiyunapp.com` | `backends/caiyun.go` | API key; `lat,lon` (China-focused) | `-caiyun-api-key`, `-caiyun-lang`, `-caiyun-debug` *(defaults to `true`)* |
+| `worldweatheronline` | `backends/worldweatheronline.com.go` | Legacy/paid API key (`wwoConditionCodes.txt` is reference data) | `-wwo-api-key`, `-wwo-lang`, `-wwo-debug` |
+| `json` | `backends/json.go` | Local file path to serialized `iface.Data` JSON | *(none)* |
+
+### Registered Frontends
+
+| Registry key (`--frontend`) | File | Flags |
+|---|---|---|
+| `ascii-art-table` *(default)* | `frontends/ascii-art-table.go` | `-aat-coords`, `-aat-compact` |
+| `emoji` | `frontends/emoji.go` | *(none)* |
+| `markdown` | `frontends/markdown.go` | `-md-coords` |
+| `json` | `frontends/json.go` | `-jsn-no-indent` |
+
+## Critical Invariants & Pitfalls
+
+### Canonical Units in `iface.Cond`
+
+All backends **must** normalize API responses into `iface.Cond`'s canonical units; frontends convert via `iface.UnitSystem`:
+
+- `TempC`, `FeelsLikeC`: degrees Celsius (`°C`).
+- `PrecipM`: **meters per hour** (`m/h`) — *not* millimeters (divide `mm/h` by `1000`).
+- `VisibleDistM`: **meters** (`m`) — *not* kilometers (multiply `km` by `1000`).
+- `WindspeedKmph`, `WindGustKmph`: **km/h** (multiply `m/s` by `3.6`). Note: the doc comment on `WindGustKmph` in `iface/iface.go` mistakenly says "kilometers per second", but the field and unit conversions use `km/h`.
+- `WinddirDegree`: `[0, 359]` (direction wind blows *from*: `0`=N, `90`=E, `180`=S, `270`=W).
+- `ChanceOfRainPercent`, `Humidity`: `[0, 100]`.
+- Optional numeric fields on `iface.Cond` are pointers (`*float32`, `*int`). Frontends **must** nil-check before dereferencing; backends should leave unknown values `nil` rather than fabricating zeros.
+- `Day.Slots` should be ordered chronologically by `Time`. Table frontends (`ascii-art-table`, `emoji`, `markdown`) select the slot closest to `08:00`, `12:00`, `19:00`, and `23:00`.
+
+### `WeatherCode` Exhaustiveness
+
+Every `iface.WeatherCode` constant in `iface/iface.go` **must** have an entry in the icon maps of `frontends/ascii-art-table.go`, `frontends/emoji.go`, and `frontends/markdown.go`. An unmapped `WeatherCode` triggers `log.Fatalln` during rendering.
+
+### Flags, Config (`ingo`), & Man Page
+
+- Config file resolution order (`resolveConfigPath` in `main.go`): `$WEGORC` → `os.UserConfigDir()/wego/wegorc` (if exists) → `$HOME/.wegorc` (legacy, if exists) → create `os.UserConfigDir()/wego/wegorc`.
+- `ingo.Parse("wego")` automatically persists and reads **every** registered Go `flag` as a key in `wegorc`, and `--man` walks `flag.VisitAll`.
+- Because `Setup()` runs for *all* backends and frontends on every invocation, always prefix plugin-specific flags (e.g., `<plugin>-api-key`, `<plugin>-debug`, `<plugin>-...`) to avoid flag collisions.
+- Redact API keys in debug logging (see `safeURI` in `backends/pirateweather.net.go`).
+- Color frontends should respect `isMonochrome()` (via `colorable.NewNonColorable(os.Stdout)`) and `darkBackground()` from `frontends/colors.go`, and compute display widths with `mattn/go-runewidth` (stripping ANSI escapes where needed).
+
+## Build, Lint, & Test
+
+CI workflows (`.github/workflows/go-build-test.yml`, `.github/workflows/golangci-lint.yml`) run:
+
+```sh
+go build -v ./...
+go test -v ./...
+golangci-lint run   # CI uses golangci-lint v2.14 with only-new-issues: true
+```
+
+- **Current test coverage**: There are currently no `*_test.go` files in the repository. When adding or modifying logic, add focused unit tests that run completely offline (use `net/http/httptest` or JSON fixtures — never live weather API calls).
+- **Offline smoke testing**: Combine `--backend json` with a local `iface.Data` JSON fixture and `--cache-ttl 0` to verify frontends, unit systems, and `--monochrome` / `NO_COLOR` without API keys or network access. Also verify `wego --man` when changing flags.
+- **PRs**: Follow `.github/pull_request_template.md` (Motivation and Context, Description, Steps for Testing, Screenshots for UI/frontend changes).
