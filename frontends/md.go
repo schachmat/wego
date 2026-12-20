@@ -12,7 +12,7 @@ import (
 
 type mdConfig struct {
 	coords bool
-	unit   iface.UnitSystem
+	unit   iface.Units
 }
 
 func mdCell(s string, width int) string {
@@ -104,8 +104,8 @@ func (c *mdConfig) Setup() {
 	flag.BoolVar(&c.coords, "md-coords", false, "md-frontend: Show geo coordinates")
 }
 
-func (c *mdConfig) Render(w io.Writer, r iface.Data, unitSystem iface.UnitSystem) error {
-	c.unit = unitSystem
+func (c *mdConfig) Render(w io.Writer, r iface.Data, units iface.Units) error {
+	c.unit = units
 	tr := currentTranslations()
 	ew := newErrWriter(w, true)
 	ew.printf("## %s %s%s\n\n", tr.WeatherFor, r.Location, fmtGeo(r.GeoLoc, c.coords))

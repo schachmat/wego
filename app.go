@@ -114,23 +114,6 @@ func applyPositionalArgs(args []string, location *string, numdays *int) bool {
 	return positionalLocation
 }
 
-func parseUnitSystem(name string) iface.UnitSystem {
-	switch name {
-	case "imperial":
-		return iface.UnitsImperial
-	case "si":
-		return iface.UnitsSi
-	case "metric-ms":
-		return iface.UnitsMetricMs
-	case "metric-bft":
-		return iface.UnitsMetricBft
-	case "imperial-bft":
-		return iface.UnitsImperialBft
-	default:
-		return iface.UnitsMetric
-	}
-}
-
 var renamedBackends30 = map[string]string{
 	"openweathermap":     "owm",
 	"yr.no":              "yrno",
@@ -198,8 +181,11 @@ func runApp(args []string, stdout, stderr io.Writer) error {
 	fs.StringVar(locationAliases, "aliases", "", "comma or semicolon-separated list of `ALIAS=LOCATION` pairs (shorthand)")
 	numdays := fs.Int("days", 3, "`NUMBER` of days of weather forecast to be displayed")
 	fs.IntVar(numdays, "d", 3, "`NUMBER` of days of weather forecast to be displayed (shorthand)")
-	unitSystem := fs.String("units", "metric", "`UNITSYSTEM` to use for output.\n    \tChoices are: metric, imperial, si, metric-ms, metric-bft, imperial-bft")
-	fs.StringVar(unitSystem, "u", "metric", "`UNITSYSTEM` to use for output. (shorthand)\n    \tChoices are: metric, imperial, si, metric-ms, metric-bft, imperial-bft")
+	unitSystem := fs.String("units", "metric", "`UNITSYSTEM` preset to use for output.\n    \tChoices are: metric, imperial, si, metric-ms, metric-bft, imperial-bft")
+	fs.StringVar(unitSystem, "u", "metric", "`UNITSYSTEM` preset to use for output. (shorthand)\n    \tChoices are: metric, imperial, si, metric-ms, metric-bft, imperial-bft")
+	tempUnit := fs.String("temp-unit", "", "Override temperature `UNIT` (c, f, k); empty uses --units preset")
+	windUnit := fs.String("wind-unit", "", "Override wind speed `UNIT` (kmh, mph, ms, bft); empty uses --units preset")
+	distUnit := fs.String("dist-unit", "", "Override distance and precipitation `UNIT` (metric, imperial); empty uses --units preset")
 	selectedBackend := fs.String("backend", "owm", "`BACKEND` to be used")
 	fs.StringVar(selectedBackend, "b", "owm", "`BACKEND` to be used (shorthand)")
 	selectedFrontend := fs.String("frontend", "aat", "`FRONTEND` to be used")
@@ -225,6 +211,11 @@ func runApp(args []string, stdout, stderr io.Writer) error {
 			return err
 		}
 		return fmt.Errorf("error parsing config: %w", err)
+	}
+
+	units, err := iface.ResolveUnits(*unitSystem, *tempUnit, *windUnit, *distUnit)
+	if err != nil {
+		return fmt.Errorf("error: %w", err)
 	}
 
 	// Track flags explicitly passed on the CLI so a persisted alias= in wegorc
@@ -286,13 +277,11 @@ func runApp(args []string, stdout, stderr io.Writer) error {
 		}
 	}
 
-	unit := parseUnitSystem(*unitSystem)
-
 	fe, ok := iface.AllFrontends[*selectedFrontend]
 	if !ok {
 		return errors.New(unknownFrontendMessage(*selectedFrontend))
 	}
-	if err := fe.Render(stdout, r, unit); err != nil {
+	if err := fe.Render(stdout, r, units); err != nil {
 		return fmt.Errorf("error rendering weather data: %w", err)
 	}
 	return nil

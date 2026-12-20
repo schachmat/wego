@@ -67,7 +67,7 @@ func windArrow(deg *int, bold bool) string {
 	return arrow
 }
 
-func fmtTempColored(cond iface.Cond, u iface.UnitSystem, width int, dualSep string) string {
+func fmtTempColored(cond iface.Cond, u iface.Units, width int, dualSep string) string {
 	dark := darkBackground()
 	if dualTemp {
 		if cond.TempC == nil {
@@ -93,7 +93,7 @@ func fmtTempColored(cond iface.Cond, u iface.UnitSystem, width int, dualSep stri
 	return padWidth(fmt.Sprintf("%s %s", colorTempVal(t, tv, dark), unit), width)
 }
 
-func fmtTempPlain(cond iface.Cond, u iface.UnitSystem) string {
+func fmtTempPlain(cond iface.Cond, u iface.Units) string {
 	if dualTemp {
 		if cond.TempC == nil {
 			return "? °C / °F"
@@ -120,7 +120,7 @@ func fmtTempPlain(cond iface.Cond, u iface.UnitSystem) string {
 	return fmt.Sprintf("%d %s", roundInt(tv), unit)
 }
 
-func fmtWind(cond iface.Cond, u iface.UnitSystem, colored bool) string {
+func fmtWind(cond iface.Cond, u iface.Units, colored bool) string {
 	dir := windArrow(cond.WinddirDegree, colored)
 	if cond.WindspeedKmph == nil {
 		return dir
@@ -143,7 +143,7 @@ func fmtWind(cond iface.Cond, u iface.UnitSystem, colored bool) string {
 	return fmt.Sprintf("%s %s %s", dir, fmtSpd(s), unit)
 }
 
-func fmtVisibility(cond iface.Cond, u iface.UnitSystem) string {
+func fmtVisibility(cond iface.Cond, u iface.Units) string {
 	if cond.VisibleDistM == nil {
 		return ""
 	}
@@ -151,7 +151,7 @@ func fmtVisibility(cond iface.Cond, u iface.UnitSystem) string {
 	return fmt.Sprintf("%d %s", roundInt(v), unit)
 }
 
-func fmtRain(cond iface.Cond, u iface.UnitSystem, sep string) string {
+func fmtRain(cond iface.Cond, u iface.Units, sep string) string {
 	if cond.PrecipM != nil {
 		v, unit := u.Distance(*cond.PrecipM)
 		unit += "/h" // it's the same in all unit systems

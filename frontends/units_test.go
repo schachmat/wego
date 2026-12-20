@@ -74,3 +74,61 @@ func TestBeaufortWindRendering(t *testing.T) {
 		t.Errorf("expected Beaufort wind in markdown, got %q", got)
 	}
 }
+
+func TestMixedPerDimensionUnitsRendering(t *testing.T) {
+	origMono, origDual := monochrome, dualTemp
+	t.Cleanup(func() {
+		monochrome = origMono
+		dualTemp = origDual
+	})
+	monochrome = true
+	dualTemp = false
+
+	data := sampleWeatherData()
+	data.Current.TempC = floatPtr(20)
+	data.Current.FeelsLikeC = floatPtr(18)
+	data.Current.WindspeedKmph = floatPtr(25) // 4 Bft, ~6.9 m/s
+	data.Current.WindGustKmph = floatPtr(45)  // 6 Bft, 12.5 m/s
+	data.Current.VisibleDistM = floatPtr(16093.44)
+	data.Current.PrecipM = floatPtr(0.002)
+
+	t.Run("celsius beaufort imperial", func(t *testing.T) {
+		u := iface.Units{TempUnit: iface.TempCelsius, SpeedUnit: iface.SpeedBeaufort, DistUnit: iface.DistImperial}
+		for _, tc := range []struct {
+			name string
+			fe   iface.Frontend
+			want []string
+		}{
+			{"aat", &aatConfig{}, []string{"20 (18) °C", "4 – 6 Bft", "10 mi", "0.1 in/h"}},
+			{"md", &mdConfig{}, []string{"20 (18) °C", "4 – 6 Bft", "10 mi", "0.1 in/h"}},
+			{"emoji", &emojiConfig{}, []string{"20 (18) °C"}},
+		} {
+			out := stripANSI(renderToString(t, tc.fe, data, u))
+			for _, w := range tc.want {
+				if !strings.Contains(out, w) {
+					t.Errorf("%s: expected %q in output:\n%s", tc.name, w, out)
+				}
+			}
+		}
+	})
+
+	t.Run("fahrenheit ms metric", func(t *testing.T) {
+		u := iface.Units{TempUnit: iface.TempFahrenheit, SpeedUnit: iface.SpeedMs, DistUnit: iface.DistMetric}
+		for _, tc := range []struct {
+			name string
+			fe   iface.Frontend
+			want []string
+		}{
+			{"aat", &aatConfig{}, []string{"68 (64) °F", "7 – 13 m/s", "16 km", "2.0 mm/h"}},
+			{"md", &mdConfig{}, []string{"68 (64) °F", "7 – 13 m/s", "16 km", "2.0 mm/h"}},
+			{"emoji", &emojiConfig{}, []string{"68 (64) °F"}},
+		} {
+			out := stripANSI(renderToString(t, tc.fe, data, u))
+			for _, w := range tc.want {
+				if !strings.Contains(out, w) {
+					t.Errorf("%s: expected %q in output:\n%s", tc.name, w, out)
+				}
+			}
+		}
+	})
+}

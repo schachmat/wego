@@ -17,7 +17,7 @@ func assertApprox(t *testing.T, got, want float32) {
 func TestUnitSystemTemp(t *testing.T) {
 	tests := []struct {
 		name     string
-		system   UnitSystem
+		system   Units
 		tempC    float32
 		wantVal  float32
 		wantUnit string
@@ -54,7 +54,7 @@ func TestUnitSystemTemp(t *testing.T) {
 func TestUnitSystemSpeed(t *testing.T) {
 	tests := []struct {
 		name     string
-		system   UnitSystem
+		system   Units
 		spdKmph  float32
 		wantVal  float32
 		wantUnit string
@@ -88,7 +88,7 @@ func TestUnitSystemSpeed(t *testing.T) {
 func TestUnitSystemDistance(t *testing.T) {
 	tests := []struct {
 		name     string
-		system   UnitSystem
+		system   Units
 		distM    float32
 		wantVal  float32
 		wantUnit string
@@ -180,6 +180,212 @@ func TestBeaufortUnitSystems(t *testing.T) {
 	if v, u := UnitsImperialBft.Distance(1609.344); u != "mi" {
 		t.Errorf("UnitsImperialBft.Distance(1609.344) = (%v, %q)", v, u)
 	}
+}
+
+func TestBeaufortAndZeroAndMixedUnits(t *testing.T) {
+	for _, tc := range []struct {
+		kmph float32
+		want int
+	}{
+		{-5, 0},
+		{0, 0},
+		{0.9, 0},
+		{1, 1},
+		{5.9, 1},
+		{6, 2},
+		{12, 3},
+		{20, 4},
+		{29, 5},
+		{39, 6},
+		{50, 7},
+		{62, 8},
+		{75, 9},
+		{89, 10},
+		{103, 11},
+		{118, 12},
+		{150, 12},
+	} {
+		if got := Beaufort(tc.kmph); got != tc.want {
+			t.Errorf("Beaufort(%v) = %d, want %d", tc.kmph, got, tc.want)
+		}
+	}
+
+	var zero Units
+	if zero != UnitsMetric {
+		t.Fatalf("zero Units = %+v, want UnitsMetric %+v", zero, UnitsMetric)
+	}
+	if v, u := zero.Temp(20); v != 20 || u != "°C" {
+		t.Errorf("zero.Temp(20) = (%v, %q)", v, u)
+	}
+	if v, u := zero.Speed(10); v != 10 || u != "km/h" {
+		t.Errorf("zero.Speed(10) = (%v, %q)", v, u)
+	}
+	if v, u := zero.Distance(1000); v != 1 || u != "km" {
+		t.Errorf("zero.Distance(1000) = (%v, %q)", v, u)
+	}
+
+	// Mixed per-dimension combinations
+	mixed1 := Units{TempUnit: TempFahrenheit, SpeedUnit: SpeedMs, DistUnit: DistMetric}
+	if v, u := mixed1.Temp(0); v != 32 || u != "°F" {
+		t.Errorf("mixed1.Temp(0) = (%v, %q)", v, u)
+	}
+	if v, u := mixed1.Speed(36); u != "m/s" || math.Abs(float64(v-10)) > floatTol {
+		t.Errorf("mixed1.Speed(36) = (%v, %q)", v, u)
+	}
+	if v, u := mixed1.Distance(500); v != 500 || u != "m" {
+		t.Errorf("mixed1.Distance(500) = (%v, %q)", v, u)
+	}
+
+	mixed2 := Units{TempUnit: TempCelsius, SpeedUnit: SpeedBeaufort, DistUnit: DistImperial}
+	if v, u := mixed2.Temp(20); v != 20 || u != "°C" {
+		t.Errorf("mixed2.Temp(20) = (%v, %q)", v, u)
+	}
+	if v, u := mixed2.Speed(25); v != 4 || u != "Bft" {
+		t.Errorf("mixed2.Speed(25) = (%v, %q)", v, u)
+	}
+	if v, u := mixed2.Distance(1609.344); u != "mi" || math.Abs(float64(v-1)) > floatTol {
+		t.Errorf("mixed2.Distance(1609.344) = (%v, %q)", v, u)
+	}
+
+	mixed3 := Units{TempUnit: TempKelvin, SpeedUnit: SpeedMph, DistUnit: DistImperial}
+	if v, u := mixed3.Temp(0); u != "K" || math.Abs(float64(v-273.15)) > floatTol {
+		t.Errorf("mixed3.Temp(0) = (%v, %q)", v, u)
+	}
+	if v, u := mixed3.Speed(16.09344); u != "mph" || math.Abs(float64(v-10)) > floatTol {
+		t.Errorf("mixed3.Speed(16.09344) = (%v, %q)", v, u)
+	}
+	if v, u := mixed3.Distance(0.0254); u != "in" || math.Abs(float64(v-1)) > floatTol {
+		t.Errorf("mixed3.Distance(0.0254) = (%v, %q)", v, u)
+	}
+
+	// Out-of-range enum values safely default to metric instead of exiting.
+	invalid := Units{TempUnit: TempUnit(99), SpeedUnit: SpeedUnit(99), DistUnit: DistUnit(99)}
+	if _, u := invalid.Temp(10); u != "°C" {
+		t.Errorf("invalid.Temp unit = %q, want °C", u)
+	}
+	if _, u := invalid.Speed(10); u != "km/h" {
+		t.Errorf("invalid.Speed unit = %q, want km/h", u)
+	}
+	if _, u := invalid.Distance(10); u != "m" {
+		t.Errorf("invalid.Distance unit = %q, want m", u)
+	}
+}
+
+func TestParseAndResolveUnits(t *testing.T) {
+	t.Run("ParseUnits", func(t *testing.T) {
+		for _, tc := range []struct {
+			in   string
+			want Units
+		}{
+			{"metric", UnitsMetric},
+			{" METRIC ", UnitsMetric},
+			{"imperial", UnitsImperial},
+			{"si", UnitsSi},
+			{"SI", UnitsSi},
+			{"metric-ms", UnitsMetricMs},
+			{"metric-bft", UnitsMetricBft},
+			{"imperial-bft", UnitsImperialBft},
+		} {
+			got, err := ParseUnits(tc.in)
+			if err != nil || got != tc.want {
+				t.Errorf("ParseUnits(%q) = (%+v, %v), want (%+v, nil)", tc.in, got, err, tc.want)
+			}
+		}
+		for _, bad := range []string{"", "unknown", "metric-mph"} {
+			if _, err := ParseUnits(bad); err == nil {
+				t.Errorf("ParseUnits(%q): expected error, got nil", bad)
+			}
+		}
+	})
+
+	t.Run("ParseTempUnit", func(t *testing.T) {
+		for _, tc := range []struct {
+			in   string
+			want TempUnit
+		}{
+			{"c", TempCelsius},
+			{" Celsius ", TempCelsius},
+			{"f", TempFahrenheit},
+			{"FAHRENHEIT", TempFahrenheit},
+			{"k", TempKelvin},
+			{"kelvin", TempKelvin},
+		} {
+			got, err := ParseTempUnit(tc.in)
+			if err != nil || got != tc.want {
+				t.Errorf("ParseTempUnit(%q) = (%v, %v), want (%v, nil)", tc.in, got, err, tc.want)
+			}
+		}
+		if _, err := ParseTempUnit("r"); err == nil {
+			t.Error("ParseTempUnit(r): expected error")
+		}
+	})
+
+	t.Run("ParseSpeedUnit", func(t *testing.T) {
+		for _, tc := range []struct {
+			in   string
+			want SpeedUnit
+		}{
+			{"kmh", SpeedKmph},
+			{"km/h", SpeedKmph},
+			{"kmph", SpeedKmph},
+			{" MPH ", SpeedMph},
+			{"ms", SpeedMs},
+			{"m/s", SpeedMs},
+			{"bft", SpeedBeaufort},
+			{"Beaufort", SpeedBeaufort},
+		} {
+			got, err := ParseSpeedUnit(tc.in)
+			if err != nil || got != tc.want {
+				t.Errorf("ParseSpeedUnit(%q) = (%v, %v), want (%v, nil)", tc.in, got, err, tc.want)
+			}
+		}
+		if _, err := ParseSpeedUnit("knots"); err == nil {
+			t.Error("ParseSpeedUnit(knots): expected error")
+		}
+	})
+
+	t.Run("ParseDistUnit", func(t *testing.T) {
+		for _, tc := range []struct {
+			in   string
+			want DistUnit
+		}{
+			{"metric", DistMetric},
+			{"km", DistMetric},
+			{" m ", DistMetric},
+			{"imperial", DistImperial},
+			{"MI", DistImperial},
+		} {
+			got, err := ParseDistUnit(tc.in)
+			if err != nil || got != tc.want {
+				t.Errorf("ParseDistUnit(%q) = (%v, %v), want (%v, nil)", tc.in, got, err, tc.want)
+			}
+		}
+		if _, err := ParseDistUnit("parsecs"); err == nil {
+			t.Error("ParseDistUnit(parsecs): expected error")
+		}
+	})
+
+	t.Run("ResolveUnits", func(t *testing.T) {
+		got, err := ResolveUnits("metric", "", "  ", "")
+		if err != nil || got != UnitsMetric {
+			t.Fatalf("ResolveUnits with empty overrides = (%+v, %v), want UnitsMetric", got, err)
+		}
+		got, err = ResolveUnits("imperial", "c", "bft", "metric")
+		want := Units{TempUnit: TempCelsius, SpeedUnit: SpeedBeaufort, DistUnit: DistMetric}
+		if err != nil || got != want {
+			t.Fatalf("ResolveUnits override = (%+v, %v), want %+v", got, err, want)
+		}
+		for _, tc := range []struct{ p, tu, wu, du string }{
+			{"bad", "", "", ""},
+			{"metric", "bad", "", ""},
+			{"metric", "", "bad", ""},
+			{"metric", "", "", "bad"},
+		} {
+			if _, err := ResolveUnits(tc.p, tc.tu, tc.wu, tc.du); err == nil {
+				t.Errorf("ResolveUnits(%q, %q, %q, %q): expected error", tc.p, tc.tu, tc.wu, tc.du)
+			}
+		}
+	})
 }
 
 func TestAllWeatherCodes(t *testing.T) {

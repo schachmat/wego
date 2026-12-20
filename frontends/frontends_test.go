@@ -29,7 +29,7 @@ func unsetEnv(t *testing.T, key string) {
 	})
 }
 
-func renderToString(t *testing.T, fe iface.Frontend, data iface.Data, unit iface.UnitSystem) string {
+func renderToString(t *testing.T, fe iface.Frontend, data iface.Data, unit iface.Units) string {
 	t.Helper()
 	var buf bytes.Buffer
 	if err := fe.Render(&buf, data, unit); err != nil {

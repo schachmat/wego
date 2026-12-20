@@ -17,7 +17,7 @@ var emojiDayBox = dayBoxSpec{
 }
 
 type emojiConfig struct {
-	unit iface.UnitSystem
+	unit iface.Units
 }
 
 func (c *emojiConfig) formatTemp(cond iface.Cond) string {
@@ -75,8 +75,8 @@ func (c *emojiConfig) printDay(day iface.Day) ([]string, error) {
 func (c *emojiConfig) Setup() {
 }
 
-func (c *emojiConfig) Render(w io.Writer, r iface.Data, unitSystem iface.UnitSystem) error {
-	c.unit = unitSystem
+func (c *emojiConfig) Render(w io.Writer, r iface.Data, units iface.Units) error {
+	c.unit = units
 
 	tr := currentTranslations()
 	ew := newErrWriter(w, isMonochrome())

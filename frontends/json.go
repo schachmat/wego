@@ -17,7 +17,7 @@ func (c *jsonConfig) Setup() {
 	flag.BoolVar(&c.noIndent, "json-no-indent", false, "json frontend: do not indent the output")
 }
 
-func (c *jsonConfig) Render(w io.Writer, r iface.Data, unitSystem iface.UnitSystem) error {
+func (c *jsonConfig) Render(w io.Writer, r iface.Data, units iface.Units) error {
 	var b []byte
 	var err error
 	if c.noIndent {
