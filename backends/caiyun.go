@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"log"
-	"net/http"
 	"strconv"
 	"strings"
 	"time"
@@ -91,7 +90,7 @@ func (c *CaiyunConfig) GetWeatherDataFromLocalBegin(lng float64, lat float64, nu
 			"realtime",
 		)
 		url += "fields=temperature"
-		resp, err := http.Get(url)
+		resp, err := httpClient.Get(url)
 		if err != nil {
 			return nil, fmt.Errorf("%s", RedactAPIKey(err.Error(), c.apiKey))
 		}
@@ -126,7 +125,7 @@ func (c *CaiyunConfig) GetWeatherDataFromLocalBegin(lng float64, lat float64, nu
 		strconv.FormatInt(localBegin.Unix(), 10),
 		"realtime,minutely,hourly,daily",
 	)
-	resp, err := http.Get(url)
+	resp, err := httpClient.Get(url)
 	if err != nil {
 		return nil, fmt.Errorf("%s", RedactAPIKey(err.Error(), c.apiKey))
 	}

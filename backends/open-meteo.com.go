@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"log"
-	"net/http"
 	"regexp"
 	"strings"
 	"time"
@@ -294,7 +293,7 @@ func (opmeteo *openmeteoConfig) Fetch(location string, numdays int) iface.Data {
 	requri := openmeteoURI + strings.Join(params, "&")
 	safeURI := RedactAPIKey(requri, opmeteo.apiKey)
 
-	res, err := http.Get(requri)
+	res, err := httpClient.Get(requri)
 	if err != nil {
 		log.Fatal("Unable to get weather data: ", RedactAPIKey(err.Error(), opmeteo.apiKey))
 	} else if res.StatusCode != 200 {

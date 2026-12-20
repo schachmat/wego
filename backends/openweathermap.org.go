@@ -7,7 +7,6 @@ import (
 	"io"
 	"log"
 	"math"
-	"net/http"
 	"regexp"
 	"strconv"
 	"strings"
@@ -89,7 +88,7 @@ func (c *openWeatherConfig) Setup() {
 
 func (c *openWeatherConfig) fetch(url string) (*openWeatherResponse, error) {
 	safeURL := RedactAPIKey(url, c.apiKey)
-	res, err := http.Get(url)
+	res, err := httpClient.Get(url)
 	if c.debug {
 		fmt.Printf("Fetching %s\n", safeURL)
 	}

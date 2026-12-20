@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"log"
-	"net/http"
 	"net/url"
 	"strconv"
 	"time"
@@ -134,7 +133,7 @@ func (c *weatherApiConfig) fetch(apiURL, safeURL string) (*weatherApiResponse, e
 	if c.debug {
 		fmt.Printf("Fetching %s\n", safeURL)
 	}
-	res, err := http.Get(apiURL)
+	res, err := httpClient.Get(apiURL)
 	if err != nil {
 		var urlErr *url.Error
 		if errors.As(err, &urlErr) {

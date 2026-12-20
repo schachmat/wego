@@ -296,7 +296,6 @@ func (c *weatherXuConfig) parseDay(dailyData weatherXuDailyData) (ret iface.Day)
 }
 
 func (c *weatherXuConfig) fetch(url string) (*weatherXuResponse, error) {
-	client := &http.Client{}
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
 		return nil, fmt.Errorf("error creating request: %w", err)
@@ -307,7 +306,7 @@ func (c *weatherXuConfig) fetch(url string) (*weatherXuResponse, error) {
 		fmt.Printf("Fetching %s\n", url)
 	}
 
-	res, err := client.Do(req)
+	res, err := httpClient.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("unable to get (%s): %w", url, err)
 	}
