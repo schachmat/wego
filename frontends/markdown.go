@@ -32,6 +32,17 @@ func mdPad(s string, mustLen int) (ret string) {
 }
 
 func (c *mdConfig) formatTemp(cond iface.Cond) string {
+	if dualTemp {
+		if cond.TempC == nil {
+			return "? °C / °F"
+		}
+		t := *cond.TempC
+		if cond.FeelsLikeC != nil {
+			fl := *cond.FeelsLikeC
+			return fmt.Sprintf("%d (%d) °C / %d (%d) °F", int(t), int(fl), int(t*1.8+32), int(fl*1.8+32))
+		}
+		return fmt.Sprintf("%d °C / %d °F", int(t), int(t*1.8+32))
+	}
 	cvtUnits := func(temp float32) string {
 		t, _ := c.unit.Temp(temp)
 		return fmt.Sprintf("%d", int(t))

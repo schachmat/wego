@@ -185,6 +185,10 @@ func parseUnitSystem(name string) iface.UnitSystem {
 		return iface.UnitsSi
 	case "metric-ms":
 		return iface.UnitsMetricMs
+	case "metric-bft":
+		return iface.UnitsMetricBft
+	case "imperial-bft":
+		return iface.UnitsImperialBft
 	default:
 		return iface.UnitsMetric
 	}
@@ -208,8 +212,8 @@ func main() {
 	flag.StringVar(locationAliases, "aliases", "", "comma or semicolon-separated list of `ALIAS=LOCATION` pairs (shorthand)")
 	numdays := flag.Int("days", 3, "`NUMBER` of days of weather forecast to be displayed")
 	flag.IntVar(numdays, "d", 3, "`NUMBER` of days of weather forecast to be displayed (shorthand)")
-	unitSystem := flag.String("units", "metric", "`UNITSYSTEM` to use for output.\n    \tChoices are: metric, imperial, si, metric-ms")
-	flag.StringVar(unitSystem, "u", "metric", "`UNITSYSTEM` to use for output. (shorthand)\n    \tChoices are: metric, imperial, si, metric-ms")
+	unitSystem := flag.String("units", "metric", "`UNITSYSTEM` to use for output.\n    \tChoices are: metric, imperial, si, metric-ms, metric-bft, imperial-bft")
+	flag.StringVar(unitSystem, "u", "metric", "`UNITSYSTEM` to use for output. (shorthand)\n    \tChoices are: metric, imperial, si, metric-ms, metric-bft, imperial-bft")
 	selectedBackend := flag.String("backend", "openweathermap", "`BACKEND` to be used")
 	flag.StringVar(selectedBackend, "b", "openweathermap", "`BACKEND` to be used (shorthand)")
 	selectedFrontend := flag.String("frontend", "ascii-art-table", "`FRONTEND` to be used")

@@ -62,17 +62,28 @@ func (c *aatConfig) formatTemp(cond iface.Cond) string {
 			colmap[i].color = c
 		}
 	}
-	color := func(temp float32) string {
-
+	colorVal := func(tempForColor, val float32) string {
 		col := 196
 		for _, candidate := range colmap {
-			if temp < candidate.maxtemp {
+			if tempForColor < candidate.maxtemp {
 				col = candidate.color
 				break
 			}
 		}
+		return fmt.Sprintf("\033[38;5;%03dm%d\033[0m", col, int(val))
+	}
+	color := func(temp float32) string {
 		t, _ := c.unit.Temp(temp)
-		return fmt.Sprintf("\033[38;5;%03dm%d\033[0m", col, int(t))
+		return colorVal(temp, t)
+	}
+
+	if dualTemp {
+		if cond.TempC == nil {
+			return aatPad("? °C / °F", 15)
+		}
+		t := *cond.TempC
+		f := t*1.8 + 32
+		return aatPad(fmt.Sprintf("%s°C / %s°F", colorVal(t, t), colorVal(t, f)), 15)
 	}
 
 	_, u := c.unit.Temp(0.0)

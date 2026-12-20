@@ -134,3 +134,49 @@ func TestUnitSystemDistance(t *testing.T) {
 		})
 	}
 }
+
+func TestBeaufortUnitSystems(t *testing.T) {
+	bftCases := []struct {
+		kmph float32
+		want float32
+	}{
+		{0, 0},
+		{0.9, 0},
+		{1, 1},
+		{5.9, 1},
+		{6, 2},
+		{12, 3},
+		{20, 4},
+		{29, 5},
+		{39, 6},
+		{50, 7},
+		{62, 8},
+		{75, 9},
+		{89, 10},
+		{103, 11},
+		{118, 12},
+		{150, 12},
+	}
+
+	for _, tc := range bftCases {
+		if v, u := UnitsMetricBft.Speed(tc.kmph); v != tc.want || u != "Bft" {
+			t.Errorf("UnitsMetricBft.Speed(%v) = (%v, %q), want (%v, %q)", tc.kmph, v, u, tc.want, "Bft")
+		}
+		if v, u := UnitsImperialBft.Speed(tc.kmph); v != tc.want || u != "Bft" {
+			t.Errorf("UnitsImperialBft.Speed(%v) = (%v, %q), want (%v, %q)", tc.kmph, v, u, tc.want, "Bft")
+		}
+	}
+
+	if v, u := UnitsMetricBft.Temp(20); v != 20 || u != "°C" {
+		t.Errorf("UnitsMetricBft.Temp(20) = (%v, %q)", v, u)
+	}
+	if v, u := UnitsImperialBft.Temp(20); v != 68 || u != "°F" {
+		t.Errorf("UnitsImperialBft.Temp(20) = (%v, %q)", v, u)
+	}
+	if v, u := UnitsMetricBft.Distance(1000); v != 1 || u != "km" {
+		t.Errorf("UnitsMetricBft.Distance(1000) = (%v, %q)", v, u)
+	}
+	if v, u := UnitsImperialBft.Distance(1609.344); u != "mi" {
+		t.Errorf("UnitsImperialBft.Distance(1609.344) = (%v, %q)", v, u)
+	}
+}
