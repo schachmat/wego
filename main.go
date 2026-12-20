@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"path/filepath"
@@ -122,7 +123,7 @@ func saveCache(path string, data iface.Data, ttl time.Duration) {
 	}
 }
 
-func pluginLists() {
+func writePluginLists(w io.Writer) {
 	bEnds := make([]string, 0, len(iface.AllBackends))
 	for name := range iface.AllBackends {
 		bEnds = append(bEnds, name)
@@ -135,8 +136,57 @@ func pluginLists() {
 	}
 	sort.Strings(fEnds)
 
-	fmt.Fprintln(os.Stderr, "Available backends:", strings.Join(bEnds, ", "))
-	fmt.Fprintln(os.Stderr, "Available frontends:", strings.Join(fEnds, ", "))
+	_, _ = fmt.Fprintln(w, "Available backends:", strings.Join(bEnds, ", "))
+	_, _ = fmt.Fprintln(w, "Available frontends:", strings.Join(fEnds, ", "))
+}
+
+func pluginLists() {
+	writePluginLists(os.Stderr)
+}
+
+func buildManPage() string {
+	manPage := mango.NewManPage(1, "wego", "display the weather in your terminal").
+		WithLongDescription("wego is a weather client for the terminal that shows "+
+			"the current and forecasted weather conditions using various backends.\n"+
+			"Configuration is stored in a config file and can also be provided via command-line flags.\n"+
+			"A backend API key is required for most backends.").
+		WithSection("Configuration", "wego looks for its configuration file in the following order: "+
+			"1. $WEGORC environment variable. "+
+			"2. $XDG_CONFIG_HOME/wego/wegorc (or the OS equivalent via os.UserConfigDir). "+
+			"3. $HOME/.wegorc (legacy location, for backward compatibility). "+
+			"If no config file is found, a new one is created at $XDG_CONFIG_HOME/wego/wegorc. "+
+			"The config file is created on the first run with default values. "+
+			"Each flag listed below corresponds to a config file key. "+
+			"Command-line flags take precedence over config file values.").
+		WithSection("Copyright", "(C) The wego contributors.\nReleased under ISC license.")
+	flag.VisitAll(mflag.FlagVisitor(manPage))
+	return manPage.Build(roff.NewDocument())
+}
+
+func applyPositionalArgs(args []string, location *string, numdays *int) bool {
+	positionalLocation := false
+	for _, arg := range args {
+		if v, err := strconv.Atoi(arg); err == nil && len(arg) == 1 {
+			*numdays = v
+		} else {
+			*location = arg
+			positionalLocation = true
+		}
+	}
+	return positionalLocation
+}
+
+func parseUnitSystem(name string) iface.UnitSystem {
+	switch name {
+	case "imperial":
+		return iface.UnitsImperial
+	case "si":
+		return iface.UnitsSi
+	case "metric-ms":
+		return iface.UnitsMetricMs
+	default:
+		return iface.UnitsMetric
+	}
 }
 
 func main() {
@@ -177,22 +227,7 @@ func main() {
 	// a missing or malformed config file does not prevent the man page from showing
 	for _, arg := range os.Args[1:] {
 		if arg == "-man" || arg == "--man" {
-			manPage := mango.NewManPage(1, "wego", "display the weather in your terminal").
-				WithLongDescription("wego is a weather client for the terminal that shows "+
-					"the current and forecasted weather conditions using various backends.\n"+
-					"Configuration is stored in a config file and can also be provided via command-line flags.\n"+
-					"A backend API key is required for most backends.").
-				WithSection("Configuration", "wego looks for its configuration file in the following order: "+
-					"1. $WEGORC environment variable. "+
-					"2. $XDG_CONFIG_HOME/wego/wegorc (or the OS equivalent via os.UserConfigDir). "+
-					"3. $HOME/.wegorc (legacy location, for backward compatibility). "+
-					"If no config file is found, a new one is created at $XDG_CONFIG_HOME/wego/wegorc. "+
-					"The config file is created on the first run with default values. "+
-					"Each flag listed below corresponds to a config file key. "+
-					"Command-line flags take precedence over config file values.").
-				WithSection("Copyright", "(C) The wego contributors.\nReleased under ISC license.")
-			flag.VisitAll(mflag.FlagVisitor(manPage))
-			fmt.Println(manPage.Build(roff.NewDocument()))
+			fmt.Println(buildManPage())
 			os.Exit(0)
 		}
 	}
@@ -225,15 +260,7 @@ func main() {
 	})
 
 	// non-flag shortcut arguments overwrite possible flag arguments
-	positionalLocation := false
-	for _, arg := range flag.Args() {
-		if v, err := strconv.Atoi(arg); err == nil && len(arg) == 1 {
-			*numdays = v
-		} else {
-			*location = arg
-			positionalLocation = true
-		}
-	}
+	positionalLocation := applyPositionalArgs(flag.Args(), location, numdays)
 	if (positionalLocation || locationFlagSet) && !aliasFlagSet {
 		*alias = ""
 	}
@@ -268,14 +295,7 @@ func main() {
 	}
 
 	// set unit system
-	unit := iface.UnitsMetric
-	if *unitSystem == "imperial" {
-		unit = iface.UnitsImperial
-	} else if *unitSystem == "si" {
-		unit = iface.UnitsSi
-	} else if *unitSystem == "metric-ms" {
-		unit = iface.UnitsMetricMs
-	}
+	unit := parseUnitSystem(*unitSystem)
 
 	// get selected frontend and render the weather data with it
 	fe, ok := iface.AllFrontends[*selectedFrontend]

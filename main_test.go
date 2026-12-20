@@ -1,7 +1,11 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
+	"flag"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -9,6 +13,30 @@ import (
 
 	"github.com/schachmat/wego/iface"
 )
+
+func TestMain(m *testing.M) {
+	if os.Getenv("WEGO_TEST_RUN_MAIN") == "1" {
+		var args []string
+		if err := json.Unmarshal([]byte(os.Getenv("WEGO_TEST_ARGS")), &args); err != nil {
+			panic(err)
+		}
+		fs := flag.NewFlagSet("wego", flag.ExitOnError)
+		flag.CommandLine.VisitAll(func(f *flag.Flag) {
+			if strings.HasPrefix(f.Name, "test.") {
+				return
+			}
+			fs.Var(f.Value, f.Name, f.Usage)
+			if nf := fs.Lookup(f.Name); nf != nil {
+				nf.DefValue = f.DefValue
+			}
+		})
+		flag.CommandLine = fs
+		os.Args = append([]string{"wego"}, args...)
+		main()
+		os.Exit(0)
+	}
+	os.Exit(m.Run())
+}
 
 func TestResolveConfigPath(t *testing.T) {
 	t.Run("WEGORC takes highest precedence", func(t *testing.T) {
@@ -270,4 +298,244 @@ func TestRegisteredPlugins(t *testing.T) {
 			t.Errorf("expected frontend %q to be registered", name)
 		}
 	}
+}
+
+func TestWritePluginLists(t *testing.T) {
+	var buf bytes.Buffer
+	writePluginLists(&buf)
+	out := buf.String()
+	if !strings.Contains(out, "Available backends:") || !strings.Contains(out, "openweathermap") || !strings.Contains(out, "yr.no") {
+		t.Errorf("unexpected backends output: %q", out)
+	}
+	if !strings.Contains(out, "Available frontends:") || !strings.Contains(out, "ascii-art-table") || !strings.Contains(out, "markdown") {
+		t.Errorf("unexpected frontends output: %q", out)
+	}
+}
+
+func TestBuildManPage(t *testing.T) {
+	orig := flag.CommandLine
+	fs := flag.NewFlagSet("test-man", flag.ContinueOnError)
+	fs.String("location", "40.748,-73.985", "LOCATION to query")
+	flag.CommandLine = fs
+	defer func() { flag.CommandLine = orig }()
+
+	page := buildManPage()
+	for _, want := range []string{"wego", "Configuration", "location"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("expected man page to contain %q", want)
+		}
+	}
+}
+
+func TestParseUnitSystem(t *testing.T) {
+	tests := []struct {
+		in   string
+		want iface.UnitSystem
+	}{
+		{"metric", iface.UnitsMetric},
+		{"imperial", iface.UnitsImperial},
+		{"si", iface.UnitsSi},
+		{"metric-ms", iface.UnitsMetricMs},
+		{"unknown", iface.UnitsMetric},
+		{"", iface.UnitsMetric},
+	}
+	for _, tc := range tests {
+		if got := parseUnitSystem(tc.in); got != tc.want {
+			t.Errorf("parseUnitSystem(%q) = %v, want %v", tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestApplyPositionalArgs(t *testing.T) {
+	t.Run("single digit sets numdays", func(t *testing.T) {
+		loc, days := "default", 3
+		posLoc := applyPositionalArgs([]string{"5"}, &loc, &days)
+		if posLoc || loc != "default" || days != 5 {
+			t.Errorf("got posLoc=%v loc=%q days=%d", posLoc, loc, days)
+		}
+	})
+
+	t.Run("location string sets location", func(t *testing.T) {
+		loc, days := "default", 3
+		posLoc := applyPositionalArgs([]string{"Berlin"}, &loc, &days)
+		if !posLoc || loc != "Berlin" || days != 3 {
+			t.Errorf("got posLoc=%v loc=%q days=%d", posLoc, loc, days)
+		}
+	})
+
+	t.Run("multi-digit zip sets location not numdays", func(t *testing.T) {
+		loc, days := "default", 3
+		posLoc := applyPositionalArgs([]string{"10115"}, &loc, &days)
+		if !posLoc || loc != "10115" || days != 3 {
+			t.Errorf("got posLoc=%v loc=%q days=%d", posLoc, loc, days)
+		}
+	})
+
+	t.Run("combined args", func(t *testing.T) {
+		loc, days := "default", 3
+		posLoc := applyPositionalArgs([]string{"Paris", "2"}, &loc, &days)
+		if !posLoc || loc != "Paris" || days != 2 {
+			t.Errorf("got posLoc=%v loc=%q days=%d", posLoc, loc, days)
+		}
+	})
+}
+
+func runWegoCLI(t *testing.T, wegorc string, args ...string) (string, string, error) {
+	t.Helper()
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatalf("os.Executable: %v", err)
+	}
+	encodedArgs, err := json.Marshal(args)
+	if err != nil {
+		t.Fatalf("marshal args: %v", err)
+	}
+	cmd := exec.Command(exe)
+	cmd.Env = append(os.Environ(),
+		"WEGO_TEST_RUN_MAIN=1",
+		"WEGO_TEST_ARGS="+string(encodedArgs),
+		"WEGORC="+wegorc,
+		"NO_COLOR=1",
+	)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	err = cmd.Run()
+	return stdout.String(), stderr.String(), err
+}
+
+func writeCLIFixture(t *testing.T, dir string) string {
+	t.Helper()
+	temp := float32(20)
+	day := time.Date(2026, 6, 15, 0, 0, 0, 0, time.UTC)
+	data := iface.Data{
+		Location: "CLI Test City",
+		Current: iface.Cond{
+			Time:  day.Add(12 * time.Hour),
+			Code:  iface.CodeSunny,
+			Desc:  "Sunny",
+			TempC: &temp,
+		},
+		Forecast: []iface.Day{
+			{Date: day, Slots: []iface.Cond{{Time: day.Add(12 * time.Hour), Code: iface.CodeSunny, Desc: "Sunny", TempC: &temp}}},
+			{Date: day.AddDate(0, 0, 1), Slots: []iface.Cond{{Time: day.Add(36 * time.Hour), Code: iface.CodeCloudy, Desc: "Cloudy", TempC: &temp}}},
+		},
+	}
+	raw, err := json.Marshal(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "fixture.json")
+	if err := os.WriteFile(path, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestMainCLI(t *testing.T) {
+	t.Run("--man prints man page even with missing config", func(t *testing.T) {
+		wegorc := filepath.Join(t.TempDir(), "nonexistent-dir", "wegorc")
+		stdout, stderr, err := runWegoCLI(t, wegorc, "--man")
+		if err != nil {
+			t.Fatalf("expected exit 0, got %v (stderr: %s)", err, stderr)
+		}
+		if !strings.Contains(stdout, "wego") || !strings.Contains(stdout, "Configuration") {
+			t.Errorf("unexpected man output:\n%s", stdout)
+		}
+	})
+
+	t.Run("json backend and json frontend", func(t *testing.T) {
+		tmp := t.TempDir()
+		wegorc := filepath.Join(tmp, "wegorc")
+		fixture := writeCLIFixture(t, tmp)
+		stdout, stderr, err := runWegoCLI(t, wegorc, "--backend", "json", "--frontend", "json", "--cache-ttl", "0", "-l", fixture)
+		if err != nil {
+			t.Fatalf("unexpected error: %v (stderr: %s)", err, stderr)
+		}
+		var got iface.Data
+		if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+			t.Fatalf("invalid JSON output: %v\n%s", err, stdout)
+		}
+		if got.Location != "CLI Test City" || len(got.Forecast) != 2 {
+			t.Errorf("unexpected output: location=%q days=%d", got.Location, len(got.Forecast))
+		}
+	})
+
+	t.Run("positional shortcut args override location and days", func(t *testing.T) {
+		tmp := t.TempDir()
+		wegorc := filepath.Join(tmp, "wegorc")
+		fixture := writeCLIFixture(t, tmp)
+		stdout, stderr, err := runWegoCLI(t, wegorc, "--backend", "json", "--frontend", "json", "--cache-ttl", "0", fixture, "1")
+		if err != nil {
+			t.Fatalf("unexpected error: %v (stderr: %s)", err, stderr)
+		}
+		var got iface.Data
+		if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+			t.Fatalf("invalid JSON output: %v\n%s", err, stdout)
+		}
+		if len(got.Forecast) != 1 {
+			t.Errorf("expected 1 forecast day, got %d", len(got.Forecast))
+		}
+	})
+
+	t.Run("alias resolution with markdown frontend", func(t *testing.T) {
+		tmp := t.TempDir()
+		wegorc := filepath.Join(tmp, "wegorc")
+		fixture := writeCLIFixture(t, tmp)
+		stdout, stderr, err := runWegoCLI(t, wegorc, "-a", "home", "-aliases", "home="+fixture, "--backend", "json", "--frontend", "markdown", "--cache-ttl", "0")
+		if err != nil {
+			t.Fatalf("unexpected error: %v (stderr: %s)", err, stderr)
+		}
+		if !strings.Contains(stdout, "## Weather for CLI Test City") {
+			t.Errorf("unexpected markdown output:\n%s", stdout)
+		}
+	})
+
+	t.Run("disk cache hit after fixture deletion", func(t *testing.T) {
+		tmp := t.TempDir()
+		wegorc := filepath.Join(tmp, "wegorc")
+		fixture := writeCLIFixture(t, tmp)
+		cachePath := cacheFilePath("json", fixture, 3)
+		t.Cleanup(func() { _ = os.Remove(cachePath) })
+
+		_, stderr, err := runWegoCLI(t, wegorc, "--backend", "json", "--frontend", "json", "--cache-ttl", "1h", "-l", fixture)
+		if err != nil {
+			t.Fatalf("first run failed: %v (stderr: %s)", err, stderr)
+		}
+		if err := os.Remove(fixture); err != nil {
+			t.Fatal(err)
+		}
+
+		stdout, stderr, err := runWegoCLI(t, wegorc, "--backend", "json", "--frontend", "json", "--cache-ttl", "1h", "-l", fixture)
+		if err != nil {
+			t.Fatalf("cached run failed: %v (stderr: %s)", err, stderr)
+		}
+		if !strings.Contains(stdout, "CLI Test City") {
+			t.Errorf("expected cached city in output:\n%s", stdout)
+		}
+	})
+
+	t.Run("unknown backend fails", func(t *testing.T) {
+		wegorc := filepath.Join(t.TempDir(), "wegorc")
+		_, stderr, err := runWegoCLI(t, wegorc, "--backend", "nonexistent", "--cache-ttl", "0")
+		if err == nil {
+			t.Fatal("expected non-zero exit for unknown backend")
+		}
+		if !strings.Contains(stderr, "Could not find selected backend") {
+			t.Errorf("unexpected stderr: %s", stderr)
+		}
+	})
+
+	t.Run("unknown frontend fails", func(t *testing.T) {
+		tmp := t.TempDir()
+		wegorc := filepath.Join(tmp, "wegorc")
+		fixture := writeCLIFixture(t, tmp)
+		_, stderr, err := runWegoCLI(t, wegorc, "--backend", "json", "--frontend", "nonexistent", "--cache-ttl", "0", "-l", fixture)
+		if err == nil {
+			t.Fatal("expected non-zero exit for unknown frontend")
+		}
+		if !strings.Contains(stderr, "Could not find selected frontend") {
+			t.Errorf("unexpected stderr: %s", stderr)
+		}
+	})
 }
