@@ -141,6 +141,34 @@ func unknownFrontendMessage(name string) string {
 	return fmt.Sprintf("Could not find selected frontend %q", name)
 }
 
+func resolveLanguage(globalLang, backendLang string, globalOnCLI, backendOnCLI bool) (uiLang, effBackendLang string) {
+	globalLang = strings.TrimSpace(globalLang)
+	backendLang = strings.TrimSpace(backendLang)
+
+	switch {
+	case globalLang != "":
+		uiLang = globalLang
+	case backendLang != "":
+		uiLang = backendLang
+	default:
+		uiLang = "en"
+	}
+
+	switch {
+	case backendOnCLI:
+		effBackendLang = backendLang
+	case globalOnCLI && globalLang != "":
+		effBackendLang = globalLang
+	case backendLang != "":
+		effBackendLang = backendLang
+	case globalLang != "":
+		effBackendLang = globalLang
+	default:
+		effBackendLang = ""
+	}
+	return uiLang, effBackendLang
+}
+
 func run(args []string, stdout, stderr io.Writer) int {
 	err := runApp(args, stdout, stderr)
 	if err == nil || errors.Is(err, flag.ErrHelp) {
@@ -159,19 +187,22 @@ func runApp(args []string, stdout, stderr io.Writer) error {
 		writePluginLists(stderr)
 	}
 
-	// Bind flag.CommandLine to fs so plugin Setup() methods and frontend flag
-	// lookups operate on this invocation's isolated FlagSet.
-	origCL := flag.CommandLine
-	flag.CommandLine = fs
-	defer func() { flag.CommandLine = origCL }()
+	// Bind flag.CommandLine to fs only while plugin Setup() methods register
+	// their flags on this invocation's isolated FlagSet.
+	func() {
+		origCL := flag.CommandLine
+		flag.CommandLine = fs
+		defer func() { flag.CommandLine = origCL }()
+		frontends.Setup()
+		for _, be := range iface.AllBackends {
+			be.Setup()
+		}
+		for _, fe := range iface.AllFrontends {
+			fe.Setup()
+		}
+	}()
 
-	frontends.Setup()
-	for _, be := range iface.AllBackends {
-		be.Setup()
-	}
-	for _, fe := range iface.AllFrontends {
-		fe.Setup()
-	}
+	lang := fs.String("lang", "", "`LANGUAGE` for UI and backend weather descriptions (e.g. en, de, es, fr, it, pt, pt_br, nl, pl, sv, ru, zh, ja); per-backend *-lang overrides backend requests")
 
 	location := fs.String("location", "40.748,-73.985", "`LOCATION` to be queried")
 	fs.StringVar(location, "l", "40.748,-73.985", "`LOCATION` to be queried (shorthand)")
@@ -218,20 +249,15 @@ func runApp(args []string, stdout, stderr io.Writer) error {
 		return fmt.Errorf("error: %w", err)
 	}
 
-	// Track flags explicitly passed on the CLI so a persisted alias= in wegorc
-	// does not override an explicit -l/--location or positional location argument.
-	var aliasFlagSet, locationFlagSet bool
+	// Track flags explicitly passed on the CLI so persisted wegorc defaults do
+	// not override explicit CLI flags (e.g. alias vs -l, or --lang vs *-lang).
+	visitedFlags := make(map[string]bool)
 	fs.Visit(func(f *flag.Flag) {
-		switch f.Name {
-		case "a", "alias":
-			aliasFlagSet = true
-		case "l", "location":
-			locationFlagSet = true
-		}
+		visitedFlags[f.Name] = true
 	})
 
 	positionalLocation := applyPositionalArgs(fs.Args(), location, numdays)
-	if (positionalLocation || locationFlagSet) && !aliasFlagSet {
+	if (positionalLocation || visitedFlags["l"] || visitedFlags["location"]) && !visitedFlags["a"] && !visitedFlags["alias"] {
 		*alias = ""
 	}
 
@@ -249,6 +275,27 @@ func runApp(args []string, stdout, stderr io.Writer) error {
 		return errors.New(unknownBackendMessage(*selectedBackend))
 	}
 
+	var backendLang string
+	var backendLangFlagSet bool
+	lb, isLangBackend := be.(iface.LangBackend)
+	if isLangBackend {
+		backendLang = lb.Lang()
+		backendLangFlagSet = visitedFlags[*selectedBackend+"-lang"]
+	}
+	uiLang, effBackendLang := resolveLanguage(*lang, backendLang, visitedFlags["lang"], backendLangFlagSet)
+	if isLangBackend {
+		lb.SetLang(effBackendLang)
+	}
+	frontends.SetLang(uiLang)
+
+	cacheLang := ""
+	if isLangBackend {
+		cacheLang = effBackendLang
+		if cacheLang == "" {
+			cacheLang = "en"
+		}
+	}
+
 	const fetchTimeout = 30 * time.Second
 	fetchWeather := func() (iface.Data, error) {
 		ctx, cancel := context.WithTimeout(context.Background(), fetchTimeout)
@@ -257,7 +304,7 @@ func runApp(args []string, stdout, stderr io.Writer) error {
 	}
 
 	var r iface.Data
-	cachePath := cacheFilePath(*selectedBackend, *location, *numdays)
+	cachePath := cacheFilePath(*selectedBackend, *location, *numdays, cacheLang)
 	if *cacheTTL > 0 {
 		if cached, hit := loadCache(cachePath); hit {
 			r = cached

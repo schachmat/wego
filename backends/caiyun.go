@@ -4,6 +4,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -27,9 +28,12 @@ type caiyunConfig struct {
 func (c *caiyunConfig) Setup() {
 	flag.StringVar(&c.apiKey, "caiyun-api-key", "", "caiyun backend: the api `KEY` to use")
 	flag.StringVar(&c.apiKeyFile, "caiyun-api-key-file", "", "caiyun backend: the path to a `FILE` containing the api key")
-	flag.StringVar(&c.lang, "caiyun-lang", "en", "caiyun backend: the `LANGUAGE` to request from caiyunapp.com/")
+	flag.StringVar(&c.lang, "caiyun-lang", "", "caiyun backend: the `LANGUAGE` to request from caiyunapp.com/ (empty inherits --lang, default en)")
 	flag.BoolVar(&c.debug, "caiyun-debug", false, "caiyun backend: print raw requests and responses")
 }
+
+func (c *caiyunConfig) Lang() string        { return c.lang }
+func (c *caiyunConfig) SetLang(lang string) { c.lang = lang }
 
 var caiyunCodes = map[string]iface.WeatherCode{
 	"CLEAR_DAY":           iface.CodeSunny,
@@ -64,9 +68,15 @@ func (c *caiyunConfig) getWeatherDataFromLocalBegin(ctx context.Context, lng flo
 		base = caiyunDefaultURI
 	}
 
+	lang := strings.TrimSpace(c.lang)
+	if lang == "" {
+		lang = "en"
+	}
+	escapedLang := url.QueryEscape(lang)
+
 	now := time.Now()
 	phase1URL := fmt.Sprintf(
-		base, apiKey, cyLocation, c.lang,
+		base, apiKey, cyLocation, escapedLang,
 		dailySteps, hourlySteps,
 		strconv.FormatInt(now.Unix(), 10),
 		"realtime",
@@ -84,7 +94,7 @@ func (c *caiyunConfig) getWeatherDataFromLocalBegin(ctx context.Context, lng flo
 	localBegin := time.Date(localNow.Year(), localNow.Month(), localNow.Day(), 0, 0, 0, 0, loc)
 
 	phase2URL := fmt.Sprintf(
-		base, apiKey, cyLocation, c.lang,
+		base, apiKey, cyLocation, escapedLang,
 		dailySteps, hourlySteps,
 		strconv.FormatInt(localBegin.Unix(), 10),
 		"realtime,minutely,hourly,daily",

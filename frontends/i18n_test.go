@@ -1,7 +1,6 @@
 package frontends
 
 import (
-	"flag"
 	"strings"
 	"testing"
 	"time"
@@ -41,28 +40,24 @@ func TestNormalizeAndEffectiveLang(t *testing.T) {
 		}
 	}
 
-	origFlags := flag.CommandLine
-	fs := flag.NewFlagSet("test-lang", flag.ContinueOnError)
-	fs.String("owm-lang", "pt_br", "test backend lang")
-	flag.CommandLine = fs
-	defer func() { flag.CommandLine = origFlags }()
+	SetLang("")
+	if got := effectiveLang(); got != "en" {
+		t.Errorf("effectiveLang() empty: got %q, want %q", got, "en")
+	}
 
-	uiLang = ""
+	SetLang("pt_br")
 	if got := effectiveLang(); got != "pt" {
-		t.Errorf("effectiveLang() fallback to owm-lang: got %q, want %q", got, "pt")
+		t.Errorf("effectiveLang() pt_br: got %q, want %q", got, "pt")
 	}
 
-	uiLang = "de"
+	SetLang(" de ")
 	if got := effectiveLang(); got != "de" {
-		t.Errorf("effectiveLang() explicit -lang: got %q, want %q", got, "de")
+		t.Errorf("effectiveLang() trimmed de: got %q, want %q", got, "de")
 	}
 
-	waFS := flag.NewFlagSet("test-wa-lang", flag.ContinueOnError)
-	waFS.String("weatherapi-lang", "fr", "test backend lang")
-	flag.CommandLine = waFS
-	uiLang = ""
-	if got := effectiveLang(); got != "fr" {
-		t.Errorf("effectiveLang() fallback to weatherapi-lang: got %q, want %q", got, "fr")
+	SetLang("unknown")
+	if got := effectiveLang(); got != "en" {
+		t.Errorf("effectiveLang() unknown: got %q, want %q", got, "en")
 	}
 }
 

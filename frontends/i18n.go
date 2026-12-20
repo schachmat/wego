@@ -1,7 +1,6 @@
 package frontends
 
 import (
-	"flag"
 	"fmt"
 	"strings"
 	"time"
@@ -10,6 +9,11 @@ import (
 )
 
 var uiLang string
+
+// SetLang configures the language used for frontend UI labels.
+func SetLang(lang string) {
+	uiLang = strings.TrimSpace(lang)
+}
 
 type uiStrings struct {
 	WeatherFor  string
@@ -226,18 +230,10 @@ func normalizeLang(raw string) string {
 }
 
 func effectiveLang() string {
-	if uiLang != "" {
-		return normalizeLang(uiLang)
+	if uiLang == "" {
+		return "en"
 	}
-	for _, name := range []string{"owm-lang", "weatherapi-lang", "wwo-lang", "caiyun-lang"} {
-		if f := flag.Lookup(name); f != nil {
-			val := strings.TrimSpace(f.Value.String())
-			if val != "" && !strings.EqualFold(val, "en") {
-				return normalizeLang(val)
-			}
-		}
-	}
-	return "en"
+	return normalizeLang(uiLang)
 }
 
 func currentTranslations() uiStrings {

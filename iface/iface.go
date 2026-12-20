@@ -148,6 +148,13 @@ type Backend interface {
 	Fetch(ctx context.Context, location string, numdays int) (Data, error)
 }
 
+// LangBackend is an optional interface implemented by backends that request
+// localized weather descriptions from their upstream API.
+type LangBackend interface {
+	Lang() string
+	SetLang(lang string)
+}
+
 type Frontend interface {
 	Setup()
 	Render(w io.Writer, weather Data, units Units) error

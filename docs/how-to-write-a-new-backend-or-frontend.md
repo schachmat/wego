@@ -219,6 +219,7 @@ Key requirements for backends:
 - **Return errors, never exit**: return wrapped errors (`%w`) from `Fetch` and never call `log.Fatal` or `os.Exit`.
 - **Use shared helpers**: resolve API keys with `ResolveAPIKey` and redact them in logs and errors with `RedactAPIKey` (`backends/apikey.go`), make requests with `httpClient` (`backends/httpclient.go`), and use `ResolveLatLon` (`backends/location.go`) when the upstream API requires `lat,lon`.
 - **Check HTTP status and close bodies**: verify non-2xx responses and always `defer func() { _ = res.Body.Close() }()`.
+- **Language support (optional)**: backends that request localized weather descriptions from their upstream API should implement `iface.LangBackend` (`Lang() string`, `SetLang(lang string)`) and default their `<key>-lang` flag to `""` so empty values inherit from the global `--lang` flag (falling back to `"en"`).
 - **Canonical units & optional pointers**: normalize `TempC`/`FeelsLikeC` to `°C`, `PrecipM` to `m/h`, `VisibleDistM` to `m`, and `WindspeedKmph`/`WindGustKmph` to `km/h`. Leave unknown `*float32`/`*int` fields `nil` instead of fabricating zeros.
 
 ## Next steps
