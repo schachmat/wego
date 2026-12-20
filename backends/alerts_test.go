@@ -2,63 +2,9 @@ package backends
 
 import (
 	"encoding/json"
-	"net/http"
-	"net/http/httptest"
-	"strings"
 	"testing"
 	"time"
 )
-
-func TestWeatherAPIAlerts(t *testing.T) {
-	var gotQuery string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		gotQuery = r.URL.RawQuery
-		_, _ = w.Write([]byte(`{
-			"location": {"name": "Miami", "country": "US"},
-			"current": {"temp_c": 28, "condition": {"code": 1087, "text": "Thunder"}},
-			"alerts": {
-				"alert": [
-					{
-						"headline": "Severe Thunderstorm Watch",
-						"severity": "Severe",
-						"event": "Thunderstorm Watch",
-						"desc": "Strong winds expected.",
-						"expires": "2026-06-15T20:00:00Z"
-					},
-					{
-						"headline": "Coastal Advisory",
-						"severity": "Minor"
-					}
-				]
-			}
-		}`))
-	}))
-	defer srv.Close()
-
-	orig := weatherApiURI
-	weatherApiURI = srv.URL + "/v1/forecast.json?key=%s&q=%s&days=%s&aqi=no&alerts=yes&lang=%s"
-	defer func() { weatherApiURI = orig }()
-
-	data, err := (&weatherApiConfig{apiKey: "test-key", lang: "en"}).Fetch("Miami", 0)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if !strings.Contains(gotQuery, "alerts=yes") {
-		t.Errorf("expected alerts=yes in query, got %q", gotQuery)
-	}
-	if len(data.Alerts) != 2 {
-		t.Fatalf("expected 2 alerts, got %d", len(data.Alerts))
-	}
-	if data.Alerts[0].Title != "Thunderstorm Watch" || data.Alerts[0].Severity != "Severe" || data.Alerts[0].Description != "Strong winds expected." {
-		t.Errorf("unexpected first alert: %+v", data.Alerts[0])
-	}
-	if data.Alerts[0].Expires.IsZero() {
-		t.Error("expected parsed Expires timestamp")
-	}
-	if data.Alerts[1].Title != "Coastal Advisory" || data.Alerts[1].Description != "Coastal Advisory" {
-		t.Errorf("expected headline fallback on second alert, got %+v", data.Alerts[1])
-	}
-}
 
 func TestPirateWeatherAlerts(t *testing.T) {
 	alerts := parsePirateweatherAlerts([]pirateweatherAlert{

@@ -3,11 +3,8 @@ package backends
 import (
 	"encoding/json"
 	"math"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -45,112 +42,6 @@ func TestJSONBackendFetch(t *testing.T) {
 	if got, err := b.Fetch(path, 0); err != nil || len(got.Forecast) != 0 {
 		t.Errorf("Fetch(path, 0): got %d days err=%v, want 0", len(got.Forecast), err)
 	}
-}
-
-// --- WeatherAPI ---
-
-func TestWeatherAPIParseCondAndDaily(t *testing.T) {
-	c := &weatherApiConfig{}
-
-	var cur currentCond
-	cur.TempC = 20
-	cur.FeelsLikeC = 19
-	cur.Humidity = 50
-	cur.Condition.Code = 1000
-	cur.Condition.Desc = "Sunny"
-	cur.WindspeedKmph = floatPtr(15)
-	cur.WinddirDegree = 90
-
-	gotCur, err := c.parseCurCond(cur)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if gotCur.Code != iface.CodeSunny || gotCur.WindspeedKmph == nil || *gotCur.WindspeedKmph != 15 {
-		t.Errorf("unexpected current cond: %+v", gotCur)
-	}
-	if gotCur.ChanceOfRainPercent != nil {
-		t.Errorf("expected nil ChanceOfRainPercent for current conditions, got %d", *gotCur.ChanceOfRainPercent)
-	}
-
-	var curNilWind currentCond
-	curNilWind.Condition.Code = 9999
-	gotNil, err := c.parseCurCond(curNilWind)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if gotNil.Code != iface.CodeUnknown || gotNil.WindspeedKmph != nil {
-		t.Errorf("unexpected nil-wind cond: %+v", gotNil)
-	}
-
-	var hour hourlyWeather
-	hour.TimeEpoch = 1700000000
-	hour.Condition.Code = 1183
-	hour.Condition.Desc = "Light rain"
-	hour.WindspeedKmph = nil
-	days := c.parseDaily([]forecastBlock{
-		{DateEpoch: 1700000000, Hour: []hourlyWeather{hour}},
-		{DateEpoch: 1700086400, Hour: []hourlyWeather{hour}},
-		{DateEpoch: 1700172800, Hour: []hourlyWeather{hour}},
-	}, 2)
-	if len(days) != 2 {
-		t.Fatalf("got %d days, want 2", len(days))
-	}
-	if days[0].Slots[0].Code != iface.CodeLightRain || days[0].Slots[0].WindspeedKmph != nil {
-		t.Errorf("unexpected slot: %+v", days[0].Slots[0])
-	}
-}
-
-func TestWeatherAPIFetchHTTP(t *testing.T) {
-	c := &weatherApiConfig{}
-	const secret = "super-secret-key"
-
-	t.Run("200 OK", func(t *testing.T) {
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			_, _ = w.Write([]byte(`{"location":{"name":"London","country":"UK"}}`))
-		}))
-		defer srv.Close()
-
-		resp, err := c.fetch(srv.URL+"?key="+secret, srv.URL+"?key=REDACTED")
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if resp.Location.Name != "London" || resp.Location.Country != "UK" {
-			t.Errorf("unexpected location: %+v", resp.Location)
-		}
-	})
-
-	t.Run("malformed JSON does not leak secret", func(t *testing.T) {
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			_, _ = w.Write([]byte(`not json`))
-		}))
-		defer srv.Close()
-
-		safeURL := srv.URL + "?key=REDACTED"
-		_, err := c.fetch(srv.URL+"?key="+secret, safeURL)
-		if err == nil {
-			t.Fatal("expected error")
-		}
-		if !strings.Contains(err.Error(), safeURL) {
-			t.Errorf("expected error to contain safeURL %q, got %v", safeURL, err)
-		}
-		if strings.Contains(err.Error(), secret) {
-			t.Errorf("secret leaked in error: %v", err)
-		}
-	})
-
-	t.Run("closed server does not leak secret", func(t *testing.T) {
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
-		url := srv.URL
-		srv.Close()
-
-		_, err := c.fetch(url+"?key="+secret, url+"?key=REDACTED")
-		if err == nil {
-			t.Fatal("expected error")
-		}
-		if strings.Contains(err.Error(), secret) {
-			t.Errorf("secret leaked in error: %v", err)
-		}
-	})
 }
 
 // --- PirateWeather ---

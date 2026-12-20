@@ -34,10 +34,7 @@ func TestDebugOutputLeavesJSONFrontendStdoutValid(t *testing.T) {
 			name: "weatherapi",
 			body: `{"location":{"name":"London","country":"UK"},"current":{"temp_c":16,"feelslike_c":15,"humidity":60,"condition":{"code":1000,"text":"Sunny"},"wind_kph":12,"wind_degree":90}}`,
 			setup: func(t *testing.T, srvURL string) (iface.Backend, string) {
-				orig := weatherApiURI
-				weatherApiURI = srvURL + "/v1/forecast.json?key=%s&q=%s&days=%s&aqi=no&alerts=yes&lang=%s"
-				t.Cleanup(func() { weatherApiURI = orig })
-				return &weatherApiConfig{apiKey: "test-key", lang: "en", debug: true}, "London"
+				return &weatherapiConfig{apiKey: "test-key", lang: "en", debug: true, baseURL: srvURL + "/v1/forecast.json?key=%s&q=%s&days=%s&aqi=no&alerts=yes&lang=%s"}, "London"
 			},
 		},
 		{

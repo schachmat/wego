@@ -1,0 +1,76 @@
+{
+	"location": {
+		"name": "New York",
+		"country": "US",
+		"lat": 40.71,
+		"lon": -74.01,
+		"tz_id": "UTC"
+	},
+	"current": {
+		"last_updated_epoch": 1781524800,
+		"temp_c": 22.0,
+		"feelslike_c": 21.5,
+		"humidity": 60,
+		"condition": {"code": 1000, "text": "Sunny"},
+		"wind_kph": 12.0,
+		"gust_kph": 24.0,
+		"wind_degree": 180,
+		"precip_mm": 2.5,
+		"vis_km": 10.0
+	},
+	"forecast": {
+		"forecastday": [
+			{
+				"date": "2026-06-15",
+				"date_epoch": 1781481600,
+				"astro": {
+					"sunrise": "05:24 AM",
+					"sunset": "08:29 PM",
+					"moonrise": "06:10 AM",
+					"moonset": "No moonset"
+				},
+				"hour": [
+					{
+						"time_epoch": 1781524800,
+						"temp_c": 22.0,
+						"feelslike_c": 21.5,
+						"humidity": 55,
+						"condition": {"code": 1183, "text": "Light rain"},
+						"wind_kph": 10.0,
+						"gust_kph": 18.0,
+						"wind_degree": 200,
+						"chance_of_rain": 40,
+						"precip_mm": 1.2,
+						"vis_km": 8.5
+					}
+				]
+			},
+			{
+				"date": "2026-06-16",
+				"date_epoch": 1781568000,
+				"hour": [
+					{
+						"time_epoch": 1781611200,
+						"temp_c": 18.0,
+						"condition": {"code": 1006, "text": "Cloudy"}
+					}
+				]
+			}
+		]
+	},
+	"alerts": {
+		"alert": [
+			{
+				"headline": "Severe Thunderstorm Watch",
+				"severity": "Severe",
+				"event": "Thunderstorm Watch",
+				"desc": "Strong winds expected.",
+				"expires": "2026-06-15T20:00:00Z"
+			},
+			{
+				"headline": "Coastal Advisory",
+				"severity": "Minor"
+			}
+		]
+	}
+}

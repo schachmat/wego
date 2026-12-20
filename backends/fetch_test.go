@@ -11,54 +11,6 @@ import (
 	"github.com/schachmat/wego/iface"
 )
 
-func TestWeatherAPIFetchEndToEnd(t *testing.T) {
-	var gotQueries []string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		gotQueries = append(gotQueries, r.URL.RawQuery)
-		_, _ = w.Write([]byte(`{
-			"location": {"name": "London", "country": "UK"},
-			"current": {"temp_c": 16, "feelslike_c": 15, "humidity": 60, "condition": {"code": 1000, "text": "Sunny"}, "wind_kph": 12, "wind_degree": 90, "chance_of_rain": 0},
-			"forecast": {
-				"forecastday": [
-					{"date_epoch": 1700000000, "hour": [{"time_epoch": 1700000000, "temp_c": 16, "condition": {"code": 1000, "text": "Sunny"}}]},
-					{"date_epoch": 1700086400, "hour": [{"time_epoch": 1700086400, "temp_c": 14, "condition": {"code": 1183, "text": "Light rain"}}]},
-					{"date_epoch": 1700172800, "hour": [{"time_epoch": 1700172800, "temp_c": 12, "condition": {"code": 1006, "text": "Cloudy"}}]}
-				]
-			}
-		}`))
-	}))
-	defer srv.Close()
-
-	orig := weatherApiURI
-	weatherApiURI = srv.URL + "/v1/forecast.json?key=%s&q=%s&days=%s&aqi=no&alerts=no&lang=%s"
-	defer func() { weatherApiURI = orig }()
-
-	keyFile := writeTempKeyFile(t, "wapi-secret")
-	c := &weatherApiConfig{apiKeyFile: keyFile, lang: "fr"}
-
-	d0, err := c.Fetch("London", 0)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if d0.Location != "London, UK" || len(d0.Forecast) != 0 {
-		t.Errorf("numdays=0: got location=%q forecast=%d", d0.Location, len(d0.Forecast))
-	}
-	d2, err := c.Fetch("London", 2)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if len(d2.Forecast) != 2 || d2.Current.Code != iface.CodeSunny {
-		t.Errorf("numdays=2: got forecast=%d current=%v", len(d2.Forecast), d2.Current.Code)
-	}
-
-	if len(gotQueries) != 2 {
-		t.Fatalf("expected 2 requests, got %d", len(gotQueries))
-	}
-	if !strings.Contains(gotQueries[1], "key=wapi-secret") || !strings.Contains(gotQueries[1], "q=London") || !strings.Contains(gotQueries[1], "days=2") || !strings.Contains(gotQueries[1], "lang=fr") {
-		t.Errorf("unexpected query: %s", gotQueries[1])
-	}
-}
-
 func TestPirateWeatherFetchEndToEnd(t *testing.T) {
 	base := time.Date(2026, 6, 1, 12, 0, 0, 0, time.Local)
 	var gotPath, gotQuery string
