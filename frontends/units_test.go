@@ -4,7 +4,6 @@ import (
 	"strings"
 	"testing"
 
-	runewidth "github.com/mattn/go-runewidth"
 	"github.com/schachmat/wego/iface"
 )
 
@@ -20,12 +19,12 @@ func TestDualTempFormatting(t *testing.T) {
 	t.Run("nil temperature", func(t *testing.T) {
 		empty := iface.Cond{}
 		aatOut := stripANSI(aat.formatTemp(empty))
-		if !strings.Contains(aatOut, "? °C / °F") || runewidth.StringWidth(aatOut) != 15 {
-			t.Errorf("unexpected aat nil dualTemp: %q (width %d)", aatOut, runewidth.StringWidth(aatOut))
+		if !strings.Contains(aatOut, "? °C / °F") || displayWidth.StringWidth(aatOut) != 15 {
+			t.Errorf("unexpected aat nil dualTemp: %q (width %d)", aatOut, displayWidth.StringWidth(aatOut))
 		}
 		emojiOut := stripANSI(emoji.formatTemp(empty))
-		if !strings.Contains(emojiOut, "? °C/°F") || runewidth.StringWidth(emojiOut) != 12 {
-			t.Errorf("unexpected emoji nil dualTemp: %q (width %d)", emojiOut, runewidth.StringWidth(emojiOut))
+		if !strings.Contains(emojiOut, "? °C/°F") || displayWidth.StringWidth(emojiOut) != 12 {
+			t.Errorf("unexpected emoji nil dualTemp: %q (width %d)", emojiOut, displayWidth.StringWidth(emojiOut))
 		}
 		if got := md.formatTemp(empty); got != "? °C / °F" {
 			t.Errorf("unexpected md nil dualTemp: %q", got)
@@ -35,12 +34,12 @@ func TestDualTempFormatting(t *testing.T) {
 	t.Run("positive and negative temperatures", func(t *testing.T) {
 		warm := iface.Cond{TempC: floatPtr(20)}
 		aatWarm := stripANSI(aat.formatTemp(warm))
-		if !strings.Contains(aatWarm, "20°C / 68°F") || runewidth.StringWidth(aatWarm) != 15 {
-			t.Errorf("unexpected aat warm dualTemp: %q (width %d)", aatWarm, runewidth.StringWidth(aatWarm))
+		if !strings.Contains(aatWarm, "20°C / 68°F") || displayWidth.StringWidth(aatWarm) != 15 {
+			t.Errorf("unexpected aat warm dualTemp: %q (width %d)", aatWarm, displayWidth.StringWidth(aatWarm))
 		}
 		emojiWarm := stripANSI(emoji.formatTemp(warm))
-		if !strings.Contains(emojiWarm, "20°C/68°F") || runewidth.StringWidth(emojiWarm) != 12 {
-			t.Errorf("unexpected emoji warm dualTemp: %q (width %d)", emojiWarm, runewidth.StringWidth(emojiWarm))
+		if !strings.Contains(emojiWarm, "20°C/68°F") || displayWidth.StringWidth(emojiWarm) != 12 {
+			t.Errorf("unexpected emoji warm dualTemp: %q (width %d)", emojiWarm, displayWidth.StringWidth(emojiWarm))
 		}
 		if got := md.formatTemp(warm); got != "20 °C / 68 °F" {
 			t.Errorf("unexpected md warm dualTemp: %q", got)
@@ -51,8 +50,8 @@ func TestDualTempFormatting(t *testing.T) {
 			t.Errorf("unexpected md cold dualTemp with feels-like: %q", got)
 		}
 		aatCold := stripANSI(aat.formatTemp(cold))
-		if !strings.Contains(aatCold, "-10°C / 14°F") || runewidth.StringWidth(aatCold) != 15 {
-			t.Errorf("unexpected aat cold dualTemp: %q (width %d)", aatCold, runewidth.StringWidth(aatCold))
+		if !strings.Contains(aatCold, "-10°C / 14°F") || displayWidth.StringWidth(aatCold) != 15 {
+			t.Errorf("unexpected aat cold dualTemp: %q (width %d)", aatCold, displayWidth.StringWidth(aatCold))
 		}
 	})
 

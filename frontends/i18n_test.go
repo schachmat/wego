@@ -5,7 +5,6 @@ import (
 	"testing"
 	"time"
 
-	runewidth "github.com/mattn/go-runewidth"
 	"github.com/schachmat/wego/iface"
 )
 
@@ -74,7 +73,7 @@ func TestCenterText(t *testing.T) {
 	}
 	for _, tc := range cases {
 		got := centerText(tc.in, tc.width)
-		if w := runewidth.StringWidth(got); w != tc.width {
+		if w := displayWidth.StringWidth(got); w != tc.width {
 			t.Errorf("centerText(%q, %d) = %q (width %d), want width %d", tc.in, tc.width, got, w, tc.width)
 		}
 	}
@@ -125,7 +124,7 @@ func TestI18nFrontendsRenderAndBorders(t *testing.T) {
 				}
 				for _, line := range strings.Split(out, "\n") {
 					if strings.HasPrefix(line, "│") || strings.HasPrefix(line, "┌") || strings.HasPrefix(line, "├") || strings.HasPrefix(line, "└") {
-						if w := runewidth.StringWidth(stripANSI(line)); w != mode.wantWidth {
+						if w := displayWidth.StringWidth(stripANSI(line)); w != mode.wantWidth {
 							t.Errorf("%s (%s): line width %d != %d: %q", mode.name, tc.lang, w, mode.wantWidth, stripANSI(line))
 						}
 					}
@@ -148,7 +147,7 @@ func TestI18nFrontendsRenderAndBorders(t *testing.T) {
 				}
 				for _, line := range strings.Split(emojiOut, "\n") {
 					if strings.HasPrefix(line, "┌") || strings.HasPrefix(line, "├") || strings.HasPrefix(line, "└") {
-						if w := runewidth.StringWidth(stripANSI(line)); w != mode.wantWidth {
+						if w := displayWidth.StringWidth(stripANSI(line)); w != mode.wantWidth {
 							t.Errorf("%s (%s): border width %d != %d: %q", mode.name, tc.lang, w, mode.wantWidth, stripANSI(line))
 						}
 					}

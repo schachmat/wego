@@ -6,7 +6,6 @@ import (
 	"io"
 	"strings"
 
-	runewidth "github.com/mattn/go-runewidth"
 	"github.com/schachmat/wego/iface"
 )
 
@@ -53,7 +52,7 @@ func (c *mdConfig) formatCond(cond iface.Cond, current bool) ([]string, string, 
 
 	desc := cond.Desc
 	if !current {
-		desc = runewidth.Truncate(runewidth.FillRight(desc, 25), 25, "…")
+		desc = displayWidth.Truncate(displayWidth.FillRight(desc, 25), 25, "…")
 	}
 
 	contentStrings := []string{

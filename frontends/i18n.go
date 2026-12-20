@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"strings"
 	"time"
-
-	runewidth "github.com/mattn/go-runewidth"
 )
 
 var uiLang string
@@ -244,10 +242,10 @@ func currentTranslations() uiStrings {
 }
 
 func centerText(s string, width int) string {
-	if runewidth.StringWidth(s) > width {
-		s = runewidth.Truncate(s, width, "")
+	if displayWidth.StringWidth(s) > width {
+		s = displayWidth.Truncate(s, width, "")
 	}
-	pad := width - runewidth.StringWidth(s)
+	pad := width - displayWidth.StringWidth(s)
 	left := pad / 2
 	right := pad - left
 	return strings.Repeat(" ", left) + s + strings.Repeat(" ", right)
