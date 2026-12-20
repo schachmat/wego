@@ -1,12 +1,9 @@
 package backends
 
 import (
-	"encoding/json"
+	"context"
 	"flag"
 	"fmt"
-	"io"
-	"log"
-	"net/http"
 	"strconv"
 	"strings"
 	"time"
@@ -14,143 +11,89 @@ import (
 	"github.com/schachmat/wego/iface"
 )
 
-var CAIYUNAPI = "https://api.caiyunapp.com/v2.6/%s/%s/weather?lang=%s&dailysteps=%s&hourlysteps=%s&alert=true&unit=metric:v2&begin=%s&granu=%s"
-
 const (
-	CAIYUNDATE_TMPL = "2006-01-02T15:04-07:00"
+	caiyunDefaultURI = "https://api.caiyunapp.com/v2.6/%s/%s/weather?lang=%s&dailysteps=%s&hourlysteps=%s&alert=true&unit=metric:v2&begin=%s&granu=%s"
+	caiyunDateLayout = "2006-01-02T15:04-07:00"
 )
 
-type CaiyunConfig struct {
+type caiyunConfig struct {
 	apiKey     string
 	apiKeyFile string
 	lang       string
 	debug      bool
+	baseURL    string
 }
 
-func (c *CaiyunConfig) Setup() {
+func (c *caiyunConfig) Setup() {
 	flag.StringVar(&c.apiKey, "caiyun-api-key", "", "caiyun backend: the api `KEY` to use")
 	flag.StringVar(&c.apiKeyFile, "caiyun-api-key-file", "", "caiyun backend: the path to a `FILE` containing the api key")
 	flag.StringVar(&c.lang, "caiyun-lang", "en", "caiyun backend: the `LANGUAGE` to request from caiyunapp.com/")
 	flag.BoolVar(&c.debug, "caiyun-debug", false, "caiyun backend: print raw requests and responses")
 }
 
-var SkyconToIfaceCode map[string]iface.WeatherCode
-
-func init() {
-	SkyconToIfaceCode = map[string]iface.WeatherCode{
-		"CLEAR_DAY":           iface.CodeSunny,
-		"CLEAR_NIGHT":         iface.CodeSunny,
-		"PARTLY_CLOUDY_DAY":   iface.CodePartlyCloudy,
-		"PARTLY_CLOUDY_NIGHT": iface.CodePartlyCloudy,
-		"CLOUDY":              iface.CodeCloudy,
-		"LIGHT_HAZE":          iface.CodeUnknown,
-		"MODERATE_HAZE":       iface.CodeUnknown,
-		"HEAVY_HAZE":          iface.CodeUnknown,
-		"LIGHT_RAIN":          iface.CodeLightRain,
-		"MODERATE_RAIN":       iface.CodeLightRain,
-		"HEAVY_RAIN":          iface.CodeHeavyRain,
-		"STORM_RAIN":          iface.CodeHeavyRain,
-		"FOG":                 iface.CodeFog,
-		"LIGHT_SNOW":          iface.CodeLightSnow,
-		"MODERATE_SNOW":       iface.CodeLightSnow,
-		"HEAVY_SNOW":          iface.CodeHeavySnow,
-		"STORM_SNOW":          iface.CodeHeavySnow,
-		"DUST":                iface.CodeUnknown,
-		"SAND":                iface.CodeUnknown,
-		"WIND":                iface.CodeUnknown,
-	}
+var caiyunCodes = map[string]iface.WeatherCode{
+	"CLEAR_DAY":           iface.CodeSunny,
+	"CLEAR_NIGHT":         iface.CodeSunny,
+	"PARTLY_CLOUDY_DAY":   iface.CodePartlyCloudy,
+	"PARTLY_CLOUDY_NIGHT": iface.CodePartlyCloudy,
+	"CLOUDY":              iface.CodeCloudy,
+	"LIGHT_HAZE":          iface.CodeUnknown,
+	"MODERATE_HAZE":       iface.CodeUnknown,
+	"HEAVY_HAZE":          iface.CodeUnknown,
+	"LIGHT_RAIN":          iface.CodeLightRain,
+	"MODERATE_RAIN":       iface.CodeLightRain,
+	"HEAVY_RAIN":          iface.CodeHeavyRain,
+	"STORM_RAIN":          iface.CodeHeavyRain,
+	"FOG":                 iface.CodeFog,
+	"LIGHT_SNOW":          iface.CodeLightSnow,
+	"MODERATE_SNOW":       iface.CodeLightSnow,
+	"HEAVY_SNOW":          iface.CodeHeavySnow,
+	"STORM_SNOW":          iface.CodeHeavySnow,
+	"DUST":                iface.CodeUnknown,
+	"SAND":                iface.CodeUnknown,
+	"WIND":                iface.CodeUnknown,
 }
 
-func ParseCoordinates(latlng string) (float64, float64, error) {
-	s := strings.Split(latlng, ",")
-	if len(s) != 2 {
-		return 0, 0, fmt.Errorf("input %v split to %v parts", latlng, len(s))
-	}
-
-	lat, err := strconv.ParseFloat(s[0], 64)
-	if err != nil {
-		return 0, 0, fmt.Errorf("parse Coodinates failed input %v get parts %v", latlng, s[0])
-	}
-
-	lng, err := strconv.ParseFloat(s[1], 64)
-	if err != nil {
-		return 0, 0, fmt.Errorf("parse Coodinates failed input %v get parts %v", latlng, s[1])
-	}
-	return lat, lng, nil
-}
-
-func (c *CaiyunConfig) GetWeatherDataFromLocalBegin(lng float64, lat float64, numdays int) (*CaiyunWeather, error) {
+func (c *caiyunConfig) getWeatherDataFromLocalBegin(lng float64, lat float64, numdays int, apiKey string) (*caiyunWeather, error) {
 	cyLocation := fmt.Sprintf("%v,%v", lng, lat)
-
-	localBegin, err := func() (*time.Time, error) {
-		now := time.Now()
-		url := fmt.Sprintf(
-			CAIYUNAPI, c.apiKey, cyLocation, c.lang,
-			strconv.FormatInt(int64(numdays), 10), strconv.FormatInt(int64(numdays)*24, 10),
-			strconv.FormatInt(now.Unix(), 10),
-			"realtime",
-		)
-		url += "&fields=temperature"
-		resp, err := httpClient.Get(url)
-		if err != nil {
-			return nil, fmt.Errorf("%s", RedactAPIKey(err.Error(), c.apiKey))
-		}
-		defer func() { _ = resp.Body.Close() }()
-		if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-			body, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-			return nil, fmt.Errorf("caiyun: http status %d: %s", resp.StatusCode, RedactAPIKey(strings.TrimSpace(string(body)), c.apiKey))
-		}
-		body, err := io.ReadAll(resp.Body)
-		if err != nil {
-			return nil, err
-		}
-		if c.debug {
-			log.Printf("caiyun request phase 1 %v \n%v\n", RedactAPIKey(url, c.apiKey), string(body))
-		}
-		weatherData := &CaiyunWeather{}
-		if err := json.Unmarshal(body, weatherData); err != nil {
-			return nil, err
-		}
-
-		loc, err := time.LoadLocation(weatherData.Timezone)
-		if err != nil {
-			return nil, fmt.Errorf("invalid timezone %q: %w", weatherData.Timezone, err)
-		}
-		localNow := now.In(loc)
-		localBegin := time.Date(localNow.Year(), localNow.Month(), localNow.Day(), 0, 0, 0, 0, loc)
-		return &localBegin, nil
-	}()
-	if err != nil {
-		return nil, err
+	fetchDays := max(numdays, 1)
+	dailySteps := strconv.Itoa(fetchDays)
+	hourlySteps := strconv.Itoa(fetchDays * 24)
+	base := c.baseURL
+	if base == "" {
+		base = caiyunDefaultURI
 	}
 
-	url := fmt.Sprintf(
-		CAIYUNAPI, c.apiKey, cyLocation, c.lang,
-		strconv.FormatInt(int64(numdays), 10), strconv.FormatInt(int64(numdays)*24, 10),
+	now := time.Now()
+	phase1URL := fmt.Sprintf(
+		base, apiKey, cyLocation, c.lang,
+		dailySteps, hourlySteps,
+		strconv.FormatInt(now.Unix(), 10),
+		"realtime",
+	) + "&fields=temperature"
+
+	var phase1 caiyunWeather
+	if err := fetchJSON(context.Background(), phase1URL, apiKey, c.debug, &phase1); err != nil {
+		return nil, fmt.Errorf("caiyun: %w", err)
+	}
+	loc, err := time.LoadLocation(phase1.Timezone)
+	if err != nil {
+		return nil, fmt.Errorf("caiyun: invalid timezone %q: %w", phase1.Timezone, err)
+	}
+	localNow := now.In(loc)
+	localBegin := time.Date(localNow.Year(), localNow.Month(), localNow.Day(), 0, 0, 0, 0, loc)
+
+	phase2URL := fmt.Sprintf(
+		base, apiKey, cyLocation, c.lang,
+		dailySteps, hourlySteps,
 		strconv.FormatInt(localBegin.Unix(), 10),
 		"realtime,minutely,hourly,daily",
 	)
-	resp, err := httpClient.Get(url)
-	if err != nil {
-		return nil, fmt.Errorf("%s", RedactAPIKey(err.Error(), c.apiKey))
+	var weatherData caiyunWeather
+	if err := fetchJSON(context.Background(), phase2URL, apiKey, c.debug, &weatherData); err != nil {
+		return nil, fmt.Errorf("caiyun: %w", err)
 	}
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		return nil, fmt.Errorf("caiyun: http status %d: %s", resp.StatusCode, RedactAPIKey(strings.TrimSpace(string(body)), c.apiKey))
-	}
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, err
-	}
-	if c.debug {
-		log.Printf("caiyun request phase 2 %v \n%v\n", RedactAPIKey(url, c.apiKey), string(body))
-	}
-	weatherData := &CaiyunWeather{}
-	if err := json.Unmarshal(body, weatherData); err != nil {
-		return nil, err
-	}
-	return weatherData, nil
+	return &weatherData, nil
 }
 
 func caiyunAlertSeverity(code string) string {
@@ -174,28 +117,28 @@ func caiyunAlertSeverity(code string) string {
 func parseCaiyunClockTime(date time.Time, hhmm string) (time.Time, error) {
 	s := strings.Split(hhmm, ":")
 	if len(s) < 2 {
-		return time.Time{}, fmt.Errorf("invalid astro time %q", hhmm)
+		return time.Time{}, fmt.Errorf("caiyun: invalid astro time %q", hhmm)
 	}
 	hour, err := strconv.Atoi(s[0])
 	if err != nil {
-		return time.Time{}, fmt.Errorf("invalid astro hour in %q: %w", hhmm, err)
+		return time.Time{}, fmt.Errorf("caiyun: invalid astro hour in %q: %w", hhmm, err)
 	}
 	minute, err := strconv.Atoi(s[1])
 	if err != nil {
-		return time.Time{}, fmt.Errorf("invalid astro minute in %q: %w", hhmm, err)
+		return time.Time{}, fmt.Errorf("caiyun: invalid astro minute in %q: %w", hhmm, err)
 	}
 	return time.Date(date.Year(), date.Month(), date.Day(), hour, minute, 0, 0, date.Location()), nil
 }
 
-func parseCaiyunData(weatherData *CaiyunWeather, numdays int) (iface.Data, error) {
+func parseCaiyunData(weatherData *caiyunWeather, numdays int) (iface.Data, error) {
 	res := iface.Data{}
 	res.Current.Desc = weatherData.Result.Minutely.Description + "\t" + weatherData.Result.Hourly.Description
 
-	res.Current.TempC = func() *float32 {
-		x := float32(weatherData.Result.Realtime.Temperature)
-		return &x
-	}()
-	if code, ok := SkyconToIfaceCode[weatherData.Result.Realtime.Skycon]; ok {
+	rt := weatherData.Result.Realtime
+	if rt.Temperature != nil {
+		res.Current.TempC = ptr(float32(*rt.Temperature))
+	}
+	if code, ok := caiyunCodes[rt.Skycon]; ok {
 		res.Current.Code = code
 	} else {
 		res.Current.Code = iface.CodeUnknown
@@ -210,58 +153,67 @@ func parseCaiyunData(weatherData *CaiyunWeather, numdays int) (iface.Data, error
 			res.Location = adcodes[0].Name
 		}
 	}
-	res.Current.WinddirDegree = func() *int {
-		x := int(weatherData.Result.Realtime.Wind.Direction)
-		return &x
-	}()
-	res.Current.WindspeedKmph = func() *float32 {
-		x := float32(weatherData.Result.Realtime.Wind.Speed)
-		return &x
-	}()
-	res.Current.PrecipM = func() *float32 {
-		x := float32(weatherData.Result.Realtime.Precipitation.Local.Intensity) / 1000
-		return &x
-	}()
-	res.Current.FeelsLikeC = func() *float32 {
-		x := float32(weatherData.Result.Realtime.ApparentTemperature)
-		return &x
-	}()
-	res.Current.Humidity = func() *int {
-		x := int(weatherData.Result.Realtime.Humidity * 100)
-		return &x
-	}()
+	if rt.Wind.Direction != nil {
+		res.Current.WinddirDegree = ptr(int(*rt.Wind.Direction))
+	}
+	// Caiyun unit=metric:v2 already returns wind speed in km/h.
+	if rt.Wind.Speed != nil {
+		res.Current.WindspeedKmph = ptr(float32(*rt.Wind.Speed))
+	}
+	if rt.Precipitation.Local.Intensity != nil {
+		res.Current.PrecipM = ptr(mmToM(*rt.Precipitation.Local.Intensity))
+	}
+	if rt.ApparentTemperature != nil {
+		res.Current.FeelsLikeC = ptr(float32(*rt.ApparentTemperature))
+	}
+	if rt.Humidity != nil {
+		res.Current.Humidity = ptr(fracToPct(*rt.Humidity))
+	}
 	if len(weatherData.Result.Minutely.Probability) > 0 {
-		x := int(weatherData.Result.Minutely.Probability[0] * 100)
-		res.Current.ChanceOfRainPercent = &x
+		res.Current.ChanceOfRainPercent = ptr(fracToPct(weatherData.Result.Minutely.Probability[0]))
 	}
 	// Caiyun unit=metric:v2 returns visibility in km; convert to meters.
-	res.Current.VisibleDistM = func() *float32 {
-		x := float32(weatherData.Result.Realtime.Visibility) * 1000
-		return &x
-	}()
+	if rt.Visibility != nil {
+		res.Current.VisibleDistM = ptr(kmToM(*rt.Visibility))
+	}
 	loc, err := time.LoadLocation(weatherData.Timezone)
 	if err != nil {
-		return iface.Data{}, fmt.Errorf("invalid timezone %q: %w", weatherData.Timezone, err)
+		return iface.Data{}, fmt.Errorf("caiyun: invalid timezone %q: %w", weatherData.Timezone, err)
 	}
 	res.Current.Time = time.Now().In(loc)
 
-	dailyDataSlice := []iface.Day{}
-	days := 0
-	if numdays > 0 {
-		weatherDailyData := weatherData.Result.Daily
-		if len(weatherDailyData.Temperature) == 0 {
-			return iface.Data{}, fmt.Errorf("caiyun: missing daily temperature data")
-		}
-		days = min(numdays, len(weatherDailyData.Temperature))
-		if len(weatherDailyData.Astro) < days {
-			return iface.Data{}, fmt.Errorf("caiyun: incomplete daily astro data: got %d, need %d", len(weatherDailyData.Astro), days)
+	if len(weatherData.Location) >= 2 {
+		res.GeoLoc = &iface.LatLon{
+			Latitude:  float32(weatherData.Location[0]),
+			Longitude: float32(weatherData.Location[1]),
 		}
 	}
+	for _, a := range weatherData.Result.Alert.Content {
+		res.Alerts = append(res.Alerts, iface.Alert{
+			Title:       a.Title,
+			Severity:    caiyunAlertSeverity(a.Code),
+			Description: a.Description,
+		})
+	}
+
+	if numdays <= 0 {
+		return res, nil
+	}
+
+	weatherDailyData := weatherData.Result.Daily
+	if len(weatherDailyData.Temperature) == 0 {
+		return iface.Data{}, fmt.Errorf("caiyun: missing daily temperature data")
+	}
+	days := min(numdays, len(weatherDailyData.Temperature))
+	if len(weatherDailyData.Astro) < days {
+		return iface.Data{}, fmt.Errorf("caiyun: incomplete daily astro data: got %d, need %d", len(weatherDailyData.Astro), days)
+	}
+
+	dailyDataSlice := make([]iface.Day, 0, days)
 	for i := 0; i < days; i++ {
-		weatherDailyData := weatherData.Result.Daily
-		dayDate, err := time.Parse(CAIYUNDATE_TMPL, weatherDailyData.Temperature[i].Date)
+		dayDate, err := time.Parse(caiyunDateLayout, weatherDailyData.Temperature[i].Date)
 		if err != nil {
-			return iface.Data{}, fmt.Errorf("invalid daily date %q: %w", weatherDailyData.Temperature[i].Date, err)
+			return iface.Data{}, fmt.Errorf("caiyun: invalid daily date %q: %w", weatherDailyData.Temperature[i].Date, err)
 		}
 		sunrise, err := parseCaiyunClockTime(dayDate, weatherDailyData.Astro[i].Sunrise.Time)
 		if err != nil {
@@ -288,9 +240,9 @@ func parseCaiyunData(weatherData *CaiyunWeather, numdays int) (iface.Data, error
 			if !strings.Contains(houryTmp.Datetime, dateStr) {
 				continue
 			}
-			slotTime, err := time.Parse(CAIYUNDATE_TMPL, houryTmp.Datetime)
+			slotTime, err := time.Parse(caiyunDateLayout, houryTmp.Datetime)
 			if err != nil {
-				return iface.Data{}, fmt.Errorf("invalid hourly date %q: %w", houryTmp.Datetime, err)
+				return iface.Data{}, fmt.Errorf("caiyun: invalid hourly date %q: %w", houryTmp.Datetime, err)
 			}
 			if index >= len(weatherHourlyData.Visibility) {
 				return iface.Data{}, fmt.Errorf("caiyun: incomplete hourly visibility data at index %d", index)
@@ -310,87 +262,45 @@ func parseCaiyunData(weatherData *CaiyunWeather, numdays int) (iface.Data, error
 			if index >= len(weatherHourlyData.ApparentTemperature) {
 				return iface.Data{}, fmt.Errorf("caiyun: incomplete hourly apparent_temperature data at index %d", index)
 			}
+			code := iface.CodeUnknown
+			if c, ok := caiyunCodes[weatherHourlyData.Skycon[index].Value]; ok {
+				code = c
+			}
 			dailyData.Slots = append(dailyData.Slots, iface.Cond{
-				TempC: func() *float32 {
-					x := float32(houryTmp.Value)
-					return &x
-				}(),
-				VisibleDistM: func() *float32 {
-					x := float32(weatherHourlyData.Visibility[index].Value) * 1000
-					return &x
-				}(),
-				Humidity: func() *int {
-					x := int(weatherHourlyData.Humidity[index].Value * 100)
-					return &x
-				}(),
-				WindspeedKmph: func() *float32 {
-					x := float32(weatherHourlyData.Wind[index].Speed)
-					return &x
-				}(),
-				WinddirDegree: func() *int {
-					x := int(weatherHourlyData.Wind[index].Direction)
-					return &x
-				}(),
-				Time: slotTime,
-				Code: func() iface.WeatherCode {
-					if code, ok := SkyconToIfaceCode[weatherHourlyData.Skycon[index].Value]; ok {
-						return code
-					}
-					return iface.CodeUnknown
-				}(),
-				PrecipM: func() *float32 {
-					x := float32(weatherHourlyData.Precipitation[index].Value) / 1000
-					return &x
-				}(),
-				FeelsLikeC: func() *float32 {
-					x := float32(weatherHourlyData.ApparentTemperature[index].Value)
-					return &x
-				}(),
+				TempC:         ptr(float32(houryTmp.Value)),
+				VisibleDistM:  ptr(kmToM(weatherHourlyData.Visibility[index].Value)),
+				Humidity:      ptr(fracToPct(weatherHourlyData.Humidity[index].Value)),
+				WindspeedKmph: ptr(float32(weatherHourlyData.Wind[index].Speed)),
+				WinddirDegree: ptr(int(weatherHourlyData.Wind[index].Direction)),
+				Time:          slotTime,
+				Code:          code,
+				PrecipM:       ptr(mmToM(weatherHourlyData.Precipitation[index].Value)),
+				FeelsLikeC:    ptr(float32(weatherHourlyData.ApparentTemperature[index].Value)),
 			})
 		}
 
 		dailyDataSlice = append(dailyDataSlice, dailyData)
 	}
 	res.Forecast = dailyDataSlice
-
-	if len(weatherData.Location) >= 2 {
-		res.GeoLoc = &iface.LatLon{
-			Latitude:  float32(weatherData.Location[0]),
-			Longitude: float32(weatherData.Location[1]),
-		}
-	}
-	for _, a := range weatherData.Result.Alert.Content {
-		res.Alerts = append(res.Alerts, iface.Alert{
-			Title:       a.Title,
-			Severity:    caiyunAlertSeverity(a.Code),
-			Description: a.Description,
-		})
-	}
 	return res, nil
 }
 
-func (c *CaiyunConfig) Fetch(location string, numdays int) (iface.Data, error) {
-	apiKey, err := ResolveAPIKey(c.apiKey, c.apiKeyFile)
+func (c *caiyunConfig) Fetch(location string, numdays int) (iface.Data, error) {
+	apiKey, err := requireAPIKey(c.apiKey, c.apiKeyFile, "caiyun", "")
 	if err != nil {
-		return iface.Data{}, fmt.Errorf("failed to read caiyun API key file: %w", err)
+		return iface.Data{}, err
 	}
-	if apiKey == "" {
-		return iface.Data{}, fmt.Errorf("no caiyun API key specified")
-	}
-	c.apiKey = apiKey
 
-	if c.debug {
-		log.Printf("caiyun location %v", location)
-	}
+	debugf(c.debug, "caiyun location %v", location)
 	coords, displayName, err := ResolveLatLon(location)
 	if err != nil {
-		return iface.Data{}, err
+		return iface.Data{}, fmt.Errorf("caiyun: %w", err)
 	}
-	lat, lng, err := ParseCoordinates(coords)
-	if err != nil {
-		return iface.Data{}, err
+	lat, lng, ok := parseLatLon(coords)
+	if !ok {
+		return iface.Data{}, fmt.Errorf("caiyun: invalid coordinates %q: expected lat,lon", coords)
 	}
-	weatherData, err := c.GetWeatherDataFromLocalBegin(lng, lat, numdays)
+	weatherData, err := c.getWeatherDataFromLocalBegin(lng, lat, numdays, apiKey)
 	if err != nil {
 		return iface.Data{}, err
 	}
@@ -405,10 +315,10 @@ func (c *CaiyunConfig) Fetch(location string, numdays int) (iface.Data, error) {
 }
 
 func init() {
-	iface.AllBackends["caiyunapp.com"] = &CaiyunConfig{}
+	iface.AllBackends["caiyunapp.com"] = &caiyunConfig{}
 }
 
-type CaiyunWeather struct {
+type caiyunWeather struct {
 	Status     string    `json:"status"`
 	APIVersion string    `json:"api_version"`
 	APIStatus  string    `json:"api_status"`
@@ -444,24 +354,24 @@ type CaiyunWeather struct {
 			} `json:"adcodes"`
 		} `json:"alert"`
 		Realtime struct {
-			Status      string  `json:"status"`
-			Temperature float64 `json:"temperature"`
-			Humidity    float64 `json:"humidity"`
-			Cloudrate   float64 `json:"cloudrate"`
-			Skycon      string  `json:"skycon"`
-			Visibility  float64 `json:"visibility"`
-			Dswrf       float64 `json:"dswrf"`
+			Status      string   `json:"status"`
+			Temperature *float64 `json:"temperature"`
+			Humidity    *float64 `json:"humidity"`
+			Cloudrate   float64  `json:"cloudrate"`
+			Skycon      string   `json:"skycon"`
+			Visibility  *float64 `json:"visibility"`
+			Dswrf       float64  `json:"dswrf"`
 			Wind        struct {
-				Speed     float64 `json:"speed"`
-				Direction float64 `json:"direction"`
+				Speed     *float64 `json:"speed"`
+				Direction *float64 `json:"direction"`
 			} `json:"wind"`
-			Pressure            float64 `json:"pressure"`
-			ApparentTemperature float64 `json:"apparent_temperature"`
+			Pressure            float64  `json:"pressure"`
+			ApparentTemperature *float64 `json:"apparent_temperature"`
 			Precipitation       struct {
 				Local struct {
-					Status     string  `json:"status"`
-					Datasource string  `json:"datasource"`
-					Intensity  float64 `json:"intensity"`
+					Status     string   `json:"status"`
+					Datasource string   `json:"datasource"`
+					Intensity  *float64 `json:"intensity"`
 				} `json:"local"`
 				Nearest struct {
 					Status    string  `json:"status"`
