@@ -46,7 +46,10 @@ func TestParseCaiyunData(t *testing.T) {
 		t.Fatalf("failed to unmarshal fixture: %v", err)
 	}
 
-	got := parseCaiyunData(&payload, 1)
+	got, err := parseCaiyunData(&payload, 1)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 
 	if got.Location != "北京市东城区" {
 		t.Errorf("Location: got %q, want %q", got.Location, "北京市东城区")
@@ -98,7 +101,10 @@ func TestParseCaiyunDataAdcodesAndPartialPayload(t *testing.T) {
 			Adcode int    `json:"adcode"`
 			Name   string `json:"name"`
 		}{{Name: "广东省"}, {Name: "深圳市"}}
-		got := parseCaiyunData(&p, 0)
+		got, err := parseCaiyunData(&p, 0)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
 		if got.Location != "广东省深圳市" {
 			t.Errorf("Location: got %q, want %q", got.Location, "广东省深圳市")
 		}
@@ -113,7 +119,10 @@ func TestParseCaiyunDataAdcodesAndPartialPayload(t *testing.T) {
 	t.Run("no adcodes fallback", func(t *testing.T) {
 		var p CaiyunWeather
 		p.Timezone = "UTC"
-		got := parseCaiyunData(&p, 0)
+		got, err := parseCaiyunData(&p, 0)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
 		if got.Location != "第三红岸基地" {
 			t.Errorf("Location: got %q, want default fallback", got.Location)
 		}

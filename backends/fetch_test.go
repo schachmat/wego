@@ -61,7 +61,10 @@ func TestOWMFetchEndToEnd(t *testing.T) {
 	c := &openWeatherConfig{apiKeyFile: keyFile, lang: "de"}
 
 	// city, zip, and lat,lon query shapes
-	dataCity := c.Fetch("Berlin", 1)
+	dataCity, err := c.Fetch("Berlin", 1)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	if dataCity.Location != "Berlin, DE" {
 		t.Errorf("Location: got %q, want %q", dataCity.Location, "Berlin, DE")
 	}
@@ -75,8 +78,13 @@ func TestOWMFetchEndToEnd(t *testing.T) {
 		t.Errorf("Sunset: got %v, want %v", dataCity.Forecast[0].Astronomy.Sunset, time.Unix(sunset, 0))
 	}
 
-	_ = c.Fetch("10115", 0)
-	dataCoords := c.Fetch("52.52,13.405", 0)
+	if _, err := c.Fetch("10115", 0); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	dataCoords, err := c.Fetch("52.52,13.405", 0)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	if len(dataCoords.Forecast) != 0 {
 		t.Errorf("numdays=0 expected empty forecast, got %d", len(dataCoords.Forecast))
 	}
@@ -132,7 +140,10 @@ func TestOpenMeteoFetchEndToEnd(t *testing.T) {
 	defer func() { openmeteoURI = orig }()
 
 	c := &openmeteoConfig{}
-	data := c.Fetch("52.52,13.405", 1)
+	data, err := c.Fetch("52.52,13.405", 1)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 
 	if !strings.Contains(gotQuery, "latitude=52.52&longitude=13.405") || !strings.Contains(gotQuery, "forecast_days=1") {
 		t.Errorf("unexpected query: %s", gotQuery)
@@ -182,7 +193,10 @@ func TestSMHIFetchEndToEnd(t *testing.T) {
 	defer func() { smhiWuri = orig }()
 
 	c := &smhiConfig{}
-	data := c.Fetch("59.329,18.068", 2)
+	data, err := c.Fetch("59.329,18.068", 2)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 
 	if gotPath != "/lon/18.068/lat/59.329/data.json" {
 		t.Errorf("path: got %q, want %q", gotPath, "/lon/18.068/lat/59.329/data.json")
@@ -228,11 +242,17 @@ func TestWeatherAPIFetchEndToEnd(t *testing.T) {
 	keyFile := writeTempKeyFile(t, "wapi-secret")
 	c := &weatherApiConfig{apiKeyFile: keyFile, lang: "fr"}
 
-	d0 := c.Fetch("London", 0)
+	d0, err := c.Fetch("London", 0)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	if d0.Location != "London, UK" || len(d0.Forecast) != 0 {
 		t.Errorf("numdays=0: got location=%q forecast=%d", d0.Location, len(d0.Forecast))
 	}
-	d2 := c.Fetch("London", 2)
+	d2, err := c.Fetch("London", 2)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	if len(d2.Forecast) != 2 || d2.Current.Code != iface.CodeSunny {
 		t.Errorf("numdays=2: got forecast=%d current=%v", len(d2.Forecast), d2.Current.Code)
 	}
@@ -278,7 +298,10 @@ func TestPirateWeatherFetchEndToEnd(t *testing.T) {
 
 	keyFile := writeTempKeyFile(t, "pw-secret")
 	c := &pirateweatherConfig{apiKeyFile: keyFile}
-	data := c.Fetch("40.748,-73.985", 2)
+	data, err := c.Fetch("40.748,-73.985", 2)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 
 	if gotPath != "/forecast/pw-secret/40.748,-73.985" {
 		t.Errorf("path: got %q", gotPath)
@@ -339,7 +362,10 @@ func TestWWOFetchEndToEnd(t *testing.T) {
 
 	keyFile := writeTempKeyFile(t, "wwo-secret")
 	c := &wwoConfig{apiKeyFile: keyFile, language: "de"}
-	data := c.Fetch("Berlin", 1)
+	data, err := c.Fetch("Berlin", 1)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 
 	if data.Location != "City: Berlin, Germany" {
 		t.Errorf("Location: got %q", data.Location)
@@ -404,7 +430,10 @@ func TestCaiyunFetchEndToEnd(t *testing.T) {
 
 	keyFile := writeTempKeyFile(t, "cy-secret")
 	c := &CaiyunConfig{apiKeyFile: keyFile, lang: "en", debug: false}
-	data := c.Fetch("39.9,116.4", 1)
+	data, err := c.Fetch("39.9,116.4", 1)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 
 	if data.Location != "北京市东城区" {
 		t.Errorf("Location: got %q, want %q", data.Location, "北京市东城区")
@@ -452,7 +481,10 @@ func TestYrNoFetchEndToEnd(t *testing.T) {
 
 	c := &yrNoConfig{userAgent: "wego-test/1.0", baseURI: srv.URL + "?%s"}
 
-	d0 := c.Fetch("59.91,10.75", 0)
+	d0, err := c.Fetch("59.91,10.75", 0)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	if gotUA != "wego-test/1.0" {
 		t.Errorf("User-Agent: got %q, want %q", gotUA, "wego-test/1.0")
 	}
@@ -465,7 +497,10 @@ func TestYrNoFetchEndToEnd(t *testing.T) {
 		t.Errorf("numdays=0: code=%v forecast=%d", d0.Current.Code, len(d0.Forecast))
 	}
 
-	d2 := c.Fetch("59.91,10.75", 2)
+	d2, err := c.Fetch("59.91,10.75", 2)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	if len(d2.Forecast) != 2 {
 		t.Errorf("numdays=2: got %d days, want 2", len(d2.Forecast))
 	}

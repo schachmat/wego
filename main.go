@@ -282,11 +282,17 @@ func main() {
 		if cached, hit := loadCache(cachePath); hit {
 			r = cached
 		} else {
-			r = be.Fetch(*location, *numdays)
+			r, err = be.Fetch(*location, *numdays)
+			if err != nil {
+				log.Fatalf("Error fetching weather data: %v", err)
+			}
 			saveCache(cachePath, r, *cacheTTL)
 		}
 	} else {
-		r = be.Fetch(*location, *numdays)
+		r, err = be.Fetch(*location, *numdays)
+		if err != nil {
+			log.Fatalf("Error fetching weather data: %v", err)
+		}
 	}
 
 	// set unit system

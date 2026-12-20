@@ -48,14 +48,14 @@ func TestJSONBackendFetch(t *testing.T) {
 	}
 
 	b := &jsnConfig{}
-	if got := b.Fetch(path, 2); len(got.Forecast) != 2 || got.Location != "Fixture City" {
-		t.Errorf("Fetch(path, 2): got location=%q days=%d, want 2", got.Location, len(got.Forecast))
+	if got, err := b.Fetch(path, 2); err != nil || len(got.Forecast) != 2 || got.Location != "Fixture City" {
+		t.Errorf("Fetch(path, 2): got location=%q days=%d err=%v, want 2", got.Location, len(got.Forecast), err)
 	}
-	if got := b.Fetch(path, 5); len(got.Forecast) != 3 {
-		t.Errorf("Fetch(path, 5): got %d days, want 3", len(got.Forecast))
+	if got, err := b.Fetch(path, 5); err != nil || len(got.Forecast) != 3 {
+		t.Errorf("Fetch(path, 5): got %d days err=%v, want 3", len(got.Forecast), err)
 	}
-	if got := b.Fetch(path, 0); len(got.Forecast) != 0 {
-		t.Errorf("Fetch(path, 0): got %d days, want 0", len(got.Forecast))
+	if got, err := b.Fetch(path, 0); err != nil || len(got.Forecast) != 0 {
+		t.Errorf("Fetch(path, 0): got %d days err=%v, want 0", len(got.Forecast), err)
 	}
 }
 
@@ -359,7 +359,7 @@ func TestOpenMeteoParseDaily(t *testing.T) {
 
 func TestSMHIParsePrediction(t *testing.T) {
 	c := &smhiConfig{}
-	known := c.parsePrediction(&smhiTimeSeries{
+	known, err := c.parsePrediction(&smhiTimeSeries{
 		Time: "2026-06-01T12:00:00Z",
 		Data: smhiData{
 			AirTemperature:          15.5,
@@ -372,6 +372,9 @@ func TestSMHIParsePrediction(t *testing.T) {
 			SymbolCode:              1,
 		},
 	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	if known.Code != iface.CodeSunny || known.Desc != "Clear Sky" {
 		t.Errorf("got code=%v desc=%q", known.Code, known.Desc)
 	}
@@ -384,10 +387,13 @@ func TestSMHIParsePrediction(t *testing.T) {
 		t.Errorf("got winddir=%d humidity=%d", *known.WinddirDegree, *known.Humidity)
 	}
 
-	unknown := c.parsePrediction(&smhiTimeSeries{
+	unknown, err := c.parsePrediction(&smhiTimeSeries{
 		Time: "2026-06-01T12:00:00Z",
 		Data: smhiData{SymbolCode: 99},
 	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	if unknown.Code != iface.CodeUnknown || !strings.Contains(unknown.Desc, "99") {
 		t.Errorf("expected unknown fallback mentioning 99, got code=%v desc=%q", unknown.Code, unknown.Desc)
 	}
@@ -405,11 +411,17 @@ func TestSMHIParseForecast(t *testing.T) {
 	}
 	resp := &smhiResponse{TimeSeries: series}
 
-	days := c.parseForecast(resp, 15)
+	days, err := c.parseForecast(resp, 15)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	if len(days) != 10 {
 		t.Fatalf("expected cap at 10 days, got %d", len(days))
 	}
-	few := c.parseForecast(resp, 3)
+	few, err := c.parseForecast(resp, 3)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	if len(few) != 3 {
 		t.Fatalf("expected 3 days, got %d", len(few))
 	}
@@ -431,7 +443,10 @@ func TestSMHIParseCurrent(t *testing.T) {
 		},
 	}
 
-	cond := c.parseCurrent(resp)
+	cond, err := c.parseCurrent(resp)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	if cond.Code != iface.CodeCloudy {
 		t.Errorf("Code: got %v, want %v", cond.Code, iface.CodeCloudy)
 	}

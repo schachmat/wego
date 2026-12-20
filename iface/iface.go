@@ -166,7 +166,7 @@ func (u UnitSystem) Distance(distM float32) (res float32, unit string) {
 
 type Backend interface {
 	Setup()
-	Fetch(location string, numdays int) Data
+	Fetch(location string, numdays int) (Data, error)
 }
 
 type Frontend interface {

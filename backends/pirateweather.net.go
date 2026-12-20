@@ -29,13 +29,13 @@ func (c *pirateweatherConfig) Setup() {
 	flag.BoolVar(&c.debug, "pirateweather-debug", false, "pirateweather backend: print raw req and res")
 }
 
-func (c *pirateweatherConfig) Fetch(location string, numdays int) iface.Data {
+func (c *pirateweatherConfig) Fetch(location string, numdays int) (iface.Data, error) {
 	apiKey, err := ResolveAPIKey(c.apiKey, c.apiKeyFile)
 	if err != nil {
-		log.Fatalf("Failed to read pirateweather.net API key file: %v\n", err)
+		return iface.Data{}, fmt.Errorf("failed to read pirateweather.net API key file: %w", err)
 	}
 	if apiKey == "" {
-		log.Fatal("No pirateweather.net API key specified.\nYou have to register for one at https://pirateweather.net/")
+		return iface.Data{}, fmt.Errorf("no pirateweather.net API key specified; register at https://pirateweather.net/")
 	}
 	c.apiKey = apiKey
 
@@ -48,7 +48,7 @@ func (c *pirateweatherConfig) Fetch(location string, numdays int) iface.Data {
 	reqURI := fmt.Sprintf("%s/%s/%s?extend=hourly&units=si", pirateweatherURI, c.apiKey, location)
 	apiRes, err := httpClient.Get(reqURI)
 	if err != nil {
-		log.Fatalf("Failed to fetch pirateweather data: %s\n", RedactAPIKey(err.Error(), c.apiKey))
+		return iface.Data{}, fmt.Errorf("failed to fetch pirateweather data: %s", RedactAPIKey(err.Error(), c.apiKey))
 	}
 	defer func(Body io.ReadCloser) {
 		err := Body.Close()
@@ -59,7 +59,7 @@ func (c *pirateweatherConfig) Fetch(location string, numdays int) iface.Data {
 
 	body, err := io.ReadAll(apiRes.Body)
 	if err != nil {
-		log.Fatalf("Failed to read pirateweather response: %v\n", err)
+		return iface.Data{}, fmt.Errorf("failed to read pirateweather response: %w", err)
 	}
 
 	if c.debug {
@@ -71,7 +71,7 @@ func (c *pirateweatherConfig) Fetch(location string, numdays int) iface.Data {
 
 	weatherData := &pirateweather{}
 	if err := json.Unmarshal(body, weatherData); err != nil {
-		log.Fatalf("Failed to unmarshal pirateweather response: %v\n", err)
+		return iface.Data{}, fmt.Errorf("failed to unmarshal pirateweather response: %w", err)
 	}
 
 	if c.debug {
@@ -85,7 +85,7 @@ func (c *pirateweatherConfig) Fetch(location string, numdays int) iface.Data {
 	latLon.Longitude = weatherData.Longitude
 	res.GeoLoc = latLon
 
-	return res
+	return res, nil
 }
 
 type pirateweatherCondFields struct {

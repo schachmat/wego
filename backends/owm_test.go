@@ -100,7 +100,10 @@ func TestOWMFetchExtendedFields(t *testing.T) {
 	defer func() { openweatherURI = orig }()
 
 	c := &openWeatherConfig{apiKey: "owm-test-key", lang: "en"}
-	data := c.Fetch("37.7749,-122.4194", 1)
+	data, err := c.Fetch("37.7749,-122.4194", 1)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 
 	if data.GeoLoc == nil {
 		t.Fatal("expected GeoLoc to be set")

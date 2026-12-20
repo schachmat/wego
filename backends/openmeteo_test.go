@@ -160,7 +160,10 @@ func TestOpenMeteoFetchFieldsAndShortDailySlices(t *testing.T) {
 	defer func() { openmeteoURI = orig }()
 
 	cfg := &openmeteoConfig{apiKey: "om-test-key"}
-	data := cfg.Fetch("48.8566,2.3522", 2)
+	data, err := cfg.Fetch("48.8566,2.3522", 2)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 
 	for _, want := range []string{"apikey=om-test-key", "relative_humidity_2m", "precipitation_probability", "visibility", "wind_speed_10m", "wind_gusts_10m"} {
 		if !strings.Contains(gotQuery, want) {
