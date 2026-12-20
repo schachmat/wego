@@ -522,6 +522,12 @@ func TestFrontendsRender(t *testing.T) {
 		if !strings.Contains(out, "rise") || !strings.Contains(out, "noon") || !strings.Contains(out, "set") {
 			t.Errorf("missing astronomy info:\n%s", out)
 		}
+		if !strings.Contains(out, "5:00AM") {
+			t.Errorf("expected formatted moonset 5:00AM in output:\n%s", out)
+		}
+		if strings.Contains(out, "+0000 UTC") {
+			t.Errorf("unexpected raw timestamp in moonset output:\n%s", out)
+		}
 		if !strings.Contains(out, "Morning") {
 			t.Errorf("missing forecast table:\n%s", out)
 		}
@@ -601,5 +607,26 @@ func TestFrontendFlagsRegistered(t *testing.T) {
 		if flag.Lookup(name) == nil {
 			t.Errorf("expected flag %q to be registered", name)
 		}
+	}
+}
+
+func TestEmojiPrintDayZeroTimeSlot(t *testing.T) {
+	day := time.Date(2026, 6, 15, 0, 0, 0, 0, time.UTC)
+	d := iface.Day{
+		Date: day,
+		Slots: []iface.Cond{
+			{
+				Time:  day, // 00:00 UTC: distance 8h from Morning, equal to zero time.Time
+				Code:  iface.CodeSunny,
+				Desc:  "MidnightSun",
+				TempC: floatPtr(12),
+			},
+		},
+	}
+
+	c := &emojiConfig{unit: iface.UnitsMetric}
+	out := strings.Join(c.printDay(d), "\n")
+	if !strings.Contains(out, "MidnightSun") {
+		t.Errorf("expected 00:00 UTC slot to be selected when cols are zero-valued:\n%s", out)
 	}
 }
