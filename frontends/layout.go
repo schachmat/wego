@@ -12,6 +12,15 @@ import (
 
 var ansiEscapeRe = regexp.MustCompile("\033.*?m")
 
+// displayWidth uses EastAsianWidth=false so box-drawing characters, arrows,
+// degree signs, and dashes always measure as 1 column regardless of host
+// locale (e.g. LANG=ja_JP.UTF-8 or RUNEWIDTH_EASTASIAN=1), while full-width
+// CJK ideographs still measure as 2 columns.
+var displayWidth = &runewidth.Condition{
+	EastAsianWidth:     false,
+	StrictEmojiNeutral: true,
+}
+
 var desiredTimesOfDay = [4]time.Duration{
 	8 * time.Hour,
 	12 * time.Hour,
@@ -41,7 +50,7 @@ func selectSlots(slots []iface.Cond) [4]iface.Cond {
 }
 
 func padWidth(s string, mustLen int) string {
-	realLen := runewidth.StringWidth(ansiEscapeRe.ReplaceAllLiteralString(s, ""))
+	realLen := displayWidth.StringWidth(ansiEscapeRe.ReplaceAllLiteralString(s, ""))
 	delta := mustLen - realLen
 	if delta == 0 {
 		return s
@@ -50,10 +59,10 @@ func padWidth(s string, mustLen int) string {
 		return s + "\033[0m" + strings.Repeat(" ", delta)
 	}
 	toks := ansiEscapeRe.Split(s, 2)
-	tokLen := runewidth.StringWidth(toks[0])
+	tokLen := displayWidth.StringWidth(toks[0])
 	if tokLen > mustLen {
-		trunc := runewidth.Truncate(toks[0], mustLen, "")
-		if rem := mustLen - runewidth.StringWidth(trunc); rem > 0 {
+		trunc := displayWidth.Truncate(toks[0], mustLen, "")
+		if rem := mustLen - displayWidth.StringWidth(trunc); rem > 0 {
 			trunc += strings.Repeat(" ", rem)
 		}
 		return trunc + "\033[0m"
@@ -63,14 +72,18 @@ func padWidth(s string, mustLen int) string {
 }
 
 func padPlain(s string, mustLen int) string {
-	realLen := runewidth.StringWidth(s)
+	realLen := displayWidth.StringWidth(s)
 	if realLen == mustLen {
 		return s
 	}
 	if realLen < mustLen {
 		return s + strings.Repeat(" ", mustLen-realLen)
 	}
-	return runewidth.Truncate(s, mustLen, "")
+	trunc := displayWidth.Truncate(s, mustLen, "")
+	if rem := mustLen - displayWidth.StringWidth(trunc); rem > 0 {
+		trunc += strings.Repeat(" ", rem)
+	}
+	return trunc
 }
 
 func renderRow(height int, slots []iface.Cond, formatCell func([]string, iface.Cond) ([]string, error)) ([]string, error) {

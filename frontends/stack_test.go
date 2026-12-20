@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	runewidth "github.com/mattn/go-runewidth"
 	"github.com/schachmat/wego/iface"
 )
 
@@ -206,7 +205,7 @@ func TestAatPrintDayStacking(t *testing.T) {
 			}
 			for i, line := range lines {
 				visible := stripANSI(line)
-				if w := runewidth.StringWidth(visible); w != tc.wantWidth {
+				if w := displayWidth.StringWidth(visible); w != tc.wantWidth {
 					t.Errorf("line %d width = %d, want %d: %q", i, w, tc.wantWidth, visible)
 				}
 			}
@@ -218,8 +217,8 @@ func TestAatPrintDayStacking(t *testing.T) {
 				if topIdx < 0 || dateIdx < 0 {
 					t.Fatalf("missing expected date box characters in %q / %q", top, dateLine)
 				}
-				topCol := runewidth.StringWidth(top[:topIdx])
-				dateCol := runewidth.StringWidth(dateLine[:dateIdx])
+				topCol := displayWidth.StringWidth(top[:topIdx])
+				dateCol := displayWidth.StringWidth(dateLine[:dateIdx])
 				if topCol != dateCol {
 					t.Errorf("date box top ┌ column %d != ┤ column %d", topCol, dateCol)
 				}
@@ -264,7 +263,7 @@ func TestAatCompactPrintDayStacking(t *testing.T) {
 			}
 			for i, line := range lines[1:] {
 				visible := stripANSI(line)
-				if w := runewidth.StringWidth(visible); w != tc.wantWidth {
+				if w := displayWidth.StringWidth(visible); w != tc.wantWidth {
 					t.Errorf("line %d width = %d, want %d: %q", i+1, w, tc.wantWidth, visible)
 				}
 			}
@@ -305,7 +304,7 @@ func TestEmojiPrintDayStacking(t *testing.T) {
 			}
 			for i, line := range lines {
 				visible := stripANSI(line)
-				w := runewidth.StringWidth(visible)
+				w := displayWidth.StringWidth(visible)
 				if w > tc.wantWidth {
 					t.Errorf("line %d width = %d exceeds max %d: %q", i, w, tc.wantWidth, visible)
 				}

@@ -5,7 +5,6 @@ import (
 	"testing"
 	"time"
 
-	runewidth "github.com/mattn/go-runewidth"
 	"github.com/schachmat/wego/iface"
 )
 
@@ -42,8 +41,8 @@ func TestSunAstroHelpers(t *testing.T) {
 			if got := formatSunAstroPlain(tc.astro); got != tc.wantPlain {
 				t.Errorf("formatSunAstroPlain: got %q, want %q", got, tc.wantPlain)
 			}
-			if tc.wantPlain != "" && runewidth.StringWidth(tc.wantPlain) > 30 {
-				t.Errorf("expected plain astro line <= 30 chars, got %d", runewidth.StringWidth(tc.wantPlain))
+			if tc.wantPlain != "" && displayWidth.StringWidth(tc.wantPlain) > 30 {
+				t.Errorf("expected plain astro line <= 30 chars, got %d", displayWidth.StringWidth(tc.wantPlain))
 			}
 			if got := formatSunAstroMarkdown(tc.astro); got != tc.wantMD {
 				t.Errorf("formatSunAstroMarkdown: got %q, want %q", got, tc.wantMD)

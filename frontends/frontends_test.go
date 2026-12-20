@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	runewidth "github.com/mattn/go-runewidth"
 	"github.com/schachmat/wego/iface"
 )
 
@@ -156,7 +155,7 @@ func TestPadWidth(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			got := padWidth(tc.in, tc.mustLen)
 			visible := ansiEscapeRe.ReplaceAllLiteralString(got, "")
-			if w := runewidth.StringWidth(visible); w != tc.mustLen {
+			if w := displayWidth.StringWidth(visible); w != tc.mustLen {
 				t.Errorf("visible width of %q (from %q) = %d, want %d", visible, got, w, tc.mustLen)
 			}
 		})
@@ -173,6 +172,7 @@ func TestPadPlain(t *testing.T) {
 		{"shorter", "abc", 6, "abc   "},
 		{"exact", "abcde", 5, "abcde"},
 		{"longer", "abcdefgh", 5, "abcde"},
+		{"wide CJK truncation odd width", "天气预报测试", 5, "天气 "},
 	}
 
 	for _, tc := range tests {
@@ -181,10 +181,21 @@ func TestPadPlain(t *testing.T) {
 			if got != tc.want {
 				t.Errorf("padPlain(%q, %d) = %q, want %q", tc.in, tc.mustLen, got, tc.want)
 			}
-			if w := runewidth.StringWidth(got); w != tc.mustLen {
+			if w := displayWidth.StringWidth(got); w != tc.mustLen {
 				t.Errorf("width = %d, want %d", w, tc.mustLen)
 			}
 		})
+	}
+}
+
+func TestDisplayWidthAmbiguousAndCJK(t *testing.T) {
+	// Ambiguous box-drawing / unit / arrow glyphs must always measure as 1 col,
+	// while full-width CJK ideographs measure as 2 cols.
+	if w := displayWidth.StringWidth("┌─│°–↗…"); w != 7 {
+		t.Errorf("ambiguous glyphs width = %d, want 7", w)
+	}
+	if w := displayWidth.StringWidth("天気予報"); w != 8 {
+		t.Errorf("CJK ideographs width = %d, want 8", w)
 	}
 }
 

@@ -5,7 +5,6 @@ import (
 	"io"
 	"time"
 
-	runewidth "github.com/mattn/go-runewidth"
 	"github.com/schachmat/wego/iface"
 )
 
@@ -29,13 +28,13 @@ func (c *emojiConfig) formatCond(cur []string, cond iface.Cond, current bool) ([
 	if !ok {
 		return nil, fmt.Errorf("emoji-frontend: unknown weather code %d", cond.Code)
 	}
-	if runewidth.StringWidth(icon) == 1 {
+	if displayWidth.StringWidth(icon) == 1 {
 		icon += " "
 	}
 
 	desc := cond.Desc
 	if !current {
-		desc = runewidth.Truncate(runewidth.FillRight(desc, 13), 13, "…")
+		desc = displayWidth.Truncate(displayWidth.FillRight(desc, 13), 13, "…")
 	}
 
 	return []string{

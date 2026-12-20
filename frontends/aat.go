@@ -6,7 +6,6 @@ import (
 	"io"
 	"strings"
 
-	runewidth "github.com/mattn/go-runewidth"
 	"github.com/schachmat/wego/iface"
 )
 
@@ -52,7 +51,7 @@ func (c *aatConfig) formatCond(cur []string, cond iface.Cond, current bool) ([]s
 
 	desc := cond.Desc
 	if !current {
-		desc = runewidth.Truncate(runewidth.FillRight(desc, 15), 15, "…")
+		desc = displayWidth.Truncate(displayWidth.FillRight(desc, 15), 15, "…")
 	}
 
 	var ret []string
@@ -93,8 +92,8 @@ func (c *aatConfig) printDay(day iface.Day) ([]string, error) {
 		}
 	} else {
 		merge := func(src string, width int) string {
-			label := runewidth.Truncate(src, width, "")
-			rem := width - runewidth.StringWidth(label)
+			label := displayWidth.Truncate(src, width, "")
+			rem := width - displayWidth.StringWidth(label)
 			if rem < 0 {
 				rem = 0
 			}
