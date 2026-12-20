@@ -357,24 +357,39 @@ func TestBuildManPage(t *testing.T) {
 	}
 }
 
-func TestParseUnitSystem(t *testing.T) {
+func TestResolveUnitsCLI(t *testing.T) {
 	tests := []struct {
-		in   string
-		want iface.UnitSystem
+		name               string
+		preset, tu, wu, du string
+		want               iface.Units
+		wantErr            bool
 	}{
-		{"metric", iface.UnitsMetric},
-		{"imperial", iface.UnitsImperial},
-		{"si", iface.UnitsSi},
-		{"metric-ms", iface.UnitsMetricMs},
-		{"metric-bft", iface.UnitsMetricBft},
-		{"imperial-bft", iface.UnitsImperialBft},
-		{"unknown", iface.UnitsMetric},
-		{"", iface.UnitsMetric},
+		{"metric", "metric", "", "", "", iface.UnitsMetric, false},
+		{"imperial", "imperial", "", "", "", iface.UnitsImperial, false},
+		{"si", "si", "", "", "", iface.UnitsSi, false},
+		{"metric-ms", "metric-ms", "", "", "", iface.UnitsMetricMs, false},
+		{"metric-bft", "metric-bft", "", "", "", iface.UnitsMetricBft, false},
+		{"imperial-bft", "imperial-bft", "", "", "", iface.UnitsImperialBft, false},
+		{"mixed overrides", "imperial", "c", "bft", "metric", iface.Units{TempUnit: iface.TempCelsius, SpeedUnit: iface.SpeedBeaufort, DistUnit: iface.DistMetric}, false},
+		{"unknown preset errors", "unknown", "", "", "", iface.Units{}, true},
+		{"empty preset errors", "", "", "", "", iface.Units{}, true},
+		{"unknown temp override errors", "metric", "r", "", "", iface.Units{}, true},
+		{"unknown wind override errors", "metric", "", "kt", "", iface.Units{}, true},
+		{"unknown dist override errors", "metric", "", "", "ft", iface.Units{}, true},
 	}
 	for _, tc := range tests {
-		if got := parseUnitSystem(tc.in); got != tc.want {
-			t.Errorf("parseUnitSystem(%q) = %v, want %v", tc.in, got, tc.want)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := iface.ResolveUnits(tc.preset, tc.tu, tc.wu, tc.du)
+			if tc.wantErr {
+				if err == nil {
+					t.Errorf("expected error for (%q, %q, %q, %q), got nil", tc.preset, tc.tu, tc.wu, tc.du)
+				}
+				return
+			}
+			if err != nil || got != tc.want {
+				t.Errorf("got (%+v, %v), want (%+v, nil)", got, err, tc.want)
+			}
+		})
 	}
 }
 
@@ -681,6 +696,91 @@ func TestMainCLI(t *testing.T) {
 		}
 		if !strings.Contains(stdout, "CLI Test City") {
 			t.Errorf("expected fixture output for positional arg, got:\n%s", stdout)
+		}
+	})
+
+	t.Run("invalid unit flags exit 1 before fetch", func(t *testing.T) {
+		for _, args := range [][]string{
+			{"--units", "bogus"},
+			{"--temp-unit", "bogus"},
+			{"--wind-unit", "bogus"},
+			{"--dist-unit", "bogus"},
+		} {
+			wegorc := filepath.Join(t.TempDir(), "wegorc")
+			_, stderr, code := runWegoCLI(t, wegorc, append(args, "--backend", "nonexistent", "--cache-ttl", "0")...)
+			if code != 1 {
+				t.Errorf("args %v: expected exit 1, got %d (stderr: %s)", args, code, stderr)
+			}
+			if !strings.Contains(stderr, "unknown ") {
+				t.Errorf("args %v: expected unknown unit error, got: %s", args, stderr)
+			}
+		}
+	})
+
+	t.Run("per-dimension unit overrides apply with md frontend", func(t *testing.T) {
+		tmp := t.TempDir()
+		wegorc := filepath.Join(tmp, "wegorc")
+		temp := float32(20)
+		wind := float32(25)
+		vis := float32(10000)
+		day := time.Date(2026, 6, 15, 0, 0, 0, 0, time.UTC)
+		data := iface.Data{
+			Location: "Override City",
+			Current: iface.Cond{
+				Time:          day.Add(12 * time.Hour),
+				Code:          iface.CodeSunny,
+				Desc:          "Sunny",
+				TempC:         &temp,
+				WindspeedKmph: &wind,
+				VisibleDistM:  &vis,
+			},
+		}
+		raw, err := json.Marshal(data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fixture := filepath.Join(tmp, "override.json")
+		if err := os.WriteFile(fixture, raw, 0600); err != nil {
+			t.Fatal(err)
+		}
+
+		stdout, stderr, code := runWegoCLI(t, wegorc,
+			"--backend", "json", "--frontend", "md", "--cache-ttl", "0", "-l", fixture,
+			"--units", "imperial", "--temp-unit", "c", "--wind-unit", "bft", "--dist-unit", "metric",
+		)
+		if code != 0 {
+			t.Fatalf("unexpected exit %d (stderr: %s)", code, stderr)
+		}
+		for _, want := range []string{"20 °C", "4 Bft", "10 km"} {
+			if !strings.Contains(stdout, want) {
+				t.Errorf("expected %q in output:\n%s", want, stdout)
+			}
+		}
+
+		stdout, stderr, code = runWegoCLI(t, wegorc,
+			"--backend", "json", "--frontend", "md", "--cache-ttl", "0", "-l", fixture,
+			"--units", "metric", "--wind-unit", "ms",
+		)
+		if code != 0 {
+			t.Fatalf("unexpected exit %d (stderr: %s)", code, stderr)
+		}
+		for _, want := range []string{"20 °C", "7 m/s", "10 km"} {
+			if !strings.Contains(stdout, want) {
+				t.Errorf("expected %q in output:\n%s", want, stdout)
+			}
+		}
+	})
+
+	t.Run("--man includes unit override flags", func(t *testing.T) {
+		wegorc := filepath.Join(t.TempDir(), "wegorc")
+		stdout, stderr, code := runWegoCLI(t, wegorc, "--man")
+		if code != 0 {
+			t.Fatalf("expected exit 0, got %d (stderr: %s)", code, stderr)
+		}
+		for _, flagName := range []string{"fB-temp-unit", "fB-wind-unit", "fB-dist-unit"} {
+			if !strings.Contains(stdout, flagName) {
+				t.Errorf("expected man page to contain %q", flagName)
+			}
 		}
 	})
 }

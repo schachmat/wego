@@ -36,7 +36,7 @@ func TestGoldenFrontends(t *testing.T) {
 
 	units := []struct {
 		name string
-		unit iface.UnitSystem
+		unit iface.Units
 	}{
 		{"metric", iface.UnitsMetric},
 		{"imperial", iface.UnitsImperial},
@@ -49,7 +49,7 @@ func TestGoldenFrontends(t *testing.T) {
 	type goldenCase struct {
 		name string
 		fe   iface.Frontend
-		unit iface.UnitSystem
+		unit iface.Units
 		mono bool
 	}
 

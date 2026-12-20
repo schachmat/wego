@@ -21,7 +21,7 @@ type aatConfig struct {
 	coords  bool
 	compact bool
 
-	unit iface.UnitSystem
+	unit iface.Units
 }
 
 func (c *aatConfig) formatTemp(cond iface.Cond) string {
@@ -139,8 +139,8 @@ func (c *aatConfig) Setup() {
 	flag.BoolVar(&c.compact, "aat-compact", false, "aat-frontend: Compact output")
 }
 
-func (c *aatConfig) Render(w io.Writer, r iface.Data, unitSystem iface.UnitSystem) error {
-	c.unit = unitSystem
+func (c *aatConfig) Render(w io.Writer, r iface.Data, units iface.Units) error {
+	c.unit = units
 
 	tr := currentTranslations()
 	ew := newErrWriter(w, isMonochrome())

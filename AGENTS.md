@@ -13,11 +13,12 @@ Guidance for coding agents working in `github.com/schachmat/wego` (a terminal we
 `wego` uses a lightweight compile-time plugin registry via `init()` side effects:
 
 - `main.go` — Thin entry point: `os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))`.
-- `app.go` — Application runner (`run`, `runApp`) with an isolated `flag.FlagSet` per invocation, returning errors (no `log.Fatal`). Calls `frontends.Setup()` and plugin `Setup()` methods, defines global flags, handles `--man` man-page generation (`mango`/`roff`), resolves config path, parses config + flags (via `config.go`), applies positional shortcut args, resolves location aliases (via `aliases.go`), checks/writes disk cache (via `cache.go`), calls `be.Fetch(ctx, ...)` with a 30-second overall deadline covering geocoding and weather requests, maps `--units` to `iface.UnitSystem`, and calls `fe.Render(stdout, ...)`.
+- `app.go` — Application runner (`run`, `runApp`) with an isolated `flag.FlagSet` per invocation, returning errors (no `log.Fatal`). Calls `frontends.Setup()` and plugin `Setup()` methods, defines global flags, handles `--man` man-page generation (`mango`/`roff`), resolves config path, parses config + flags (via `config.go`), validates `--units` presets and `--temp-unit` / `--wind-unit` / `--dist-unit` overrides via `iface.ResolveUnits`, applies positional shortcut args, resolves location aliases (via `aliases.go`), checks/writes disk cache (via `cache.go`), calls `be.Fetch(ctx, ...)` with a 30-second overall deadline covering geocoding and weather requests, and calls `fe.Render(stdout, r, units)`.
 - `cache.go` — Weather disk cache (`os.TempDir()/wego-cache-<sha256>.json`, default `--cache-ttl=1h`, `0` disables) using atomic `0600` writes via `iface.WriteFileAtomic`.
 - `config.go` — Native `wegorc` config and flag parser (`parseConfigAndFlags`, `parseConfig`, `writeConfig`). Loads persisted defaults before `fs.Parse` so `fs.Visit` only sees explicit CLI flags, deduplicates shorthand flags, preserves obsolete keys with a warning and 3.0 rename hints, and rewrites the file in place only when changed.
 - `aliases.go` — Location alias parsing and resolution (`parseAliases`, `resolveAliasesPath`, `loadAliasesFile`, `lookupAlias`, `resolveLocation`). Supports `-a`/`--alias` (errors if unknown) and `-location-aliases`/`-aliases` flags, plus reading an `aliases` file in the config directory (or `.wego-aliases` for legacy dotfiles like `~/.wegorc`).
-- `iface/iface.go` — Shared domain model (`Data`, `Day`, `Cond`, `Astro`, `LatLon`, `Alert`, `WeatherCode`, `AllWeatherCodes`), unit conversion helpers (`UnitSystem.Temp`, `Speed`, `Distance`), `Backend` (`Fetch(ctx context.Context, location string, numdays int) (Data, error)`) / `Frontend` interfaces, and global plugin maps (`iface.AllBackends`, `iface.AllFrontends`).
+- `iface/iface.go` — Shared domain model (`Data`, `Day`, `Cond`, `Astro`, `LatLon`, `Alert`, `WeatherCode`, `AllWeatherCodes`), `Backend` (`Fetch(ctx context.Context, location string, numdays int) (Data, error)`) / `Frontend` (`Render(w io.Writer, weather Data, units Units) error`) interfaces, and global plugin maps (`iface.AllBackends`, `iface.AllFrontends`).
+- `iface/units.go` — Per-dimension unit types (`Units`, `TempUnit`, `SpeedUnit`, `DistUnit`), presets (`UnitsMetric`, `UnitsImperial`, `UnitsSi`, `UnitsMetricMs`, `UnitsMetricBft`, `UnitsImperialBft`), `Beaufort(kmph)`, conversion methods (`Temp`, `Speed`, `Distance`), and parse/validation helpers (`ParseUnits`, `ParseTempUnit`, `ParseSpeedUnit`, `ParseDistUnit`, `ResolveUnits`).
 - `iface/atomic.go` — Shared `WriteFileAtomic(path, data, perm)` helper used by both `cache.go` and `backends/location.go`.
 - `backends/` — Weather data providers. Each file registers itself in `init()` into `iface.AllBackends["<name>"]` and declares its flags in `Setup()`.
   - `backends/apikey.go` — Shared `ResolveAPIKey(key, keyFile)` and `requireAPIKey(key, keyFile, backend, signupURL)` helpers supporting `*-api-key-file` with inline `*-api-key` precedence and whitespace trimming, plus `RedactAPIKey(s, apiKey)` for redacting API keys in logs and errors.
@@ -68,7 +69,7 @@ All frontend registry keys, flag prefixes, and filenames match (`frontends/<key>
 
 ### Canonical Units in `iface.Cond`
 
-All backends **must** normalize API responses into `iface.Cond`'s canonical units; frontends convert via `iface.UnitSystem`:
+All backends **must** normalize API responses into `iface.Cond`'s canonical units; frontends convert via `iface.Units`:
 
 - `TempC`, `FeelsLikeC`: degrees Celsius (`°C`).
 - `PrecipM`: **meters per hour** (`m/h`) — *not* millimeters (divide `mm/h` by `1000`).
@@ -82,7 +83,7 @@ All backends **must** normalize API responses into `iface.Cond`'s canonical unit
 
 ### `WeatherCode` Exhaustiveness
 
-Every `iface.WeatherCode` constant in `iface.AllWeatherCodes()` (`iface/iface.go`) **must** have an entry in `aatIcons` and `emojiIcons` (`frontends/icons.go`). An unmapped `WeatherCode` returns an error from `Frontend.Render(w io.Writer, weather Data, unitSystem UnitSystem) error` (verified by `TestAllWeatherCodesSupported`).
+Every `iface.WeatherCode` constant in `iface.AllWeatherCodes()` (`iface/iface.go`) **must** have an entry in `aatIcons` and `emojiIcons` (`frontends/icons.go`). An unmapped `WeatherCode` returns an error from `Frontend.Render(w io.Writer, weather Data, units Units) error` (verified by `TestAllWeatherCodesSupported`).
 
 ### Flags, Config, & Man Page
 
