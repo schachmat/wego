@@ -71,14 +71,22 @@ func TestAATPrintDayAstronomy(t *testing.T) {
 			withTerminalWidth(t, tc.width, true)
 			cfg := &aatConfig{compact: tc.compact, unit: iface.UnitsMetric}
 
-			without := strings.Join(cfg.printDay(day), "\n")
+			withoutLines, err := cfg.printDay(day)
+			if err != nil {
+				t.Fatalf("printDay failed: %v", err)
+			}
+			without := strings.Join(withoutLines, "\n")
 			if strings.Contains(without, "Sunrise:") {
 				t.Errorf("did not expect sunrise line when astronomy is zero:\n%s", without)
 			}
 
 			withAstro := day
 			withAstro.Astronomy = iface.Astro{Sunrise: sunrise, Sunset: sunset}
-			out := strings.Join(cfg.printDay(withAstro), "\n")
+			outLines, err := cfg.printDay(withAstro)
+			if err != nil {
+				t.Fatalf("printDay failed: %v", err)
+			}
+			out := strings.Join(outLines, "\n")
 			if !strings.Contains(out, "Sunrise: 04:45  Sunset: 21:30") {
 				t.Errorf("expected sunrise/sunset line in output:\n%s", out)
 			}
@@ -90,7 +98,11 @@ func TestMarkdownPrintDayAstronomy(t *testing.T) {
 	day := sampleStackDay()
 	cfg := &mdConfig{unit: iface.UnitsMetric}
 
-	without := strings.Join(cfg.printDay(day), "\n")
+	withoutLines, err := cfg.printDay(day)
+	if err != nil {
+		t.Fatalf("printDay failed: %v", err)
+	}
+	without := strings.Join(withoutLines, "\n")
 	if strings.Contains(without, "Sunrise:") {
 		t.Errorf("did not expect sunrise line when astronomy is zero:\n%s", without)
 	}
@@ -100,7 +112,11 @@ func TestMarkdownPrintDayAstronomy(t *testing.T) {
 		Sunrise: day.Date.Add(4*time.Hour + 45*time.Minute),
 		Sunset:  day.Date.Add(21*time.Hour + 30*time.Minute),
 	}
-	out := strings.Join(cfg.printDay(withAstro), "\n")
+	outLines, err := cfg.printDay(withAstro)
+	if err != nil {
+		t.Fatalf("printDay failed: %v", err)
+	}
+	out := strings.Join(outLines, "\n")
 	if !strings.Contains(out, "🌅 Sunrise: 04:45 | 🌇 Sunset: 21:30") {
 		t.Errorf("expected markdown sunrise/sunset line in output:\n%s", out)
 	}

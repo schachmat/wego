@@ -3,14 +3,12 @@ package frontends
 import (
 	"flag"
 	"fmt"
-	"log"
+	"io"
 	"math"
-	"os"
 	"regexp"
 	"strings"
 	"time"
 
-	colorable "github.com/mattn/go-colorable"
 	runewidth "github.com/mattn/go-runewidth"
 	"github.com/schachmat/wego/iface"
 )
@@ -175,7 +173,7 @@ func (c *aatConfig) formatRain(cond iface.Cond) string {
 	return aatPad("", 15)
 }
 
-func (c *aatConfig) formatCond(cur []string, cond iface.Cond, current bool) (ret []string) {
+func (c *aatConfig) formatCond(cur []string, cond iface.Cond, current bool) (ret []string, err error) {
 	codes := map[iface.WeatherCode][]string{
 		iface.CodeUnknown: {
 			"    .-.      ",
@@ -317,7 +315,7 @@ func (c *aatConfig) formatCond(cur []string, cond iface.Cond, current bool) (ret
 		var ok bool
 		icon, ok = codes[cond.Code]
 		if !ok {
-			log.Fatalln("aat-frontend: The following weather code has no icon:", cond.Code)
+			return nil, fmt.Errorf("aat-frontend: unknown weather code %d", cond.Code)
 		}
 	}
 
@@ -331,7 +329,7 @@ func (c *aatConfig) formatCond(cur []string, cond iface.Cond, current bool) (ret
 	ret = append(ret, fmt.Sprintf("%v %v %v", cur[2], icon[2], c.formatWind(cond)))
 	ret = append(ret, fmt.Sprintf("%v %v %v", cur[3], icon[3], c.formatVisibility(cond)))
 	ret = append(ret, fmt.Sprintf("%v %v %v", cur[4], icon[4], c.formatRain(cond)))
-	return
+	return ret, nil
 }
 
 func (c *aatConfig) formatGeo(coords *iface.LatLon) (ret string) {
@@ -352,21 +350,25 @@ func (c *aatConfig) formatGeo(coords *iface.LatLon) (ret string) {
 	return
 }
 
-func (c *aatConfig) renderRow(rowSlots []iface.Cond) []string {
+func (c *aatConfig) renderRow(rowSlots []iface.Cond) ([]string, error) {
 	rows := make([]string, 5)
 	for i := range rows {
 		rows[i] = "│"
 	}
 	for _, s := range rowSlots {
-		rows = c.formatCond(rows, s, false)
+		var err error
+		rows, err = c.formatCond(rows, s, false)
+		if err != nil {
+			return nil, err
+		}
 		for i := range rows {
 			rows[i] += "│"
 		}
 	}
-	return rows
+	return rows, nil
 }
 
-func (c *aatConfig) printDay(day iface.Day) (ret []string) {
+func (c *aatConfig) printDay(day iface.Day) (ret []string, err error) {
 	desiredTimesOfDay := []time.Duration{
 		8 * time.Hour,
 		12 * time.Hour,
@@ -400,26 +402,38 @@ func (c *aatConfig) printDay(day iface.Day) (ret []string) {
 	if !c.compact {
 		switch perRow {
 		case 4:
+			row, err := c.renderRow(cols)
+			if err != nil {
+				return nil, err
+			}
 			ret = append([]string{
 				"                                                       ┌─────────────┐                                                       ",
 				"┌──────────────────────────────┬───────────────────────" + dateFmt + "───────────────────────┬──────────────────────────────┐",
 				"│" + centerText(tr.Morning, 30) + "│" + centerText(tr.Noon, 23) + "└──────┬──────┘" + centerText(tr.Evening, 23) + "│" + centerText(tr.Night, 30) + "│",
 				"├──────────────────────────────┼──────────────────────────────┼──────────────────────────────┼──────────────────────────────┤"},
-				c.renderRow(cols)...)
+				row...)
 			ret = append(ret,
 				"└──────────────────────────────┴──────────────────────────────┴──────────────────────────────┴──────────────────────────────┘")
 		case 2:
+			row1, err := c.renderRow(cols[0:2])
+			if err != nil {
+				return nil, err
+			}
+			row2, err := c.renderRow(cols[2:4])
+			if err != nil {
+				return nil, err
+			}
 			ret = append([]string{
 				"                        ┌─────────────┐                        ",
 				"┌───────────────────────" + dateFmt + "───────────────────────┐",
 				"│" + centerText(tr.Morning, 23) + "└──────┬──────┘" + centerText(tr.Noon, 23) + "│",
 				"├──────────────────────────────┼──────────────────────────────┤"},
-				c.renderRow(cols[0:2])...)
+				row1...)
 			ret = append(ret,
 				"├──────────────────────────────┼──────────────────────────────┤",
 				"│"+centerText(tr.Evening, 30)+"│"+centerText(tr.Night, 30)+"│",
 				"├──────────────────────────────┼──────────────────────────────┤")
-			ret = append(ret, c.renderRow(cols[2:4])...)
+			ret = append(ret, row2...)
 			ret = append(ret,
 				"└──────────────────────────────┴──────────────────────────────┘")
 		default:
@@ -434,11 +448,15 @@ func (c *aatConfig) printDay(day iface.Day) (ret []string) {
 				"│" + centerText(dateStr, 30) + "│",
 			}
 			for i, h := range headers {
+				row, err := c.renderRow(cols[i : i+1])
+				if err != nil {
+					return nil, err
+				}
 				ret = append(ret,
 					"├──────────────────────────────┤",
 					h,
 					"├──────────────────────────────┤")
-				ret = append(ret, c.renderRow(cols[i:i+1])...)
+				ret = append(ret, row...)
 			}
 			ret = append(ret,
 				"└──────────────────────────────┘")
@@ -465,8 +483,12 @@ func (c *aatConfig) printDay(day iface.Day) (ret []string) {
 			for j := range perRow {
 				segs[j] = merge(slotNames[r+j], cellWidth)
 			}
+			row, err := c.renderRow(cols[r : r+perRow])
+			if err != nil {
+				return nil, err
+			}
 			ret = append(ret, left+strings.Join(segs, sep)+right)
-			ret = append(ret, c.renderRow(cols[r:r+perRow])...)
+			ret = append(ret, row...)
 		}
 		bars := make([]string, perRow)
 		for j := range perRow {
@@ -479,7 +501,7 @@ func (c *aatConfig) printDay(day iface.Day) (ret []string) {
 		ret = append(ret, astroLine)
 	}
 
-	return ret
+	return ret, nil
 }
 
 func (c *aatConfig) Setup() {
@@ -487,39 +509,41 @@ func (c *aatConfig) Setup() {
 	flag.BoolVar(&c.compact, "aat-compact", false, "aat-frontend: Compact output")
 }
 
-func (c *aatConfig) Render(r iface.Data, unitSystem iface.UnitSystem) {
+func (c *aatConfig) Render(w io.Writer, r iface.Data, unitSystem iface.UnitSystem) error {
 	c.unit = unitSystem
 
 	tr := currentTranslations()
-	fmt.Printf("%s %s%s\n\n", tr.WeatherFor, r.Location, c.formatGeo(r.GeoLoc))
-	stdout := colorable.NewColorableStdout()
-	if isMonochrome() {
-		stdout = colorable.NewNonColorable(os.Stdout)
-	}
+	ew := newErrWriter(w, isMonochrome())
+	ew.printf("%s %s%s\n\n", tr.WeatherFor, r.Location, c.formatGeo(r.GeoLoc))
 
-	out := c.formatCond(make([]string, 5), r.Current, true)
+	out, err := c.formatCond(make([]string, 5), r.Current, true)
+	if err != nil {
+		return err
+	}
 	for _, val := range out {
-		_, _ = fmt.Fprintln(stdout, val)
+		ew.println(val)
 	}
 
 	if len(r.Alerts) > 0 {
-		_, _ = fmt.Fprintln(stdout)
+		ew.println()
 		for _, a := range r.Alerts {
-			_, _ = fmt.Fprintln(stdout, formatAlertLine(a, !isMonochrome()))
+			ew.println(formatAlertLine(a, !isMonochrome()))
 		}
 	}
 
 	if len(r.Forecast) == 0 {
-		return
-	}
-	if r.Forecast == nil {
-		log.Fatal("No detailed weather forecast available.")
+		return ew.Err()
 	}
 	for _, d := range r.Forecast {
-		for _, val := range c.printDay(d) {
-			_, _ = fmt.Fprintln(stdout, val)
+		lines, err := c.printDay(d)
+		if err != nil {
+			return err
+		}
+		for _, val := range lines {
+			ew.println(val)
 		}
 	}
+	return ew.Err()
 }
 
 func init() {

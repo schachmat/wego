@@ -1,6 +1,7 @@
 package iface
 
 import (
+	"io"
 	"log"
 	"time"
 )
@@ -245,7 +246,7 @@ type Backend interface {
 
 type Frontend interface {
 	Setup()
-	Render(weather Data, unitSystem UnitSystem)
+	Render(w io.Writer, weather Data, unitSystem UnitSystem) error
 }
 
 var (

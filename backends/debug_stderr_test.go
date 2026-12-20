@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"testing"
 
 	_ "github.com/schachmat/wego/frontends"
@@ -74,7 +75,9 @@ func TestDebugOutputLeavesJSONFrontendStdoutValid(t *testing.T) {
 				logOut = captureLogOutput(t, func() {
 					data, err = be.Fetch(loc, 1)
 					if err == nil {
-						jsonFE.Render(data, iface.UnitsMetric)
+						if rerr := jsonFE.Render(os.Stdout, data, iface.UnitsMetric); rerr != nil {
+							err = rerr
+						}
 					}
 				})
 			})

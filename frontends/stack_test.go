@@ -197,7 +197,10 @@ func TestAatPrintDayStacking(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			withTerminalWidth(t, tc.termWidth, tc.ok)
-			lines := c.printDay(day)
+			lines, err := c.printDay(day)
+			if err != nil {
+				t.Fatalf("printDay failed: %v", err)
+			}
 			if len(lines) != tc.wantLines {
 				t.Errorf("got %d lines, want %d:\n%s", len(lines), tc.wantLines, strings.Join(lines, "\n"))
 			}
@@ -249,7 +252,10 @@ func TestAatCompactPrintDayStacking(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			withTerminalWidth(t, tc.termWidth, tc.ok)
-			lines := c.printDay(day)
+			lines, err := c.printDay(day)
+			if err != nil {
+				t.Fatalf("printDay failed: %v", err)
+			}
 			if len(lines) != tc.wantLines {
 				t.Errorf("got %d lines, want %d:\n%s", len(lines), tc.wantLines, strings.Join(lines, "\n"))
 			}
@@ -290,7 +296,10 @@ func TestEmojiPrintDayStacking(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			withTerminalWidth(t, tc.termWidth, tc.ok)
-			lines := c.printDay(day)
+			lines, err := c.printDay(day)
+			if err != nil {
+				t.Fatalf("printDay failed: %v", err)
+			}
 			if len(lines) != tc.wantLines {
 				t.Errorf("got %d lines, want %d:\n%s", len(lines), tc.wantLines, strings.Join(lines, "\n"))
 			}

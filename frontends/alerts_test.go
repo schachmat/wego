@@ -46,22 +46,22 @@ func TestFrontendsRenderAlerts(t *testing.T) {
 		{Title: "Wind Advisory", Severity: "Moderate", URI: "https://alerts.example/w"},
 	}
 
-	aatOut := captureStdout(t, func() { (&aatConfig{}).Render(data, iface.UnitsMetric) })
+	aatOut := renderToString(t, &aatConfig{}, data, iface.UnitsMetric)
 	if !strings.Contains(aatOut, "! [Moderate] Wind Advisory (https://alerts.example/w)") {
 		t.Errorf("expected alert in ascii-art-table output:\n%s", aatOut)
 	}
 
-	emojiOut := captureStdout(t, func() { (&emojiConfig{}).Render(data, iface.UnitsMetric) })
+	emojiOut := renderToString(t, &emojiConfig{}, data, iface.UnitsMetric)
 	if !strings.Contains(emojiOut, "! [Moderate] Wind Advisory (https://alerts.example/w)") {
 		t.Errorf("expected alert in emoji output:\n%s", emojiOut)
 	}
 
-	mdOut := captureStdout(t, func() { (&mdConfig{}).Render(data, iface.UnitsMetric) })
+	mdOut := renderToString(t, &mdConfig{}, data, iface.UnitsMetric)
 	if !strings.Contains(mdOut, "> ⚠️ **Wind Advisory** *(Moderate)* — [Details](https://alerts.example/w)") {
 		t.Errorf("expected alert in markdown output:\n%s", mdOut)
 	}
 
-	jsonOut := captureStdout(t, func() { (&jsnConfig{noIndent: true}).Render(data, iface.UnitsMetric) })
+	jsonOut := renderToString(t, &jsnConfig{noIndent: true}, data, iface.UnitsMetric)
 	var decoded iface.Data
 	if err := json.Unmarshal([]byte(jsonOut), &decoded); err != nil {
 		t.Fatalf("failed to decode json: %v", err)
@@ -73,11 +73,11 @@ func TestFrontendsRenderAlerts(t *testing.T) {
 	// Empty alerts are omitted from json and produce no alert markers elsewhere.
 	noAlerts := data
 	noAlerts.Alerts = nil
-	noAlertsJSON := captureStdout(t, func() { (&jsnConfig{noIndent: true}).Render(noAlerts, iface.UnitsMetric) })
+	noAlertsJSON := renderToString(t, &jsnConfig{noIndent: true}, noAlerts, iface.UnitsMetric)
 	if strings.Contains(noAlertsJSON, `"Alerts"`) {
 		t.Errorf("expected Alerts to be omitted when empty, got %s", noAlertsJSON)
 	}
-	noAlertsAAT := captureStdout(t, func() { (&aatConfig{}).Render(noAlerts, iface.UnitsMetric) })
+	noAlertsAAT := renderToString(t, &aatConfig{}, noAlerts, iface.UnitsMetric)
 	if strings.Contains(noAlertsAAT, "! [") {
 		t.Errorf("unexpected alert line when Alerts is empty:\n%s", noAlertsAAT)
 	}

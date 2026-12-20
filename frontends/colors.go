@@ -2,9 +2,13 @@ package frontends
 
 import (
 	"flag"
+	"fmt"
+	"io"
 	"os"
 	"strconv"
 	"strings"
+
+	colorable "github.com/mattn/go-colorable"
 )
 
 var monochrome bool
@@ -47,4 +51,68 @@ func darkBackground() bool {
 	// 7 is white/light-gray (treated as light), 8 is dark gray (treated as dark),
 	// and 9-15 are bright/light variants (treated as light).
 	return bgNum < 7 || bgNum == 8
+}
+
+type captureWriter struct {
+	w   io.Writer
+	err error
+}
+
+func (cw *captureWriter) Write(p []byte) (int, error) {
+	if cw.err != nil {
+		return 0, cw.err
+	}
+	n, err := cw.w.Write(p)
+	if err != nil {
+		cw.err = err
+	}
+	return n, err
+}
+
+func renderWriter(w io.Writer, stripColor bool) io.Writer {
+	if stripColor {
+		return colorable.NewNonColorable(w)
+	}
+	if f, ok := w.(*os.File); ok {
+		return colorable.NewColorable(f)
+	}
+	return w
+}
+
+type errWriter struct {
+	w     io.Writer
+	inner *captureWriter
+	err   error
+}
+
+func newErrWriter(w io.Writer, stripColor bool) *errWriter {
+	if stripColor {
+		cw := &captureWriter{w: w}
+		return &errWriter{w: colorable.NewNonColorable(cw), inner: cw}
+	}
+	return &errWriter{w: renderWriter(w, false)}
+}
+
+func (ew *errWriter) Err() error {
+	if ew.err != nil {
+		return ew.err
+	}
+	if ew.inner != nil {
+		return ew.inner.err
+	}
+	return nil
+}
+
+func (ew *errWriter) printf(format string, args ...any) {
+	if ew.Err() != nil {
+		return
+	}
+	_, ew.err = fmt.Fprintf(ew.w, format, args...)
+}
+
+func (ew *errWriter) println(args ...any) {
+	if ew.Err() != nil {
+		return
+	}
+	_, ew.err = fmt.Fprintln(ew.w, args...)
 }
