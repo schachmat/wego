@@ -5,9 +5,9 @@
     openmeteo: {
       name: "openmeteo",
       label: "Open-Meteo (free, keyless)",
-      locationType: "coords",
+      locationType: "city-or-coords",
       defaultLocation: "40.71,-74.01",
-      placeholder: "40.71,-74.01",
+      placeholder: "New York or 40.71,-74.01",
       authType: "optional-key",
       keyFlag: "openmeteo-api-key",
       keyFileFlag: "openmeteo-api-key-file",
@@ -16,36 +16,36 @@
       langFlag: null,
       link: "https://open-meteo.com/",
       linkLabel: "open-meteo.com",
-      note: "Free for non-commercial use with no API key required. Requires latitude,longitude coordinates."
+      note: "Free for non-commercial use with no API key required. Accepts city names (via built-in geocoding) or latitude,longitude coordinates."
     },
-    "yr.no": {
-      name: "yr.no",
-      label: "yr.no / MET Norway (free, keyless)",
-      locationType: "coords",
+    yrno: {
+      name: "yrno",
+      label: "yrno / MET Norway (free, keyless)",
+      locationType: "city-or-coords",
       defaultLocation: "59.91,10.75",
-      placeholder: "59.91,10.75",
+      placeholder: "Oslo or 59.91,10.75",
       authType: "user-agent",
       userAgentFlag: "yrno-user-agent",
       userAgentDefault: "wego CLI, your@email.example",
       langFlag: null,
       link: "https://docs.api.met.no/doc/TermsOfService.html",
       linkLabel: "MET Norway Terms of Service",
-      note: "Free and keyless, global coverage. Requires latitude,longitude and a custom User-Agent identifying your app and contact info."
+      note: "Free and keyless, global coverage. Accepts city names (via built-in geocoding) or latitude,longitude and requires a custom User-Agent."
     },
     smhi: {
       name: "smhi",
       label: "SMHI (free, keyless — Nordics)",
-      locationType: "coords",
+      locationType: "city-or-coords",
       defaultLocation: "59.33,18.07",
-      placeholder: "59.33,18.07",
+      placeholder: "Stockholm or 59.33,18.07",
       authType: "none",
       langFlag: null,
       link: "https://www.smhi.se/",
       linkLabel: "smhi.se",
-      note: "Free and keyless. Covers Sweden and surrounding Nordic areas only; requires latitude,longitude coordinates."
+      note: "Free and keyless. Covers Sweden and surrounding Nordic areas only; accepts city names (via built-in geocoding) or latitude,longitude coordinates."
     },
-    openweathermap: {
-      name: "openweathermap",
+    owm: {
+      name: "owm",
       label: "OpenWeatherMap (default, free API key)",
       locationType: "city-or-coords",
       defaultLocation: "New York",
@@ -58,7 +58,7 @@
       langFlag: "owm-lang",
       link: "https://home.openweathermap.org/users/sign_up",
       linkLabel: "OpenWeatherMap sign up",
-      note: "Default backend. Accepts city names or latitude,longitude coordinates. Free API key required."
+      note: "Default backend. Accepts city names, ZIP codes, or latitude,longitude coordinates. Free API key required."
     },
     weatherapi: {
       name: "weatherapi",
@@ -67,21 +67,21 @@
       defaultLocation: "London",
       placeholder: "London or 51.51,-0.13",
       authType: "key",
-      keyFlag: "weather-api-key",
-      keyFileFlag: "weather-api-key-file",
+      keyFlag: "weatherapi-api-key",
+      keyFileFlag: "weatherapi-api-key-file",
       keyPlaceholder: "YOUR_WEATHERAPI_KEY",
       keyFilePlaceholder: "/path/to/weatherapi-key.txt",
-      langFlag: "weather-api-lang",
+      langFlag: "weatherapi-lang",
       link: "https://www.weatherapi.com/signup.aspx",
       linkLabel: "WeatherAPI sign up",
       note: "Accepts city names or latitude,longitude coordinates. Free API key required."
     },
-    "pirateweather.net": {
-      name: "pirateweather.net",
+    pirateweather: {
+      name: "pirateweather",
       label: "Pirate Weather (free API key)",
-      locationType: "coords",
+      locationType: "city-or-coords",
       defaultLocation: "40.71,-74.01",
-      placeholder: "40.71,-74.01",
+      placeholder: "New York or 40.71,-74.01",
       authType: "key",
       keyFlag: "pirateweather-api-key",
       keyFileFlag: "pirateweather-api-key-file",
@@ -90,14 +90,14 @@
       langFlag: null,
       link: "https://pirateweather.net/getting-started",
       linkLabel: "Pirate Weather getting started",
-      note: "Requires latitude,longitude coordinates and a free API key."
+      note: "Accepts city names (via built-in geocoding) or latitude,longitude coordinates. Free API key required."
     },
     weatherxu: {
       name: "weatherxu",
       label: "WeatherXu (free API key)",
-      locationType: "coords",
+      locationType: "city-or-coords",
       defaultLocation: "21.033333,105.849998",
-      placeholder: "21.033333,105.849998",
+      placeholder: "Hanoi or 21.033333,105.849998",
       authType: "key",
       keyFlag: "weatherxu-api-key",
       keyFileFlag: "weatherxu-api-key-file",
@@ -106,14 +106,14 @@
       langFlag: null,
       link: "https://weatherxu.com/register",
       linkLabel: "WeatherXu registration",
-      note: "Requires latitude,longitude coordinates and a free API key."
+      note: "Accepts city names (via built-in geocoding) or latitude,longitude coordinates. Free API key required."
     },
-    "caiyunapp.com": {
-      name: "caiyunapp.com",
+    caiyun: {
+      name: "caiyun",
       label: "Caiyun (API key — China-focused)",
-      locationType: "coords",
+      locationType: "city-or-coords",
       defaultLocation: "31.23,121.47",
-      placeholder: "31.23,121.47",
+      placeholder: "Shanghai or 31.23,121.47",
       authType: "key",
       keyFlag: "caiyun-api-key",
       keyFileFlag: "caiyun-api-key-file",
@@ -122,10 +122,10 @@
       langFlag: "caiyun-lang",
       link: "https://caiyunapp.com/",
       linkLabel: "caiyunapp.com",
-      note: "China-focused provider requiring latitude,longitude (note: lat,lon order) and an API key. Set caiyun-debug=false to silence debug logs."
+      note: "China-focused provider accepting city names (via built-in geocoding) or latitude,longitude coordinates and an API key."
     },
-    worldweatheronline: {
-      name: "worldweatheronline",
+    wwo: {
+      name: "wwo",
       label: "World Weather Online (paid / legacy)",
       locationType: "city-or-coords",
       defaultLocation: "New York",
@@ -563,7 +563,7 @@
         userAgentEl.value = meta.userAgentDefault;
       }
 
-      langWrap.hidden = !meta.langFlag;
+      langWrap.hidden = false;
       render();
     }
 
@@ -614,18 +614,14 @@
         cli.push(`-${meta.userAgentFlag}`, quoteShell(ua));
       }
 
-      if (meta.name === "caiyunapp.com") {
-        lines.push("caiyun-debug=false");
-      }
-
-      if (meta.langFlag && lang && lang !== "en") {
-        lines.push(`${meta.langFlag}=${lang}`);
-        cli.push(`-${meta.langFlag}`, quoteShell(lang));
+      if (lang && lang !== "en") {
+        lines.push(`lang=${lang}`);
+        cli.push("--lang", quoteShell(lang));
       }
 
       if (days !== 3) cli.push("-d", String(days));
       if (units !== "metric") cli.push("-u", units);
-      if (frontend !== "ascii-art-table") cli.push("-f", frontend);
+      if (frontend !== "aat") cli.push("-f", frontend);
       if (cache !== "1h") cli.push("--cache-ttl", cache);
       if (monochrome) cli.push("--monochrome");
 

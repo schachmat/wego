@@ -87,12 +87,12 @@ Every `iface.WeatherCode` constant in `iface.AllWeatherCodes()` (`iface/iface.go
 
 ### Flags, Config, & Man Page
 
-- Config file resolution order (`resolveConfigPath` in `main.go`): `$WEGORC` → `os.UserConfigDir()/wego/wegorc` (if exists) → `$HOME/.wegorc` (legacy, if exists) → create `os.UserConfigDir()/wego/wegorc`.
+- Config file resolution order (`resolveConfigPath` in `app.go`): `$WEGORC` → `os.UserConfigDir()/wego/wegorc` (if exists) → `$HOME/.wegorc` (legacy, if exists) → create `os.UserConfigDir()/wego/wegorc`.
 - `parseConfigAndFlags` (in `config.go`) automatically persists and reads **every** registered Go `flag` as a key in `wegorc`, and `--man` walks `fs.VisitAll`.
 - Because `Setup()` runs for *all* backends and frontends on every invocation, always prefix plugin-specific flags (e.g., `<plugin>-api-key`, `<plugin>-api-key-file`, `<plugin>-debug`, `<plugin>-...`) to avoid flag collisions.
 - API-key backends should also register a `<plugin>-api-key-file` flag and resolve keys with `ResolveAPIKey` from `backends/apikey.go`.
 - Redact API keys in debug logging and errors using `RedactAPIKey` from `backends/apikey.go`, and use the shared `httpClient` from `backends/httpclient.go` for outbound HTTP requests.
-- Color frontends should respect `isMonochrome()` (via `colorable.NewNonColorable(os.Stdout)`) and `darkBackground()` from `frontends/colors.go`, and compute display widths with `mattn/go-runewidth` (stripping ANSI escapes where needed).
+- Color frontends should respect `isMonochrome()` (via `newErrWriter(w, isMonochrome())`) and `darkBackground()` from `frontends/colors.go`, and compute display widths with `mattn/go-runewidth` (stripping ANSI escapes where needed).
 
 ## Build, Lint, & Test
 
