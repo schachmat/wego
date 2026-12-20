@@ -214,7 +214,16 @@ func TestSaveAndLoadCache(t *testing.T) {
 			},
 		}
 
-		saveCache(path, want, time.Minute)
+		if err := saveCache(path, want, time.Minute); err != nil {
+			t.Fatalf("saveCache failed: %v", err)
+		}
+		info, err := os.Stat(path)
+		if err != nil {
+			t.Fatalf("stat cache file failed: %v", err)
+		}
+		if perm := info.Mode().Perm(); perm != 0600 {
+			t.Errorf("cache permissions: got %o, want 0600", perm)
+		}
 		got, hit := loadCache(path)
 		if !hit {
 			t.Fatal("expected cache hit")
@@ -238,7 +247,9 @@ func TestSaveAndLoadCache(t *testing.T) {
 
 	t.Run("expired entry returns miss", func(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "expired.json")
-		saveCache(path, iface.Data{Location: "Old"}, -time.Second)
+		if err := saveCache(path, iface.Data{Location: "Old"}, -time.Second); err != nil {
+			t.Fatalf("saveCache failed: %v", err)
+		}
 
 		if _, hit := loadCache(path); hit {
 			t.Fatal("expected cache miss for expired entry")
@@ -262,9 +273,11 @@ func TestSaveAndLoadCache(t *testing.T) {
 		}
 	})
 
-	t.Run("unwritable path does not panic", func(t *testing.T) {
+	t.Run("unwritable path returns error", func(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "nonexistent", "subdir", "cache.json")
-		saveCache(path, iface.Data{Location: "Nowhere"}, time.Minute)
+		if err := saveCache(path, iface.Data{Location: "Nowhere"}, time.Minute); err == nil {
+			t.Fatal("expected error for unwritable cache path")
+		}
 	})
 }
 

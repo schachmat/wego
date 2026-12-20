@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/schachmat/wego/iface"
 )
 
 var (
@@ -118,7 +120,7 @@ func saveGeocodeCache(path string, entry geocodeCacheEntry) {
 	if err != nil {
 		return
 	}
-	_ = os.WriteFile(path, data, 0600)
+	_ = iface.WriteFileAtomic(path, data, 0600)
 }
 
 // GeocodeLocation resolves a free-text location name (e.g. "Los Angeles") to
