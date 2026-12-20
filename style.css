@@ -634,25 +634,147 @@ code {
   margin-bottom: 0;
 }
 
-.distro-card {
-  display: flex;
-  flex-direction: column;
-  padding: 15px 16px;
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
-.distro-card h3 {
-  margin-bottom: 4px;
-  font-size: 0.98rem;
+/* Distribution package icon tabs */
+.distro-tabs {
+  margin: 14px 0 20px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  overflow: visible;
+}
+
+.distro-tablist {
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 12px;
+  background: var(--bg-sidebar);
+  border-bottom: 1px solid var(--border);
+  border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
+}
+
+.distro-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease, transform 0.12s ease;
+}
+
+.distro-tab:hover {
+  background: var(--bg-elevated);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.distro-tab.active,
+.distro-tab[aria-selected="true"] {
+  background: var(--bg-accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.distro-tab::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 7px);
+  transform: translateX(-50%) translateY(2px);
+  padding: 4px 8px;
+  border-radius: 5px;
+  background: var(--bg-code);
+  border: 1px solid #2a313a;
+  color: var(--text-code);
+  font-family: var(--font-sans);
+  font-size: 0.74rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s ease, transform 0.12s ease;
+  z-index: 20;
+  box-shadow: var(--shadow-sm);
+}
+
+.distro-tab:hover::after,
+.distro-tab:focus-visible::after {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.distro-icon {
+  width: 22px;
+  height: 22px;
+  display: block;
+  flex-shrink: 0;
+}
+
+.distro-panels {
+  padding: 16px 18px 18px;
+}
+
+.distro-panel + .distro-panel {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+html.js .distro-panel + .distro-panel {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+}
+
+.distro-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 14px;
+  margin-bottom: 10px;
+}
+
+.distro-panel-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.distro-panel-title h4 {
+  margin: 0;
+  font-size: 1rem;
+  letter-spacing: -0.01em;
 }
 
 .distro-meta {
-  margin: 0 0 10px;
-  font-size: 0.82rem;
+  margin: 0;
+  font-size: 0.84rem;
   color: var(--text-muted);
 }
 
-.distro-card .code-block {
-  margin: auto 0 0;
+.distro-panel .code-block {
+  margin: 0;
 }
 
 .repology-badge {
@@ -1094,6 +1216,7 @@ html.js .js-only {
   display: block;
 }
 
-html.js .filter-bar.js-only {
+html.js .filter-bar.js-only,
+html.js .distro-tablist.js-only {
   display: flex;
 }
