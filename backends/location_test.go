@@ -163,7 +163,7 @@ func TestGeocodeIntegrationOpenMeteoAndYrNo(t *testing.T) {
 	}))
 	defer yrSrv.Close()
 
-	yrData, err := (&yrNoConfig{userAgent: "wego-test/1.0", baseURI: yrSrv.URL + "?%s"}).Fetch("Oslo", 1)
+	yrData, err := (&yrnoConfig{userAgent: "wego-test/1.0", baseURL: yrSrv.URL + "?%s"}).Fetch("Oslo", 1)
 	if err != nil {
 		t.Fatalf("yr.no Fetch(Oslo) error: %v", err)
 	}
