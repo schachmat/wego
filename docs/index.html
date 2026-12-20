@@ -186,133 +186,321 @@ wego -b openmeteo -l 40.71,-74.01</code></pre>
 
         <h3>Distribution packages</h3>
         <p>
-          <code>wego</code> is prepackaged across several Linux distributions, BSD, macOS, and Android.
-          Pick your package manager below:
+          <code>wego</code> is prepackaged across Linux, BSD, macOS, and Android. Select your platform:
         </p>
 
-        <div class="card-grid distro-grid">
-          <div class="card distro-card">
-            <h3>Debian &amp; Ubuntu</h3>
-            <p class="distro-meta">Debian 13+, Ubuntu 25.04+ (<code>universe</code>), Kali, Raspbian, Devuan</p>
-            <div class="code-block">
-              <div class="code-header">
-                <span>shell</span>
-                <button type="button" class="copy-btn">Copy</button>
-              </div>
-              <pre><code>sudo apt update &amp;&amp; sudo apt install wego</code></pre>
-            </div>
+        <div class="distro-tabs" id="distro-tabs">
+          <div class="distro-tablist js-only" role="tablist" aria-label="Distribution packages">
+            <button type="button" class="distro-tab active" role="tab" id="distro-tab-debian" aria-controls="distro-panel-debian" aria-selected="true" data-distro="debian" data-tooltip="Debian / Ubuntu" title="Debian &amp; Ubuntu">
+              <svg class="distro-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M13.5 11.4c-.9.3-1.7-.2-1.8-1-.1-1 .8-1.9 2-1.9 1.7 0 2.9 1.4 2.7 3.2-.3 2.4-2.5 4.1-5.1 3.8-3.3-.3-5.6-3.3-5.2-6.7.5-4.2 4.3-7.2 8.6-6.7 4.7.5 8 4.8 7.5 9.6-.4 3.5-2.6 6.4-5.7 7.6-2 .8-4.3 1-6.5.5"/>
+              </svg>
+              <span class="sr-only">Debian &amp; Ubuntu</span>
+            </button>
+
+            <button type="button" class="distro-tab" role="tab" id="distro-tab-arch" aria-controls="distro-panel-arch" aria-selected="false" tabindex="-1" data-distro="arch" data-tooltip="Arch Linux" title="Arch Linux">
+              <svg class="distro-icon" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+                <path d="M12 2.2c-.8 2-1.4 3.4-2.3 5.2.6.6 1.3 1.3 2.5 2.1-1.3-.5-2.1-1-2.8-1.5-1.2 2.5-3.1 6-6.9 12.8 3-1.7 5.3-2.8 7.4-3.2-.1-.4-.2-.9-.2-1.4 0-1.6.9-3 2.1-3s2.1 1.4 2.1 3c0 .5-.1 1-.2 1.4 2.1.4 4.4 1.5 7.4 3.2-1.5-2.7-2.6-4.9-3.6-6.9-1-.8-2-1.7-3.4-2.4 1.2.3 2.1.7 2.8 1.1C15 7.4 13.7 5.2 12 2.2z"/>
+              </svg>
+              <span class="sr-only">Arch Linux</span>
+            </button>
+
+            <button type="button" class="distro-tab" role="tab" id="distro-tab-fedora" aria-controls="distro-panel-fedora" aria-selected="false" tabindex="-1" data-distro="fedora" data-tooltip="Fedora" title="Fedora">
+              <svg class="distro-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3a9 9 0 1 1-9 9v6a3 3 0 0 0 3 3h6a9 9 0 0 0 0-18z"/>
+                <path d="M15.2 8.8a2.2 2.2 0 1 0-2.2 2.2v4.2a2.2 2.2 0 1 1-2.2-2.2h4.4"/>
+              </svg>
+              <span class="sr-only">Fedora</span>
+            </button>
+
+            <button type="button" class="distro-tab" role="tab" id="distro-tab-alpine" aria-controls="distro-panel-alpine" aria-selected="false" tabindex="-1" data-distro="alpine" data-tooltip="Alpine Linux" title="Alpine Linux">
+              <svg class="distro-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2.5 17.5 9.2 6.8l4.5 7.1 2.8-4.2 5 7.8z"/>
+                <path d="M6.8 10.6 9.2 12l2.2-1.6"/>
+              </svg>
+              <span class="sr-only">Alpine Linux</span>
+            </button>
+
+            <button type="button" class="distro-tab" role="tab" id="distro-tab-nixos" aria-controls="distro-panel-nixos" aria-selected="false" tabindex="-1" data-distro="nixos" data-tooltip="NixOS / Nix" title="NixOS / Nix">
+              <svg class="distro-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2.5v19M3.8 7.25l16.4 9.5M20.2 7.25l-16.4 9.5"/>
+                <path d="M9.5 4.2 12 6.7l2.5-2.5M9.5 19.8 12 17.3l2.5 2.5M4.2 10.4l3.3-.9-.9-3.3M19.8 13.6l-3.3.9.9 3.3M19.8 10.4l-3.3-.9.9-3.3M4.2 13.6l3.3.9-.9 3.3"/>
+              </svg>
+              <span class="sr-only">NixOS / Nix</span>
+            </button>
+
+            <button type="button" class="distro-tab" role="tab" id="distro-tab-void" aria-controls="distro-panel-void" aria-selected="false" tabindex="-1" data-distro="void" data-tooltip="Void Linux" title="Void Linux">
+              <svg class="distro-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <path d="M6.5 6.5a7.8 7.8 0 0 1 12.2 2.4"/>
+                <path d="M17.5 17.5a7.8 7.8 0 0 1-12.2-2.4"/>
+                <circle cx="12" cy="12" r="2.7" fill="currentColor" stroke="none"/>
+              </svg>
+              <span class="sr-only">Void Linux</span>
+            </button>
+
+            <button type="button" class="distro-tab" role="tab" id="distro-tab-gentoo" aria-controls="distro-panel-gentoo" aria-selected="false" tabindex="-1" data-distro="gentoo" data-tooltip="Gentoo" title="Gentoo">
+              <svg class="distro-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5.5 7.5C7 4.4 10.7 3 14.3 4.3c3.5 1.3 6.2 4.6 5.7 7.6-.5 3.1-4.8 6.4-9.5 8.1-2.5.9-5.2.6-5.8-.9-.6-1.4.8-3.1 2.7-4.5-2.1-1.3-3.1-4.3-1.9-7.1z"/>
+                <ellipse cx="12.2" cy="9.6" rx="2.3" ry="1.5" transform="rotate(-15 12.2 9.6)" fill="currentColor" stroke="none"/>
+              </svg>
+              <span class="sr-only">Gentoo</span>
+            </button>
+
+            <button type="button" class="distro-tab" role="tab" id="distro-tab-guix" aria-controls="distro-panel-guix" aria-selected="false" tabindex="-1" data-distro="guix" data-tooltip="GNU Guix" title="GNU Guix">
+              <svg class="distro-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3.5 6.5c2.8 0 4.5 1.7 5.8 5.5l2.7 7.5"/>
+                <path d="M20.5 6.5c-2.8 0-4.5 1.7-5.8 5.5L12 19.5"/>
+                <path d="M7.8 9.2c1.2-.8 2.6-1.2 4.2-1.2s3 .4 4.2 1.2"/>
+              </svg>
+              <span class="sr-only">GNU Guix</span>
+            </button>
+
+            <button type="button" class="distro-tab" role="tab" id="distro-tab-slackware" aria-controls="distro-panel-slackware" aria-selected="false" tabindex="-1" data-distro="slackware" data-tooltip="Slackware" title="Slackware">
+              <svg class="distro-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="M15 8.5c-.6-.9-1.7-1.4-3-1.4-1.6 0-2.8.8-2.8 2 0 2.5 5.8 1.2 5.8 4.2 0 1.4-1.3 2.3-3.1 2.3-1.4 0-2.6-.5-3.2-1.5"/>
+                <path d="M8.2 17.5h7.6"/>
+              </svg>
+              <span class="sr-only">Slackware</span>
+            </button>
+
+            <button type="button" class="distro-tab" role="tab" id="distro-tab-homebrew" aria-controls="distro-panel-homebrew" aria-selected="false" tabindex="-1" data-distro="homebrew" data-tooltip="macOS / Homebrew" title="macOS &amp; Linux (Homebrew)">
+              <svg class="distro-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 9h10v9.5a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V9z"/>
+                <path d="M16 11h2.2a1.8 1.8 0 0 1 1.8 1.8v2.4a1.8 1.8 0 0 1-1.8 1.8H16"/>
+                <path d="M6.2 9a2.5 2.5 0 0 1 .4-4.7 3 3 0 0 1 5.4-.5 2.6 2.6 0 0 1 4.2 1.7A2.2 2.2 0 0 1 16 9"/>
+                <path d="M9.5 12.5v4.5M12.5 12.5v4.5"/>
+              </svg>
+              <span class="sr-only">macOS / Homebrew</span>
+            </button>
+
+            <button type="button" class="distro-tab" role="tab" id="distro-tab-freebsd" aria-controls="distro-panel-freebsd" aria-selected="false" tabindex="-1" data-distro="freebsd" data-tooltip="FreeBSD" title="FreeBSD">
+              <svg class="distro-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="13" r="7.2"/>
+                <path d="M6.8 8.2C4.5 6.4 3.7 4.2 4.4 3.5c.8-.7 3 .2 4.8 2.4"/>
+                <path d="M17.2 8.2c2.3-1.8 3.1-4 2.4-4.7-.8-.7-3 .2-4.8 2.4"/>
+              </svg>
+              <span class="sr-only">FreeBSD</span>
+            </button>
+
+            <button type="button" class="distro-tab" role="tab" id="distro-tab-termux" aria-controls="distro-panel-termux" aria-selected="false" tabindex="-1" data-distro="termux" data-tooltip="Android / Termux" title="Android (Termux)">
+              <svg class="distro-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 14.5a7 7 0 0 1 14 0v2.5H5v-2.5z"/>
+                <path d="M8.5 8.5 6.8 5.5M15.5 8.5l1.7-3"/>
+                <circle cx="9.5" cy="13" r="0.9" fill="currentColor" stroke="none"/>
+                <circle cx="14.5" cy="13" r="0.9" fill="currentColor" stroke="none"/>
+              </svg>
+              <span class="sr-only">Android / Termux</span>
+            </button>
           </div>
 
-          <div class="card distro-card">
-            <h3>Alpine Linux</h3>
-            <p class="distro-meta"><code>community</code> repository; install <code>wego-doc</code> for the man page</p>
-            <div class="code-block">
-              <div class="code-header">
-                <span>shell</span>
-                <button type="button" class="copy-btn">Copy</button>
+          <div class="distro-panels">
+            <div class="distro-panel" role="tabpanel" id="distro-panel-debian" aria-labelledby="distro-tab-debian" data-distro="debian">
+              <div class="distro-panel-head">
+                <div class="distro-panel-title">
+                  <h4>Debian &amp; Ubuntu</h4>
+                  <span class="badge badge-keyless distro-detected-badge" hidden>Auto-detected</span>
+                </div>
+                <p class="distro-meta">Debian 13+, Ubuntu 25.04+ (<code>universe</code>), Kali, Raspbian, Devuan</p>
               </div>
-              <pre><code>apk add wego</code></pre>
+              <div class="code-block">
+                <div class="code-header">
+                  <span>shell</span>
+                  <button type="button" class="copy-btn">Copy</button>
+                </div>
+                <pre><code>sudo apt update &amp;&amp; sudo apt install wego</code></pre>
+              </div>
             </div>
-          </div>
 
-          <div class="card distro-card">
-            <h3>Arch Linux</h3>
-            <p class="distro-meta">AUR — via your preferred AUR helper</p>
-            <div class="code-block">
-              <div class="code-header">
-                <span>shell</span>
-                <button type="button" class="copy-btn">Copy</button>
+            <div class="distro-panel" role="tabpanel" id="distro-panel-arch" aria-labelledby="distro-tab-arch" data-distro="arch">
+              <div class="distro-panel-head">
+                <div class="distro-panel-title">
+                  <h4>Arch Linux</h4>
+                  <span class="badge badge-keyless distro-detected-badge" hidden>Auto-detected</span>
+                </div>
+                <p class="distro-meta">AUR — via your preferred AUR helper</p>
               </div>
-              <pre><code>yay -S wego
+              <div class="code-block">
+                <div class="code-header">
+                  <span>shell</span>
+                  <button type="button" class="copy-btn">Copy</button>
+                </div>
+                <pre><code>yay -S wego
 # or: paru -S wego</code></pre>
-            </div>
-          </div>
-
-          <div class="card distro-card">
-            <h3>Void Linux</h3>
-            <p class="distro-meta">Official repository</p>
-            <div class="code-block">
-              <div class="code-header">
-                <span>shell</span>
-                <button type="button" class="copy-btn">Copy</button>
               </div>
-              <pre><code>sudo xbps-install -S wego</code></pre>
             </div>
-          </div>
 
-          <div class="card distro-card">
-            <h3>NixOS / Nix</h3>
-            <p class="distro-meta"><code>nixpkgs</code></p>
-            <div class="code-block">
-              <div class="code-header">
-                <span>shell</span>
-                <button type="button" class="copy-btn">Copy</button>
+            <div class="distro-panel" role="tabpanel" id="distro-panel-fedora" aria-labelledby="distro-tab-fedora" data-distro="fedora">
+              <div class="distro-panel-head">
+                <div class="distro-panel-title">
+                  <h4>Fedora</h4>
+                  <span class="badge badge-keyless distro-detected-badge" hidden>Auto-detected</span>
+                </div>
+                <p class="distro-meta">Via third-party <a href="https://terra.fyralabs.com/" target="_blank" rel="noopener noreferrer">Terra</a> repository</p>
               </div>
-              <pre><code>nix profile install nixpkgs#wego
+              <div class="code-block">
+                <div class="code-header">
+                  <span>shell</span>
+                  <button type="button" class="copy-btn">Copy</button>
+                </div>
+                <pre><code>sudo dnf install wego</code></pre>
+              </div>
+            </div>
+
+            <div class="distro-panel" role="tabpanel" id="distro-panel-alpine" aria-labelledby="distro-tab-alpine" data-distro="alpine">
+              <div class="distro-panel-head">
+                <div class="distro-panel-title">
+                  <h4>Alpine Linux</h4>
+                  <span class="badge badge-keyless distro-detected-badge" hidden>Auto-detected</span>
+                </div>
+                <p class="distro-meta"><code>community</code> repository; install <code>wego-doc</code> for the man page</p>
+              </div>
+              <div class="code-block">
+                <div class="code-header">
+                  <span>shell</span>
+                  <button type="button" class="copy-btn">Copy</button>
+                </div>
+                <pre><code>apk add wego</code></pre>
+              </div>
+            </div>
+
+            <div class="distro-panel" role="tabpanel" id="distro-panel-nixos" aria-labelledby="distro-tab-nixos" data-distro="nixos">
+              <div class="distro-panel-head">
+                <div class="distro-panel-title">
+                  <h4>NixOS / Nix</h4>
+                  <span class="badge badge-keyless distro-detected-badge" hidden>Auto-detected</span>
+                </div>
+                <p class="distro-meta"><code>nixpkgs</code></p>
+              </div>
+              <div class="code-block">
+                <div class="code-header">
+                  <span>shell</span>
+                  <button type="button" class="copy-btn">Copy</button>
+                </div>
+                <pre><code>nix profile install nixpkgs#wego
 # or try without installing: nix-shell -p wego</code></pre>
-            </div>
-          </div>
-
-          <div class="card distro-card">
-            <h3>GNU Guix</h3>
-            <p class="distro-meta">Official channel</p>
-            <div class="code-block">
-              <div class="code-header">
-                <span>shell</span>
-                <button type="button" class="copy-btn">Copy</button>
               </div>
-              <pre><code>guix install wego</code></pre>
             </div>
-          </div>
 
-          <div class="card distro-card">
-            <h3>Gentoo</h3>
-            <p class="distro-meta">GURU overlay — <code>app-misc/wego</code></p>
-            <div class="code-block">
-              <div class="code-header">
-                <span>shell</span>
-                <button type="button" class="copy-btn">Copy</button>
+            <div class="distro-panel" role="tabpanel" id="distro-panel-void" aria-labelledby="distro-tab-void" data-distro="void">
+              <div class="distro-panel-head">
+                <div class="distro-panel-title">
+                  <h4>Void Linux</h4>
+                  <span class="badge badge-keyless distro-detected-badge" hidden>Auto-detected</span>
+                </div>
+                <p class="distro-meta">Official repository</p>
               </div>
-              <pre><code>eselect repository enable guru
+              <div class="code-block">
+                <div class="code-header">
+                  <span>shell</span>
+                  <button type="button" class="copy-btn">Copy</button>
+                </div>
+                <pre><code>sudo xbps-install -S wego</code></pre>
+              </div>
+            </div>
+
+            <div class="distro-panel" role="tabpanel" id="distro-panel-gentoo" aria-labelledby="distro-tab-gentoo" data-distro="gentoo">
+              <div class="distro-panel-head">
+                <div class="distro-panel-title">
+                  <h4>Gentoo</h4>
+                  <span class="badge badge-keyless distro-detected-badge" hidden>Auto-detected</span>
+                </div>
+                <p class="distro-meta">GURU overlay — <code>app-misc/wego</code></p>
+              </div>
+              <div class="code-block">
+                <div class="code-header">
+                  <span>shell</span>
+                  <button type="button" class="copy-btn">Copy</button>
+                </div>
+                <pre><code>eselect repository enable guru
 emaint sync -r guru
 emerge -av app-misc/wego</code></pre>
-            </div>
-          </div>
-
-          <div class="card distro-card">
-            <h3>Slackware</h3>
-            <p class="distro-meta">SlackBuilds — <code>network/wego</code></p>
-            <div class="code-block">
-              <div class="code-header">
-                <span>shell</span>
-                <button type="button" class="copy-btn">Copy</button>
               </div>
-              <pre><code>sbopkg -i wego</code></pre>
             </div>
-          </div>
 
-          <div class="card distro-card">
-            <h3>Fedora</h3>
-            <p class="distro-meta">Via third-party <a href="https://terra.fyralabs.com/" target="_blank" rel="noopener noreferrer">Terra</a> repository</p>
-            <div class="code-block">
-              <div class="code-header">
-                <span>shell</span>
-                <button type="button" class="copy-btn">Copy</button>
+            <div class="distro-panel" role="tabpanel" id="distro-panel-guix" aria-labelledby="distro-tab-guix" data-distro="guix">
+              <div class="distro-panel-head">
+                <div class="distro-panel-title">
+                  <h4>GNU Guix</h4>
+                  <span class="badge badge-keyless distro-detected-badge" hidden>Auto-detected</span>
+                </div>
+                <p class="distro-meta">Official channel</p>
               </div>
-              <pre><code>sudo dnf install wego</code></pre>
+              <div class="code-block">
+                <div class="code-header">
+                  <span>shell</span>
+                  <button type="button" class="copy-btn">Copy</button>
+                </div>
+                <pre><code>guix install wego</code></pre>
+              </div>
             </div>
-          </div>
 
-          <div class="card distro-card">
-            <h3>Homebrew, FreeBSD &amp; Termux</h3>
-            <p class="distro-meta">macOS/Linux, FreeBSD (<code>misc/wego</code>), Android</p>
-            <div class="code-block">
-              <div class="code-header">
-                <span>shell</span>
-                <button type="button" class="copy-btn">Copy</button>
+            <div class="distro-panel" role="tabpanel" id="distro-panel-slackware" aria-labelledby="distro-tab-slackware" data-distro="slackware">
+              <div class="distro-panel-head">
+                <div class="distro-panel-title">
+                  <h4>Slackware</h4>
+                  <span class="badge badge-keyless distro-detected-badge" hidden>Auto-detected</span>
+                </div>
+                <p class="distro-meta">SlackBuilds — <code>network/wego</code></p>
               </div>
-              <pre><code>brew install wego   # macOS &amp; Linux (Homebrew)
-pkg install wego    # FreeBSD (misc/wego) or Termux</code></pre>
+              <div class="code-block">
+                <div class="code-header">
+                  <span>shell</span>
+                  <button type="button" class="copy-btn">Copy</button>
+                </div>
+                <pre><code>sbopkg -i wego</code></pre>
+              </div>
+            </div>
+
+            <div class="distro-panel" role="tabpanel" id="distro-panel-homebrew" aria-labelledby="distro-tab-homebrew" data-distro="homebrew">
+              <div class="distro-panel-head">
+                <div class="distro-panel-title">
+                  <h4>macOS &amp; Linux (Homebrew)</h4>
+                  <span class="badge badge-keyless distro-detected-badge" hidden>Auto-detected</span>
+                </div>
+                <p class="distro-meta">Homebrew core formula</p>
+              </div>
+              <div class="code-block">
+                <div class="code-header">
+                  <span>shell</span>
+                  <button type="button" class="copy-btn">Copy</button>
+                </div>
+                <pre><code>brew install wego</code></pre>
+              </div>
+            </div>
+
+            <div class="distro-panel" role="tabpanel" id="distro-panel-freebsd" aria-labelledby="distro-tab-freebsd" data-distro="freebsd">
+              <div class="distro-panel-head">
+                <div class="distro-panel-title">
+                  <h4>FreeBSD</h4>
+                  <span class="badge badge-keyless distro-detected-badge" hidden>Auto-detected</span>
+                </div>
+                <p class="distro-meta">FreeBSD pkg / ports — <code>misc/wego</code></p>
+              </div>
+              <div class="code-block">
+                <div class="code-header">
+                  <span>shell</span>
+                  <button type="button" class="copy-btn">Copy</button>
+                </div>
+                <pre><code>pkg install wego</code></pre>
+              </div>
+            </div>
+
+            <div class="distro-panel" role="tabpanel" id="distro-panel-termux" aria-labelledby="distro-tab-termux" data-distro="termux">
+              <div class="distro-panel-head">
+                <div class="distro-panel-title">
+                  <h4>Android (Termux)</h4>
+                  <span class="badge badge-keyless distro-detected-badge" hidden>Auto-detected</span>
+                </div>
+                <p class="distro-meta">Termux official package repository</p>
+              </div>
+              <div class="code-block">
+                <div class="code-header">
+                  <span>shell</span>
+                  <button type="button" class="copy-btn">Copy</button>
+                </div>
+                <pre><code>pkg install wego</code></pre>
+              </div>
             </div>
           </div>
         </div>

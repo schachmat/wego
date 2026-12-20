@@ -330,6 +330,115 @@
     });
   }
 
+  /* -------------------- Distribution Package Tabs -------------------- */
+  function detectDistroFromStrings(ua, platform) {
+    const u = (ua || "").toLowerCase();
+    const p = (platform || "").toLowerCase();
+
+    if (u.includes("android") || p === "android") return "termux";
+    if (u.includes("freebsd") || p.includes("freebsd")) return "freebsd";
+
+    if (/\b(ubuntu|debian|kali|raspbian|devuan|linux\s*mint|pop!_os|elementary)\b/.test(u)) return "debian";
+    if (/\b(arch|manjaro|endeavouros|garuda|cachyos|steamos)\b/.test(u)) return "arch";
+    if (/\b(fedora|nobara|bazzite)\b/.test(u)) return "fedora";
+    if (/\balpine\b/.test(u)) return "alpine";
+    if (/\bnixos\b/.test(u)) return "nixos";
+    if (/\bvoid\b/.test(u)) return "void";
+    if (/\bgentoo\b/.test(u)) return "gentoo";
+    if (/\bguix\b/.test(u)) return "guix";
+    if (/\bslackware\b/.test(u)) return "slackware";
+
+    const isIOS = /iphone|ipad|ipod/.test(u);
+    if (!isIOS && (p === "macos" || p.includes("mac") || u.includes("macintosh") || u.includes("mac os x"))) {
+      return "homebrew";
+    }
+
+    return null;
+  }
+
+  function detectDistroSync() {
+    const ua = navigator.userAgent || "";
+    const uaDataPlatform = navigator.userAgentData && navigator.userAgentData.platform;
+    const platform = uaDataPlatform || navigator.platform || "";
+    return detectDistroFromStrings(ua, platform);
+  }
+
+  function initDistroTabs() {
+    const container = document.getElementById("distro-tabs");
+    if (!container) return;
+
+    const tabs = Array.from(container.querySelectorAll("[role='tab'][data-distro]"));
+    const panels = Array.from(container.querySelectorAll("[role='tabpanel'][data-distro]"));
+    if (!tabs.length || !panels.length) return;
+
+    const validDistros = new Set(tabs.map((tab) => tab.getAttribute("data-distro")));
+    let userSelected = false;
+
+    function selectDistro(id, { focus = false, detected = false } = {}) {
+      const target = validDistros.has(id) ? id : tabs[0].getAttribute("data-distro");
+      tabs.forEach((tab) => {
+        const active = tab.getAttribute("data-distro") === target;
+        tab.classList.toggle("active", active);
+        tab.setAttribute("aria-selected", active ? "true" : "false");
+        tab.setAttribute("tabindex", active ? "0" : "-1");
+        if (active && focus) tab.focus();
+      });
+
+      panels.forEach((panel) => {
+        const active = panel.getAttribute("data-distro") === target;
+        panel.hidden = !active;
+        const badge = panel.querySelector(".distro-detected-badge");
+        if (badge && detected) {
+          badge.hidden = !active;
+        }
+      });
+    }
+
+    tabs.forEach((tab, idx) => {
+      tab.addEventListener("click", () => {
+        userSelected = true;
+        selectDistro(tab.getAttribute("data-distro"));
+      });
+
+      tab.addEventListener("keydown", (event) => {
+        let nextIdx = null;
+        if (event.key === "ArrowRight") nextIdx = (idx + 1) % tabs.length;
+        else if (event.key === "ArrowLeft") nextIdx = (idx - 1 + tabs.length) % tabs.length;
+        else if (event.key === "Home") nextIdx = 0;
+        else if (event.key === "End") nextIdx = tabs.length - 1;
+
+        if (nextIdx !== null) {
+          event.preventDefault();
+          userSelected = true;
+          selectDistro(tabs[nextIdx].getAttribute("data-distro"), { focus: true });
+        }
+      });
+    });
+
+    const detected = detectDistroSync();
+    if (detected && validDistros.has(detected)) {
+      selectDistro(detected, { detected: true });
+      return;
+    }
+
+    selectDistro(tabs[0].getAttribute("data-distro"));
+
+    if (navigator.userAgentData && typeof navigator.userAgentData.getHighEntropyValues === "function") {
+      navigator.userAgentData
+        .getHighEntropyValues(["platform"])
+        .then((values) => {
+          if (userSelected) return;
+          const asyncDetected = detectDistroFromStrings(navigator.userAgent || "", values && values.platform);
+          if (asyncDetected && validDistros.has(asyncDetected)) {
+            selectDistro(asyncDetected, { detected: true });
+          }
+        })
+        .catch(() => {
+          // Ignore Client Hints permission/rejection errors.
+        });
+    }
+  }
+
   /* -------------------- Backend Filters -------------------- */
   function initBackendFilters() {
     const pills = Array.from(document.querySelectorAll("[data-backend-filter]"));
@@ -561,6 +670,7 @@
   initDrawer();
   initScrollSpy();
   initCopyButtons();
+  initDistroTabs();
   initBackendFilters();
   initConfigBuilder();
 })();
