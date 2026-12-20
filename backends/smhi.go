@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"github.com/schachmat/wego/iface"
 	"io"
-	"log"
 	"regexp"
 	"strings"
 	"time"
@@ -114,9 +113,10 @@ func (c *smhiConfig) fetch(url string) (*smhiResponse, error) {
 	return &response, nil
 }
 
-func (c *smhiConfig) Fetch(location string, numDays int) (ret iface.Data) {
+func (c *smhiConfig) Fetch(location string, numDays int) (iface.Data, error) {
+	var ret iface.Data
 	if matched, err := regexp.MatchString(`^-?[0-9]*(\.[0-9]+)?,-?[0-9]*(\.[0-9]+)?$`, location); !matched || err != nil {
-		log.Fatalf("Error: The smhi backend only supports latitude,longitude pairs as location.\nInstead of `%s` try `59.329,18.068` for example to get a forecast for Stockholm.", location)
+		return iface.Data{}, fmt.Errorf("the smhi backend only supports latitude,longitude pairs as location (e.g. 59.329,18.068 for Stockholm), got %q", location)
 	}
 
 	s := strings.Split(location, ",")
@@ -124,22 +124,31 @@ func (c *smhiConfig) Fetch(location string, numDays int) (ret iface.Data) {
 
 	resp, err := c.fetch(requestUrl)
 	if err != nil {
-		log.Fatalf("Failed to fetch weather data: %v\n", err)
+		return iface.Data{}, fmt.Errorf("failed to fetch weather data: %w", err)
 	}
 
-	ret.Current = c.parseCurrent(resp)
-	ret.Forecast = c.parseForecast(resp, numDays)
-	coordinates := resp.Geometry.Coordinates
-	ret.GeoLoc = &iface.LatLon{Latitude: coordinates[1], Longitude: coordinates[0]}
+	ret.Current, err = c.parseCurrent(resp)
+	if err != nil {
+		return iface.Data{}, err
+	}
+	ret.Forecast, err = c.parseForecast(resp, numDays)
+	if err != nil {
+		return iface.Data{}, err
+	}
+	if len(resp.Geometry.Coordinates) >= 2 {
+		coordinates := resp.Geometry.Coordinates
+		ret.GeoLoc = &iface.LatLon{Latitude: coordinates[1], Longitude: coordinates[0]}
+	}
 	ret.Location = location + " (Forecast provided by SMHI)"
-	return ret
+	return ret, nil
 }
 
-func (c *smhiConfig) parseForecast(response *smhiResponse, numDays int) (days []iface.Day) {
+func (c *smhiConfig) parseForecast(response *smhiResponse, numDays int) ([]iface.Day, error) {
 	if numDays > 10 {
 		numDays = 10
 	}
 
+	var days []iface.Day
 	var currentTime time.Time = time.Now()
 	var dayCount = 0
 
@@ -152,7 +161,7 @@ func (c *smhiConfig) parseForecast(response *smhiResponse, numDays int) (days []
 
 		ts, err := time.Parse(time.RFC3339, prediction.Time)
 		if err != nil {
-			log.Fatalf("Failed to parse timestamp: %v\n", err)
+			return nil, fmt.Errorf("failed to parse timestamp: %w", err)
 		}
 
 		if ts.Day() != currentTime.Day() {
@@ -161,15 +170,19 @@ func (c *smhiConfig) parseForecast(response *smhiResponse, numDays int) (days []
 			days = append(days, day)
 			day = iface.Day{Date: ts}
 		}
-		day.Slots = append(day.Slots, c.parsePrediction(prediction))
+		cond, err := c.parsePrediction(prediction)
+		if err != nil {
+			return nil, err
+		}
+		day.Slots = append(day.Slots, cond)
 	}
 
-	return days
+	return days, nil
 }
 
-func (c *smhiConfig) parseCurrent(forecast *smhiResponse) (cnd iface.Cond) {
+func (c *smhiConfig) parseCurrent(forecast *smhiResponse) (iface.Cond, error) {
 	if len(forecast.TimeSeries) == 0 {
-		log.Fatalln("Failed to fetch weather data: No Forecast in response")
+		return iface.Cond{}, fmt.Errorf("no forecast in smhi response")
 	}
 	var currentPrediction *smhiTimeSeries = forecast.TimeSeries[0]
 	var currentTime time.Time = time.Now().UTC()
@@ -177,7 +190,7 @@ func (c *smhiConfig) parseCurrent(forecast *smhiResponse) (cnd iface.Cond) {
 	for _, prediction := range forecast.TimeSeries {
 		ts, err := time.Parse(time.RFC3339, prediction.Time)
 		if err != nil {
-			log.Fatalf("Failed to parse timestamp: %v\n", err)
+			return iface.Cond{}, fmt.Errorf("failed to parse timestamp: %w", err)
 		}
 
 		if ts.After(currentTime) {
@@ -187,10 +200,11 @@ func (c *smhiConfig) parseCurrent(forecast *smhiResponse) (cnd iface.Cond) {
 	return c.parsePrediction(currentPrediction)
 }
 
-func (c *smhiConfig) parsePrediction(prediction *smhiTimeSeries) (cnd iface.Cond) {
+func (c *smhiConfig) parsePrediction(prediction *smhiTimeSeries) (iface.Cond, error) {
+	var cnd iface.Cond
 	ts, err := time.Parse(time.RFC3339, prediction.Time)
 	if err != nil {
-		log.Fatalf("Failed to parse timestamp: %v\n", err)
+		return iface.Cond{}, fmt.Errorf("failed to parse timestamp: %w", err)
 	}
 	cnd.Time = ts
 
@@ -224,7 +238,7 @@ func (c *smhiConfig) parsePrediction(prediction *smhiTimeSeries) (cnd iface.Cond
 	humidity := int(prediction.Data.RelativeHumidity)
 	cnd.Humidity = &humidity
 
-	return cnd
+	return cnd, nil
 }
 
 func init() {

@@ -190,7 +190,10 @@ func TestWeatherXuFetchAndNumdays(t *testing.T) {
 			apiKeyFile: keyFile,
 			baseURI:    srv.URL + "?%s&units=metric",
 		}
-		data := cfg.Fetch("21.03,105.85", tc.numdays)
+		data, err := cfg.Fetch("21.03,105.85", tc.numdays)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
 		if gotAPIKey != "secret-from-file" {
 			t.Errorf("got X-API-KEY %q, want %q", gotAPIKey, "secret-from-file")
 		}

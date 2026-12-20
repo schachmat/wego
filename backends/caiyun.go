@@ -109,7 +109,7 @@ func (c *CaiyunConfig) GetWeatherDataFromLocalBegin(lng float64, lat float64, nu
 
 		loc, err := time.LoadLocation(weatherData.Timezone)
 		if err != nil {
-			panic(err)
+			return nil, fmt.Errorf("invalid timezone %q: %w", weatherData.Timezone, err)
 		}
 		localNow := now.In(loc)
 		localBegin := time.Date(localNow.Year(), localNow.Month(), localNow.Day(), 0, 0, 0, 0, loc)
@@ -144,7 +144,23 @@ func (c *CaiyunConfig) GetWeatherDataFromLocalBegin(lng float64, lat float64, nu
 	return weatherData, nil
 }
 
-func parseCaiyunData(weatherData *CaiyunWeather, numdays int) iface.Data {
+func parseCaiyunClockTime(date time.Time, hhmm string) (time.Time, error) {
+	s := strings.Split(hhmm, ":")
+	if len(s) < 2 {
+		return time.Time{}, fmt.Errorf("invalid astro time %q", hhmm)
+	}
+	hour, err := strconv.Atoi(s[0])
+	if err != nil {
+		return time.Time{}, fmt.Errorf("invalid astro hour in %q: %w", hhmm, err)
+	}
+	minute, err := strconv.Atoi(s[1])
+	if err != nil {
+		return time.Time{}, fmt.Errorf("invalid astro minute in %q: %w", hhmm, err)
+	}
+	return time.Date(date.Year(), date.Month(), date.Day(), hour, minute, 0, 0, date.Location()), nil
+}
+
+func parseCaiyunData(weatherData *CaiyunWeather, numdays int) (iface.Data, error) {
 	res := iface.Data{}
 	res.Current.Desc = weatherData.Result.Minutely.Description + "\t" + weatherData.Result.Hourly.Description
 
@@ -196,68 +212,47 @@ func parseCaiyunData(weatherData *CaiyunWeather, numdays int) iface.Data {
 		x := float32(weatherData.Result.Realtime.Visibility) * 1000
 		return &x
 	}()
-	res.Current.Time = func() time.Time {
-		loc, err := time.LoadLocation(weatherData.Timezone)
-		if err != nil {
-			panic(err)
-		}
-		return time.Now().In(loc)
-	}()
+	loc, err := time.LoadLocation(weatherData.Timezone)
+	if err != nil {
+		return iface.Data{}, fmt.Errorf("invalid timezone %q: %w", weatherData.Timezone, err)
+	}
+	res.Current.Time = time.Now().In(loc)
+
 	dailyDataSlice := []iface.Day{}
 	for i := 0; i < numdays; i++ {
 		weatherDailyData := weatherData.Result.Daily
-
-		dailyData := iface.Day{
-			Date: func() time.Time {
-				x, err := time.Parse(CAIYUNDATE_TMPL, weatherDailyData.Temperature[i].Date)
-				if err != nil {
-					panic(err)
-				}
-				return x
-			}(),
-			Slots: []iface.Cond{},
+		dayDate, err := time.Parse(CAIYUNDATE_TMPL, weatherDailyData.Temperature[i].Date)
+		if err != nil {
+			return iface.Data{}, fmt.Errorf("invalid daily date %q: %w", weatherDailyData.Temperature[i].Date, err)
+		}
+		sunrise, err := parseCaiyunClockTime(dayDate, weatherDailyData.Astro[i].Sunrise.Time)
+		if err != nil {
+			return iface.Data{}, err
+		}
+		sunset, err := parseCaiyunClockTime(dayDate, weatherDailyData.Astro[i].Sunset.Time)
+		if err != nil {
+			return iface.Data{}, err
 		}
 
-		dailyData.Astronomy = iface.Astro{
-			Sunrise: func() time.Time {
-				s := strings.Split(weatherDailyData.Astro[i].Sunrise.Time, ":")
-				hourStr := s[0]
-				minuteStr := s[1]
-				hour, err := strconv.Atoi(hourStr)
-				if err != nil {
-					panic(err)
-				}
-				minute, err := strconv.Atoi(minuteStr)
-				if err != nil {
-					panic(err)
-				}
-				x := time.Date(dailyData.Date.Year(), dailyData.Date.Month(), dailyData.Date.Day(), hour, minute, 0, 0, dailyData.Date.Location())
-				return x
-			}(),
-			Sunset: func() time.Time {
-				s := strings.Split(weatherDailyData.Astro[i].Sunset.Time, ":")
-				hourStr := s[0]
-				minuteStr := s[1]
-				hour, err := strconv.Atoi(hourStr)
-				if err != nil {
-					panic(err)
-				}
-				minute, err := strconv.Atoi(minuteStr)
-				if err != nil {
-					panic(err)
-				}
-				x := time.Date(dailyData.Date.Year(), dailyData.Date.Month(), dailyData.Date.Day(), hour, minute, 0, 0, dailyData.Date.Location())
-				return x
-			}(),
+		dailyData := iface.Day{
+			Date:  dayDate,
+			Slots: []iface.Cond{},
+			Astronomy: iface.Astro{
+				Sunrise: sunrise,
+				Sunset:  sunset,
+			},
 		}
 
 		dateStr := weatherDailyData.Temperature[i].Date[0:10]
-
 		weatherHourlyData := weatherData.Result.Hourly
 
 		for index, houryTmp := range weatherData.Result.Hourly.Temperature {
 			if !strings.Contains(houryTmp.Datetime, dateStr) {
 				continue
+			}
+			slotTime, err := time.Parse(CAIYUNDATE_TMPL, houryTmp.Datetime)
+			if err != nil {
+				return iface.Data{}, fmt.Errorf("invalid hourly date %q: %w", houryTmp.Datetime, err)
 			}
 			dailyData.Slots = append(dailyData.Slots, iface.Cond{
 				TempC: func() *float32 {
@@ -280,19 +275,12 @@ func parseCaiyunData(weatherData *CaiyunWeather, numdays int) iface.Data {
 					x := int(weatherHourlyData.Wind[index].Direction)
 					return &x
 				}(),
-				Time: func() time.Time {
-					x, err := time.Parse(CAIYUNDATE_TMPL, houryTmp.Datetime)
-					if err != nil {
-						panic(err)
-					}
-					return x
-				}(),
+				Time: slotTime,
 				Code: func() iface.WeatherCode {
 					if code, ok := SkyconToIfaceCode[weatherHourlyData.Skycon[index].Value]; ok {
 						return code
-					} else {
-						return iface.CodeUnknown
 					}
+					return iface.CodeUnknown
 				}(),
 				PrecipM: func() *float32 {
 					x := float32(weatherHourlyData.Precipitation[index].Value) / 1000
@@ -315,13 +303,13 @@ func parseCaiyunData(weatherData *CaiyunWeather, numdays int) iface.Data {
 			Longitude: float32(weatherData.Location[1]),
 		}
 	}
-	return res
+	return res, nil
 }
 
-func (c *CaiyunConfig) Fetch(location string, numdays int) iface.Data {
+func (c *CaiyunConfig) Fetch(location string, numdays int) (iface.Data, error) {
 	apiKey, err := ResolveAPIKey(c.apiKey, c.apiKeyFile)
 	if err != nil {
-		log.Fatalf("Failed to read caiyun API key file: %v\n", err)
+		return iface.Data{}, fmt.Errorf("failed to read caiyun API key file: %w", err)
 	}
 	c.apiKey = apiKey
 
@@ -330,11 +318,11 @@ func (c *CaiyunConfig) Fetch(location string, numdays int) iface.Data {
 	}
 	lat, lng, err := ParseCoordinates(location)
 	if err != nil {
-		panic(err)
+		return iface.Data{}, err
 	}
 	weatherData, err := c.GetWeatherDataFromLocalBegin(lng, lat, numdays)
 	if err != nil {
-		panic(err)
+		return iface.Data{}, err
 	}
 	return parseCaiyunData(weatherData, numdays)
 }

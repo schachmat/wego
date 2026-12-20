@@ -5,7 +5,6 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"regexp"
 	"strings"
@@ -339,21 +338,21 @@ func (c *weatherXuConfig) fetch(url string) (*weatherXuResponse, error) {
 	return &resp, nil
 }
 
-func (c *weatherXuConfig) Fetch(location string, numdays int) iface.Data {
+func (c *weatherXuConfig) Fetch(location string, numdays int) (iface.Data, error) {
 	var ret iface.Data
 
 	apiKey, err := ResolveAPIKey(c.apiKey, c.apiKeyFile)
 	if err != nil {
-		log.Fatalf("Failed to read weatherxu.com API key file: %v\n", err)
+		return iface.Data{}, fmt.Errorf("failed to read weatherxu.com API key file: %w", err)
 	}
 	if len(apiKey) == 0 {
-		log.Fatal("No weatherxu.com API key specified.\nYou have to register for one at https://weatherxu.com/")
+		return iface.Data{}, fmt.Errorf("no weatherxu.com API key specified; register at https://weatherxu.com/")
 	}
 	c.apiKey = apiKey
 
 	loc, err := parseWeatherXuLocation(location)
 	if err != nil {
-		log.Fatalf("Error: %v\n", err)
+		return iface.Data{}, err
 	}
 
 	uri := c.baseURI
@@ -363,7 +362,7 @@ func (c *weatherXuConfig) Fetch(location string, numdays int) iface.Data {
 	requestURL := fmt.Sprintf(uri, loc)
 	resp, err := c.fetch(requestURL)
 	if err != nil {
-		log.Fatalf("Failed to fetch weather data: %v\n", err)
+		return iface.Data{}, fmt.Errorf("failed to fetch weather data: %w", err)
 	}
 
 	ret.Current = c.parseCurCond(resp.Data.Dt, resp.Data.Currently)
@@ -377,7 +376,7 @@ func (c *weatherXuConfig) Fetch(location string, numdays int) iface.Data {
 	ret.GeoLoc = &iface.LatLon{Latitude: float32(resp.Data.Latitude), Longitude: float32(resp.Data.Longitude)}
 	ret.Location = location
 
-	return ret
+	return ret, nil
 }
 
 func init() {

@@ -263,23 +263,23 @@ func parseCurCond(current curCond) (ret iface.Cond) {
 	return ret
 }
 
-func (opmeteo *openmeteoConfig) Fetch(location string, numdays int) iface.Data {
+func (opmeteo *openmeteoConfig) Fetch(location string, numdays int) (iface.Data, error) {
 	var ret iface.Data
 	var params []string
 
 	apiKey, err := ResolveAPIKey(opmeteo.apiKey, opmeteo.apiKeyFile)
 	if err != nil {
-		log.Fatalf("Failed to read openmeteo API key file: %v\n", err)
+		return iface.Data{}, fmt.Errorf("failed to read openmeteo API key file: %w", err)
 	}
 	opmeteo.apiKey = apiKey
 
 	if numdays <= 0 {
-		log.Fatal("Number of days less than 1 ")
+		return iface.Data{}, fmt.Errorf("number of days must be at least 1")
 	}
 
 	loc, err := parseOpenMeteoLocation(location)
 	if err != nil {
-		log.Fatalf("Error: %v\n", err)
+		return iface.Data{}, err
 	}
 	params = append(params, loc)
 	if opmeteo.apiKey != "" {
@@ -295,15 +295,16 @@ func (opmeteo *openmeteoConfig) Fetch(location string, numdays int) iface.Data {
 
 	res, err := httpClient.Get(requri)
 	if err != nil {
-		log.Fatal("Unable to get weather data: ", RedactAPIKey(err.Error(), opmeteo.apiKey))
+		return iface.Data{}, fmt.Errorf("unable to get weather data: %s", RedactAPIKey(err.Error(), opmeteo.apiKey))
 	} else if res.StatusCode != 200 {
-		log.Fatal("Unable to get weather data: http status ", res.StatusCode)
+		_ = res.Body.Close()
+		return iface.Data{}, fmt.Errorf("unable to get weather data: http status %d", res.StatusCode)
 	}
 	defer res.Body.Close()
 
 	body, err := io.ReadAll(res.Body)
 	if err != nil {
-		log.Fatal(err)
+		return iface.Data{}, fmt.Errorf("unable to read weather data: %w", err)
 	}
 
 	if opmeteo.debug {
@@ -313,7 +314,7 @@ func (opmeteo *openmeteoConfig) Fetch(location string, numdays int) iface.Data {
 
 	var resp openmeteoResponse
 	if err = json.Unmarshal(body, &resp); err != nil {
-		log.Fatalf("Failed to parse openmeteo response (%s): %v", safeURI, err)
+		return iface.Data{}, fmt.Errorf("failed to parse openmeteo response (%s): %w", safeURI, err)
 	}
 
 	ret.Current = parseCurCond(resp.Current)
@@ -335,7 +336,7 @@ func (opmeteo *openmeteoConfig) Fetch(location string, numdays int) iface.Data {
 	if len(forecast) > 0 {
 		ret.Forecast = forecast
 	}
-	return ret
+	return ret, nil
 }
 
 func init() {

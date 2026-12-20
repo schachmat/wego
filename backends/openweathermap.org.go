@@ -307,16 +307,16 @@ func (c *openWeatherConfig) parseCond(dataInfo dataBlock) (iface.Cond, error) {
 	return ret, nil
 }
 
-func (c *openWeatherConfig) Fetch(location string, numdays int) iface.Data {
+func (c *openWeatherConfig) Fetch(location string, numdays int) (iface.Data, error) {
 	var ret iface.Data
 	loc := ""
 
 	apiKey, err := ResolveAPIKey(c.apiKey, c.apiKeyFile)
 	if err != nil {
-		log.Fatalf("Failed to read openweathermap.org API key file: %v\n", err)
+		return iface.Data{}, fmt.Errorf("failed to read openweathermap.org API key file: %w", err)
 	}
 	if len(apiKey) == 0 {
-		log.Fatal("No openweathermap.org API key specified.\nYou have to register for one at https://home.openweathermap.org/users/sign_up")
+		return iface.Data{}, fmt.Errorf("no openweathermap.org API key specified; register at https://home.openweathermap.org/users/sign_up")
 	}
 	c.apiKey = apiKey
 	if matched, err := regexp.MatchString(`^-?[0-9]*(\.[0-9]+)?,-?[0-9]*(\.[0-9]+)?$`, location); matched && err == nil {
@@ -330,12 +330,15 @@ func (c *openWeatherConfig) Fetch(location string, numdays int) iface.Data {
 
 	resp, err := c.fetch(fmt.Sprintf(openweatherURI, loc, c.apiKey, c.lang))
 	if err != nil {
-		log.Fatalf("Failed to fetch weather data: %v\n", err)
+		return iface.Data{}, fmt.Errorf("failed to fetch weather data: %w", err)
 	}
 	if len(resp.List) == 0 {
-		log.Fatal("No weather data returned by openweathermap.org")
+		return iface.Data{}, fmt.Errorf("no weather data returned by openweathermap.org")
 	}
 	ret.Current, err = c.parseCond(resp.List[0])
+	if err != nil {
+		return iface.Data{}, fmt.Errorf("failed to parse weather data: %w", err)
+	}
 	ret.Location = fmt.Sprintf("%s, %s", resp.City.Name, resp.City.Country)
 	if resp.City.Coord.Lat != nil && resp.City.Coord.Lon != nil {
 		ret.GeoLoc = &iface.LatLon{
@@ -344,12 +347,8 @@ func (c *openWeatherConfig) Fetch(location string, numdays int) iface.Data {
 		}
 	}
 
-	if err != nil {
-		log.Fatalf("Failed to fetch weather data: %v\n", err)
-	}
-
 	if numdays == 0 {
-		return ret
+		return ret, nil
 	}
 	ret.Forecast = c.parseDaily(resp.List, numdays)
 
@@ -364,7 +363,7 @@ func (c *openWeatherConfig) Fetch(location string, numdays int) iface.Data {
 		}
 	}
 
-	return ret
+	return ret, nil
 }
 
 func init() {

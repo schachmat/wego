@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"flag"
+	"fmt"
 	"io"
 	"log"
 	"net/url"
@@ -303,18 +304,18 @@ func (c *wwoConfig) getCoordinatesFromAPI(queryParams []string, res chan *iface.
 	res <- &iface.LatLon{Latitude: *r[0].Latitude, Longitude: *r[0].Longitude}
 }
 
-func (c *wwoConfig) Fetch(loc string, numdays int) iface.Data {
+func (c *wwoConfig) Fetch(loc string, numdays int) (iface.Data, error) {
 	var params []string
 	var resp wwoResponse
 	var ret iface.Data
-	coordChan := make(chan *iface.LatLon)
+	coordChan := make(chan *iface.LatLon, 1)
 
 	apiKey, err := ResolveAPIKey(c.apiKey, c.apiKeyFile)
 	if err != nil {
-		log.Fatalf("Failed to read worldweatheronline API key file: %v\n", err)
+		return iface.Data{}, fmt.Errorf("failed to read worldweatheronline API key file: %w", err)
 	}
 	if len(apiKey) == 0 {
-		log.Fatal("No API key specified. Setup instructions are in the README.")
+		return iface.Data{}, fmt.Errorf("no worldweatheronline API key specified")
 	}
 	c.apiKey = apiKey
 	params = append(params, "key="+c.apiKey)
@@ -336,15 +337,16 @@ func (c *wwoConfig) Fetch(loc string, numdays int) iface.Data {
 
 	res, err := httpClient.Get(requri)
 	if err != nil {
-		log.Fatal("Unable to get weather data: ", RedactAPIKey(err.Error(), c.apiKey))
+		return iface.Data{}, fmt.Errorf("unable to get weather data: %s", RedactAPIKey(err.Error(), c.apiKey))
 	} else if res.StatusCode != 200 {
-		log.Fatal("Unable to get weather data: http status ", res.StatusCode)
+		_ = res.Body.Close()
+		return iface.Data{}, fmt.Errorf("unable to get weather data: http status %d", res.StatusCode)
 	}
 	defer res.Body.Close()
 
 	body, err := io.ReadAll(res.Body)
 	if err != nil {
-		log.Fatal(err)
+		return iface.Data{}, fmt.Errorf("unable to read weather data: %w", err)
 	}
 
 	if c.debug {
@@ -364,9 +366,9 @@ func (c *wwoConfig) Fetch(loc string, numdays int) iface.Data {
 
 	if len(resp.Data.Req) < 1 {
 		if len(resp.Data.Err) >= 1 {
-			log.Fatal(resp.Data.Err[0].Msg)
+			return iface.Data{}, fmt.Errorf("%s", resp.Data.Err[0].Msg)
 		}
-		log.Fatal("Malformed response.")
+		return iface.Data{}, fmt.Errorf("malformed worldweatheronline response")
 	}
 
 	ret.Location = resp.Data.Req[0].Type + ": " + resp.Data.Req[0].Query
@@ -382,7 +384,7 @@ func (c *wwoConfig) Fetch(loc string, numdays int) iface.Data {
 		}
 	}
 
-	return ret
+	return ret, nil
 }
 
 func init() {

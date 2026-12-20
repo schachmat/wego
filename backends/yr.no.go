@@ -349,16 +349,16 @@ func (c *yrNoConfig) parseCond(entry timeSeriesEntry) (iface.Cond, error) {
 	return ret, nil
 }
 
-func (c *yrNoConfig) Fetch(location string, numdays int) iface.Data {
+func (c *yrNoConfig) Fetch(location string, numdays int) (iface.Data, error) {
 	var ret iface.Data
 
 	if len(c.userAgent) == 0 {
-		log.Fatal("yr.no: No user agent specified.\n")
+		return iface.Data{}, fmt.Errorf("yr.no: no user agent specified")
 	}
 
 	lat, lon, loc, err := parseYrNoLocation(location)
 	if err != nil {
-		log.Fatalf("yr.no: %v\n", err)
+		return iface.Data{}, fmt.Errorf("yr.no: %w", err)
 	}
 	ret.Location = location
 	ret.GeoLoc = &iface.LatLon{Latitude: lat, Longitude: lon}
@@ -369,22 +369,22 @@ func (c *yrNoConfig) Fetch(location string, numdays int) iface.Data {
 	}
 	resp, err := c.fetch(fmt.Sprintf(uri, loc))
 	if err != nil {
-		log.Fatalf("Failed to fetch weather data: %v\n", err)
+		return iface.Data{}, fmt.Errorf("failed to fetch weather data: %w", err)
 	}
 	if len(resp.Properties.Timeseries) == 0 {
-		log.Fatal("yr.no: no timeseries data in response")
+		return iface.Data{}, fmt.Errorf("yr.no: no timeseries data in response")
 	}
 
 	ret.Current, err = c.parseCond(resp.Properties.Timeseries[0])
 	if err != nil {
-		log.Fatalf("Failed to parse weather data: %v\n", err)
+		return iface.Data{}, fmt.Errorf("failed to parse weather data: %w", err)
 	}
 
 	if numdays <= 0 {
-		return ret
+		return ret, nil
 	}
 	ret.Forecast = c.parseDaily(resp.Properties.Timeseries, numdays)
-	return ret
+	return ret, nil
 }
 
 func init() {

@@ -222,15 +222,15 @@ func (c *weatherApiConfig) parseCurCond(forecastInfo currentCond) (iface.Cond, e
 	return ret, nil
 }
 
-func (c *weatherApiConfig) Fetch(location string, numdays int) iface.Data {
+func (c *weatherApiConfig) Fetch(location string, numdays int) (iface.Data, error) {
 	var ret iface.Data
 
 	apiKey, err := ResolveAPIKey(c.apiKey, c.apiKeyFile)
 	if err != nil {
-		log.Fatalf("Failed to read weatherapi.com API key file: %v\n", err)
+		return iface.Data{}, fmt.Errorf("failed to read weatherapi.com API key file: %w", err)
 	}
 	if len(apiKey) == 0 {
-		log.Fatal("No weatherapi.com API key specified.\nYou have to register for one at https://weatherapi.com/signup.aspx")
+		return iface.Data{}, fmt.Errorf("no weatherapi.com API key specified; register at https://weatherapi.com/signup.aspx")
 	}
 	c.apiKey = apiKey
 
@@ -239,21 +239,20 @@ func (c *weatherApiConfig) Fetch(location string, numdays int) iface.Data {
 		fmt.Sprintf(weatherApiURI, "REDACTED", location, strconv.Itoa(numdays), c.lang),
 	)
 	if err != nil {
-		log.Fatalf("Failed to fetch weather data: %v\n", err)
+		return iface.Data{}, fmt.Errorf("failed to fetch weather data: %w", err)
 	}
 	ret.Current, err = c.parseCurCond(resp.Current)
+	if err != nil {
+		return iface.Data{}, fmt.Errorf("failed to parse weather data: %w", err)
+	}
 	ret.Location = fmt.Sprintf("%s, %s", resp.Location.Name, resp.Location.Country)
 
-	if err != nil {
-		log.Fatalf("Failed to fetch weather data: %v\n", err)
-	}
-
 	if numdays == 0 {
-		return ret
+		return ret, nil
 	}
 	ret.Forecast = c.parseDaily(resp.Forecast.List, numdays)
 
-	return ret
+	return ret, nil
 }
 
 func init() {
