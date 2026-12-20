@@ -43,7 +43,7 @@ func (c *emojiConfig) formatTemp(cond iface.Cond) string {
 				break
 			}
 		}
-		return fmt.Sprintf("\033[38;5;%03dm%d\033[0m", col, int(val))
+		return fmt.Sprintf("\033[38;5;%03dm%d\033[0m", col, roundInt(val))
 	}
 	color := func(temp float32) string {
 		t, _ := c.unit.Temp(temp)
