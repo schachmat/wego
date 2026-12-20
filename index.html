@@ -1,0 +1,1000 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>wego — User Guide &amp; Support</title>
+  <meta name="description" content="Official user guide, configuration builder, backend reference, and troubleshooting docs for wego, a terminal weather client written in Go.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <!-- Mobile top bar -->
+  <header class="mobile-bar">
+    <a class="brand" href="#top">
+      <span class="brand-mark" aria-hidden="true">w</span>
+      <span>wego</span>
+    </a>
+    <div class="mobile-bar-actions">
+      <button type="button" class="icon-btn" data-theme-toggle aria-label="Toggle color theme">☾ Dark</button>
+      <button type="button" class="icon-btn" id="menu-open" aria-controls="sidebar" aria-expanded="false">☰ Menu</button>
+    </div>
+  </header>
+
+  <div class="sidebar-overlay" id="sidebar-overlay" aria-hidden="true"></div>
+
+  <div class="layout" id="top">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar" id="sidebar" aria-label="Documentation navigation">
+      <div class="sidebar-header">
+        <a class="brand" href="#top">
+          <span class="brand-mark" aria-hidden="true">w</span>
+          <span>wego</span>
+        </a>
+        <button type="button" class="icon-btn sidebar-close" id="menu-close" aria-label="Close navigation menu">✕</button>
+      </div>
+
+      <nav>
+        <div class="nav-group">
+          <div class="nav-group-label">Getting Started</div>
+          <ul class="nav-list">
+            <li><a href="#quick-start">Quick Start</a></li>
+            <li><a href="#installation">Installation &amp; Requirements</a></li>
+          </ul>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-label">Using wego</div>
+          <ul class="nav-list">
+            <li><a href="#usage">Everyday Usage &amp; CLI</a></li>
+            <li><a href="#configuration">Configuration &amp; Builder</a></li>
+            <li><a href="#aliases">Location Aliases</a></li>
+          </ul>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-label">Reference</div>
+          <ul class="nav-list">
+            <li><a href="#backends">Weather Backends</a></li>
+            <li><a href="#frontends">Frontends, Units &amp; Colors</a></li>
+          </ul>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-label">Support</div>
+          <ul class="nav-list">
+            <li><a href="#troubleshooting">Troubleshooting &amp; FAQ</a></li>
+          </ul>
+        </div>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-meta">
+          <span>Theme</span>
+          <button type="button" class="icon-btn" data-theme-toggle aria-label="Toggle color theme">☾ Dark</button>
+        </div>
+        <div class="sidebar-meta">
+          <a href="https://github.com/schachmat/wego" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+          <a href="https://github.com/schachmat/wego/issues" target="_blank" rel="noopener noreferrer">Issues ↗</a>
+          <a href="https://github.com/schachmat/wego/blob/master/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">Contribute ↗</a>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Documentation Content -->
+    <main class="content" id="main-content">
+      <!-- Hero -->
+      <section class="hero" aria-label="Introduction">
+        <div>
+          <span class="hero-eyebrow">Terminal weather client · Go</span>
+          <h1>wego</h1>
+          <p class="hero-lead">
+            Fast, readable weather forecasts right in your terminal. Choose from 10 weather backends
+            (including free keyless providers), 4 output frontends, disk caching, location aliases,
+            and composable JSON pipelines.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#quick-start">Quick Start</a>
+            <a class="btn" href="#configuration">Config Builder</a>
+            <a class="btn" href="https://github.com/schachmat/wego" target="_blank" rel="noopener noreferrer">Source on GitHub ↗</a>
+          </div>
+          <div class="code-block">
+            <div class="code-header">
+              <span>shell — try keyless in 2 commands</span>
+              <button type="button" class="copy-btn">Copy</button>
+            </div>
+            <pre><code>go install github.com/schachmat/wego@latest
+wego -b openmeteo -l 40.71,-74.01</code></pre>
+          </div>
+        </div>
+        <div class="hero-preview">
+          <div class="terminal-chrome" aria-hidden="true">
+            <span class="terminal-dot red"></span>
+            <span class="terminal-dot yellow"></span>
+            <span class="terminal-dot green"></span>
+            <span class="terminal-title">wego</span>
+          </div>
+          <img src="wego.gif" alt="Animated demonstration of wego displaying weather forecasts in a terminal">
+        </div>
+      </section>
+
+      <!-- Quick Start -->
+      <section class="doc-section" id="quick-start">
+        <h2>Quick Start</h2>
+        <p class="section-intro">
+          The fastest way to see a forecast is with the free, keyless <code>openmeteo</code> backend—no API key signup required.
+        </p>
+
+        <ol>
+          <li>
+            <strong>Install <code>wego</code></strong> via Go or your OS package manager (see <a href="#installation">Installation &amp; Requirements</a>).
+          </li>
+          <li>
+            <strong>Run it with <code>openmeteo</code></strong> and your <code>latitude,longitude</code> coordinates:
+            <div class="code-block">
+              <div class="code-header">
+                <span>shell</span>
+                <button type="button" class="copy-btn">Copy</button>
+              </div>
+              <pre><code>wego -b openmeteo -l 40.71,-74.01</code></pre>
+            </div>
+          </li>
+          <li>
+            <strong>Save your preferences</strong> in <code>wegorc</code> (generated automatically on first run) so you can simply type <code>wego</code> next time. Use the <a href="#config-builder">interactive Config Builder</a> below to generate one.
+          </li>
+        </ol>
+
+        <div class="callout ok">
+          <p>
+            <strong>Tip:</strong> By default, <code>wego</code> uses the <code>openweathermap</code> backend, which requires an API key.
+            On first run without a key, you will see an error telling you to configure one—either add your key or switch to
+            <code>backend=openmeteo</code>, <code>backend=yr.no</code>, or <code>backend=smhi</code>.
+          </p>
+        </div>
+      </section>
+
+      <!-- Installation & Requirements -->
+      <section class="doc-section" id="installation">
+        <h2>Installation &amp; Requirements</h2>
+
+        <div class="card-grid">
+          <div class="card">
+            <h3>Install from source (Go)</h3>
+            <p>Install or update the latest binary directly into your <code>$GOPATH/bin</code>:</p>
+            <div class="code-block">
+              <div class="code-header">
+                <span>shell</span>
+                <button type="button" class="copy-btn">Copy</button>
+              </div>
+              <pre><code>go install github.com/schachmat/wego@latest</code></pre>
+            </div>
+            <p class="section-intro" style="font-size:0.86rem;">
+              Requires a working <a href="https://go.dev/doc/install" target="_blank" rel="noopener noreferrer">Go 1.27+</a> toolchain.
+            </p>
+          </div>
+
+          <div class="card">
+            <h3>Terminal requirements</h3>
+            <ul>
+              <li><strong>UTF-8 locale</strong> and a <strong>256-color terminal</strong> for the <code>ascii-art-table</code> and <code>emoji</code> frontends.</li>
+              <li><strong>Monospaced font</strong> with Unicode weather and box-drawing glyphs (for example, <em>DejaVu Sans Mono</em>).</li>
+              <li>Use <code>--monochrome</code> or <code>NO_COLOR=1</code> for plain-text output on terminals without color support.</li>
+            </ul>
+          </div>
+        </div>
+
+        <h3>Distribution packages</h3>
+        <p>
+          Check if <code>wego</code> is already packaged for your operating system on
+          <a href="https://repology.org/project/wego/versions" target="_blank" rel="noopener noreferrer">Repology</a>:
+        </p>
+        <a class="repology-badge" href="https://repology.org/project/wego/versions" target="_blank" rel="noopener noreferrer">
+          <img src="https://repology.org/badge/vertical-allrepos/wego.svg" alt="Packaging status for wego across distributions">
+        </a>
+      </section>
+
+      <!-- Everyday Usage & CLI -->
+      <section class="doc-section" id="usage">
+        <h2>Everyday Usage &amp; CLI Reference</h2>
+        <p class="section-intro">
+          Once <code>wegorc</code> is configured, positional arguments let you override your location or forecast length on the fly.
+        </p>
+
+        <h3>Positional shortcut arguments</h3>
+        <p>
+          A single-digit integer overrides <code>--days</code>, and any other positional argument overrides <code>--location</code>.
+          Argument order does not matter:
+        </p>
+        <div class="code-block">
+          <div class="code-header">
+            <span>shell</span>
+            <button type="button" class="copy-btn">Copy</button>
+          </div>
+          <pre><code>wego                  # Use defaults from wegorc
+wego 4 London         # 4-day forecast for London
+wego London 4         # Same — order does not matter
+wego -f emoji Paris   # Render with the emoji frontend
+wego -a work 5        # Look up the "work" alias for 5 days</code></pre>
+        </div>
+
+        <h3>Global flags</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Flag</th>
+                <th>Default</th>
+                <th>Description</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>-l</code>, <code>--location</code></td>
+                <td><code>40.748,-73.985</code></td>
+                <td>Location to query (city name, <code>lat,lon</code>, alias, or JSON file path depending on backend).</td>
+              </tr>
+              <tr>
+                <td><code>-a</code>, <code>--alias</code></td>
+                <td><em>empty</em></td>
+                <td>Resolve location via a named alias. Exits with an error if the alias is not defined.</td>
+              </tr>
+              <tr>
+                <td><code>-location-aliases</code>, <code>-aliases</code></td>
+                <td><em>empty</em></td>
+                <td>Comma- or semicolon-separated list of <code>ALIAS=LOCATION</code> pairs.</td>
+              </tr>
+              <tr>
+                <td><code>-d</code>, <code>--days</code></td>
+                <td><code>3</code></td>
+                <td>Number of forecast days to display (typically 1–7).</td>
+              </tr>
+              <tr>
+                <td><code>-u</code>, <code>--units</code></td>
+                <td><code>metric</code></td>
+                <td>Unit system: <code>metric</code>, <code>imperial</code>, <code>si</code>, or <code>metric-ms</code>.</td>
+              </tr>
+              <tr>
+                <td><code>-b</code>, <code>--backend</code></td>
+                <td><code>openweathermap</code></td>
+                <td>Weather data provider to use. See <a href="#backends">Weather Backends</a>.</td>
+              </tr>
+              <tr>
+                <td><code>-f</code>, <code>--frontend</code></td>
+                <td><code>ascii-art-table</code></td>
+                <td>Output renderer: <code>ascii-art-table</code>, <code>emoji</code>, <code>markdown</code>, or <code>json</code>.</td>
+              </tr>
+              <tr>
+                <td><code>--cache-ttl</code></td>
+                <td><code>1h</code></td>
+                <td>Duration to cache fetched weather data on disk (<code>0</code> disables caching).</td>
+              </tr>
+              <tr>
+                <td><code>--monochrome</code></td>
+                <td><code>false</code></td>
+                <td>Disable ANSI terminal colors in output.</td>
+              </tr>
+              <tr>
+                <td><code>--man</code></td>
+                <td><code>false</code></td>
+                <td>Generate a roff man page and print it to stdout.</td>
+              </tr>
+              <tr>
+                <td><code>--help</code></td>
+                <td>—</td>
+                <td>Print flag usage plus all compiled-in backends and frontends.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card-grid">
+          <div class="card">
+            <h3>Built-in man page</h3>
+            <p>View the full generated manual page anytime—even before configuring <code>wegorc</code>:</p>
+            <div class="code-block">
+              <div class="code-header">
+                <span>shell</span>
+                <button type="button" class="copy-btn">Copy</button>
+              </div>
+              <pre><code># Linux (man-db)
+wego --man | man -l -
+
+# Portable fallback
+wego --man | groff -man -Tascii | less</code></pre>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Disk caching</h3>
+            <p>
+              Weather responses are cached in your OS temp directory as <code>wego-cache-&lt;sha256&gt;.json</code>,
+              keyed by backend, resolved location, and day count.
+            </p>
+            <p>
+              The default TTL is <code>1h</code>. Pass <code>--cache-ttl 30m</code> to tune it or <code>--cache-ttl 0</code>
+              to force a fresh fetch (useful when testing local JSON files).
+            </p>
+          </div>
+        </div>
+
+        <h3>Composable JSON pipelines</h3>
+        <p>
+          Fetch weather data once and re-render it offline in any frontend or pipe it into tools like <code>jq</code>:
+        </p>
+        <div class="code-block">
+          <div class="code-header">
+            <span>shell</span>
+            <button type="button" class="copy-btn">Copy</button>
+          </div>
+          <pre><code># Fetch once and save as canonical iface.Data JSON
+wego -b openmeteo -l 40.71,-74.01 -f json &gt; weather.json
+
+# Re-render offline without hitting any API
+wego -b json -l weather.json --cache-ttl 0 -f emoji
+wego -b json -l weather.json --cache-ttl 0 -f markdown
+
+# Compact JSON (no indentation) for scripting
+wego -b json -l weather.json --cache-ttl 0 -f json -jsn-no-indent</code></pre>
+        </div>
+      </section>
+
+      <!-- Configuration & Interactive Builder -->
+      <section class="doc-section" id="configuration">
+        <h2>Configuration (<code>wegorc</code>)</h2>
+        <p class="section-intro">
+          <code>wego</code> automatically creates and reads its config file using <code>ingo</code>.
+          Every CLI flag corresponds to a key in <code>wegorc</code>, and CLI flags always override values stored in the file.
+        </p>
+
+        <h3>Config file resolution order</h3>
+        <ol>
+          <li><code>$WEGORC</code> environment variable (highest precedence).</li>
+          <li><code>$XDG_CONFIG_HOME/wego/wegorc</code> (or OS equivalent via <code>os.UserConfigDir()</code>), if it already exists.</li>
+          <li><code>$HOME/.wegorc</code> (legacy location for backward compatibility), if it already exists.</li>
+          <li>If none of the above exist, a new file is created at <code>$XDG_CONFIG_HOME/wego/wegorc</code> (for example, <code>~/.config/wego/wegorc</code> on Linux).</li>
+        </ol>
+
+        <div class="builder js-only" id="config-builder">
+          <div class="builder-header">
+            <h3>Interactive <code>wegorc</code> Config Builder</h3>
+            <span>Updates live as you change options</span>
+          </div>
+
+          <form id="wegorc-builder" autocomplete="off">
+            <div class="builder-grid">
+              <div class="field">
+                <label for="cfg-backend">Backend</label>
+                <select id="cfg-backend">
+                  <option value="openmeteo" selected>openmeteo — Free, keyless (lat,lon)</option>
+                  <option value="yr.no">yr.no — Free, keyless, User-Agent required (lat,lon)</option>
+                  <option value="smhi">smhi — Free, keyless, Nordics only (lat,lon)</option>
+                  <option value="openweathermap">openweathermap — Default, free API key</option>
+                  <option value="weatherapi">weatherapi — Free API key</option>
+                  <option value="pirateweather.net">pirateweather.net — Free API key (lat,lon)</option>
+                  <option value="weatherxu">weatherxu — Free API key (lat,lon)</option>
+                  <option value="caiyunapp.com">caiyunapp.com — API key, China-focused (lat,lon)</option>
+                  <option value="worldweatheronline">worldweatheronline — Paid / legacy API key</option>
+                  <option value="json">json — Local JSON file (offline)</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="cfg-location">Location</label>
+                <input type="text" id="cfg-location" value="40.71,-74.01" placeholder="40.71,-74.01">
+                <span class="field-hint" id="cfg-location-hint">Requires latitude,longitude format.</span>
+              </div>
+
+              <div class="field">
+                <label for="cfg-frontend">Frontend</label>
+                <select id="cfg-frontend">
+                  <option value="ascii-art-table" selected>ascii-art-table (default)</option>
+                  <option value="emoji">emoji</option>
+                  <option value="markdown">markdown</option>
+                  <option value="json">json</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="cfg-units">Unit system</label>
+                <select id="cfg-units">
+                  <option value="metric" selected>metric (°C, km/h, mm/m/km)</option>
+                  <option value="imperial">imperial (°F, mph, in/yd/mi)</option>
+                  <option value="si">si (K, m/s, mm/m/km)</option>
+                  <option value="metric-ms">metric-ms (°C, m/s, mm/m/km)</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="cfg-days">Forecast days (1–7)</label>
+                <input type="number" id="cfg-days" min="1" max="7" value="3">
+              </div>
+
+              <div class="field">
+                <label for="cfg-cache">Cache TTL</label>
+                <select id="cfg-cache">
+                  <option value="1h" selected>1h (default)</option>
+                  <option value="15m">15m</option>
+                  <option value="30m">30m</option>
+                  <option value="6h">6h</option>
+                  <option value="24h">24h</option>
+                  <option value="0">0 (disable cache)</option>
+                </select>
+              </div>
+
+              <div class="field" id="cfg-auth-mode-wrap">
+                <label>API key method</label>
+                <div class="field-row">
+                  <label class="radio-label">
+                    <input type="radio" name="cfg-auth-mode" value="file" checked>
+                    <span>Key file (<code>*-api-key-file</code>)</span>
+                  </label>
+                  <label class="radio-label">
+                    <input type="radio" name="cfg-auth-mode" value="inline">
+                    <span>Inline (<code>*-api-key</code>)</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="field" id="cfg-auth-value-wrap">
+                <label for="cfg-auth-value" id="cfg-auth-value-label">API key file</label>
+                <input type="text" id="cfg-auth-value" placeholder="/path/to/key.txt">
+                <span class="field-hint" id="cfg-auth-hint">Recommended: keeps secrets out of wegorc.</span>
+              </div>
+
+              <div class="field full" id="cfg-ua-wrap" hidden>
+                <label for="cfg-ua">User-Agent (<code>yrno-user-agent</code>)</label>
+                <input type="text" id="cfg-ua" placeholder="wego CLI, your@email.example">
+                <span class="field-hint">Required by MET Norway's Terms of Service. Include an app name and contact email or URL.</span>
+              </div>
+
+              <div class="field" id="cfg-lang-wrap" hidden>
+                <label for="cfg-lang">Language (optional)</label>
+                <input type="text" id="cfg-lang" placeholder="en">
+                <span class="field-hint">Leave blank or <code>en</code> to use the default.</span>
+              </div>
+
+              <div class="field">
+                <label>Color output</label>
+                <div class="field-row">
+                  <label class="check-label">
+                    <input type="checkbox" id="cfg-monochrome">
+                    <span>Disable colors (<code>--monochrome</code>)</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </form>
+
+          <div class="builder-outputs">
+            <div class="code-block">
+              <div class="code-header">
+                <span>wegorc (~/.config/wego/wegorc)</span>
+                <button type="button" class="copy-btn">Copy</button>
+              </div>
+              <pre><code id="cfg-wegorc-output">backend=openmeteo
+location=40.71,-74.01
+days=3
+units=metric
+frontend=ascii-art-table</code></pre>
+            </div>
+
+            <div class="code-block">
+              <div class="code-header">
+                <span>equivalent CLI command</span>
+                <button type="button" class="copy-btn">Copy</button>
+              </div>
+              <pre><code id="cfg-cli-output">wego -b openmeteo -l 40.71,-74.01</code></pre>
+            </div>
+
+            <div class="builder-note" id="cfg-backend-note"></div>
+          </div>
+        </div>
+
+        <noscript>
+          <div class="callout">
+            <p>
+              Enable JavaScript to use the interactive <code>wegorc</code> builder. You can copy any backend snippet directly from
+              <a href="#backends">Weather Backends</a> below.
+            </p>
+          </div>
+        </noscript>
+      </section>
+
+      <!-- Location Aliases -->
+      <section class="doc-section" id="aliases">
+        <h2>Location Aliases</h2>
+        <p class="section-intro">
+          Save friendly shortcuts for coordinates or cities you check often—especially helpful with coordinate-only backends like <code>openmeteo</code> or <code>yr.no</code>.
+        </p>
+
+        <div class="card-grid">
+          <div class="card">
+            <h3>Inline in <code>wegorc</code></h3>
+            <p>Use comma- or semicolon-separated pairs with either <code>=</code> or <code>:</code> as the delimiter:</p>
+            <div class="code-block">
+              <div class="code-header">
+                <span>wegorc</span>
+                <button type="button" class="copy-btn">Copy</button>
+              </div>
+              <pre><code>location-aliases=home=27.35,-82.49,work=28.4311,-81.3077</code></pre>
+            </div>
+            <p style="font-size:0.86rem; color:var(--text-muted);">
+              Can also be passed on the command line via <code>-location-aliases</code> or <code>-aliases</code>.
+            </p>
+          </div>
+
+          <div class="card">
+            <h3>Dedicated <code>aliases</code> file</h3>
+            <p>
+              Create <code>aliases</code> next to your <code>wegorc</code> (e.g. <code>~/.config/wego/aliases</code>),
+              or <code>~/.wego-aliases</code> when using a legacy <code>~/.wegorc</code>:
+            </p>
+            <div class="code-block">
+              <div class="code-header">
+                <span>~/.config/wego/aliases</span>
+                <button type="button" class="copy-btn">Copy</button>
+              </div>
+              <pre><code># Comments and blank lines are supported
+home=27.35,-82.49
+work:28.4311,-81.3077
+hq=work</code></pre>
+            </div>
+          </div>
+        </div>
+
+        <p>
+          <strong>Precedence &amp; chaining:</strong> Inline <code>location-aliases</code> entries override entries from the
+          <code>aliases</code> file on name conflicts. Alias names are matched case-insensitively and can chain to other aliases
+          (with cycle protection).
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>shell</span>
+            <button type="button" class="copy-btn">Copy</button>
+          </div>
+          <pre><code>wego -a home      # Explicit alias lookup (errors if undefined)
+wego home         # Direct shortcut (falls back to literal location if unmatched)
+wego -a work 4    # 4-day forecast for the "work" alias</code></pre>
+        </div>
+      </section>
+
+      <!-- Weather Backends -->
+      <section class="doc-section" id="backends">
+        <h2>Weather Backends</h2>
+        <p class="section-intro">
+          All 10 backends compiled into <code>wego</code>. Names shown below are the exact registry keys accepted by <code>--backend</code> and <code>backend=</code>.
+        </p>
+
+        <div class="callout">
+          <p>
+            <strong>Keeping API keys safe:</strong> For any backend that takes an API key, prefer <code>*-api-key-file=/path/to/key.txt</code>
+            over putting the secret inline in <code>wegorc</code>. Leading and trailing whitespace is trimmed automatically.
+            If both <code>*-api-key</code> and <code>*-api-key-file</code> are set, the inline key takes precedence.
+          </p>
+        </div>
+
+        <div class="filter-bar js-only" role="region" aria-label="Filter backends">
+          <div class="filter-pills">
+            <button type="button" class="filter-pill active" data-backend-filter="all" aria-pressed="true">All (10)</button>
+            <button type="button" class="filter-pill" data-backend-filter="keyless" aria-pressed="false">Keyless (3)</button>
+            <button type="button" class="filter-pill" data-backend-filter="free-key" aria-pressed="false">Free API Key (4)</button>
+            <button type="button" class="filter-pill" data-backend-filter="other" aria-pressed="false">Other / Offline (3)</button>
+          </div>
+          <span class="filter-count" id="backend-filter-count">Showing 10 of 10 backends</span>
+        </div>
+
+        <div class="backend-list">
+          <!-- Keyless -->
+          <article class="backend-card" data-category="keyless">
+            <div class="backend-card-head">
+              <div class="backend-card-title">
+                <h3>openmeteo</h3>
+                <span class="badge badge-keyless">Keyless</span>
+              </div>
+              <span class="backend-card-meta">Global · <code>lat,lon</code> · <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">open-meteo.com ↗</a></span>
+            </div>
+            <p>Free for non-commercial use with no API key required. Optional commercial API key flags are also supported.</p>
+            <p class="backend-flags">Flags: <code>-openmeteo-api-key</code>, <code>-openmeteo-api-key-file</code>, <code>-openmeteo-debug</code></p>
+            <div class="code-block">
+              <div class="code-header"><span>wegorc</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>backend=openmeteo
+location=40.71,-74.01</code></pre>
+            </div>
+          </article>
+
+          <article class="backend-card" data-category="keyless">
+            <div class="backend-card-head">
+              <div class="backend-card-title">
+                <h3>yr.no</h3>
+                <span class="badge badge-keyless">Keyless</span>
+              </div>
+              <span class="backend-card-meta">Global · <code>lat,lon</code> · <a href="https://www.yr.no/" target="_blank" rel="noopener noreferrer">yr.no ↗</a></span>
+            </div>
+            <p>
+              Powered by MET Norway. Free and keyless, but requires a custom <code>User-Agent</code> identifying your app and contact info
+              per <a href="https://docs.api.met.no/doc/TermsOfService.html" target="_blank" rel="noopener noreferrer">MET Norway's Terms of Service</a>.
+            </p>
+            <p class="backend-flags">Flags: <code>-yrno-user-agent</code>, <code>-yrno-debug</code></p>
+            <div class="code-block">
+              <div class="code-header"><span>wegorc</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>backend=yr.no
+location=59.91,10.75
+yrno-user-agent=wego CLI, your@email.example</code></pre>
+            </div>
+          </article>
+
+          <article class="backend-card" data-category="keyless">
+            <div class="backend-card-head">
+              <div class="backend-card-title">
+                <h3>smhi</h3>
+                <span class="badge badge-keyless">Keyless</span>
+              </div>
+              <span class="backend-card-meta">Sweden &amp; Nordics · <code>lat,lon</code> · <a href="https://www.smhi.se/" target="_blank" rel="noopener noreferrer">smhi.se ↗</a></span>
+            </div>
+            <p>Swedish Meteorological and Hydrological Institute (SNOW v1 API). Free and keyless; coverage is limited to the Nordic region.</p>
+            <p class="backend-flags">Flags: <em>none</em></p>
+            <div class="code-block">
+              <div class="code-header"><span>wegorc</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>backend=smhi
+location=59.33,18.07</code></pre>
+            </div>
+          </article>
+
+          <!-- Free API Key -->
+          <article class="backend-card" data-category="free-key">
+            <div class="backend-card-head">
+              <div class="backend-card-title">
+                <h3>openweathermap</h3>
+                <span class="badge badge-free-key">Free API Key</span>
+                <span class="badge badge-default">Default</span>
+              </div>
+              <span class="backend-card-meta">Global · city or <code>lat,lon</code> · <a href="https://home.openweathermap.org/users/sign_up" target="_blank" rel="noopener noreferrer">Sign up ↗</a></span>
+            </div>
+            <p>Default backend in <code>wego</code>. Accepts city names or <code>latitude,longitude</code> coordinates.</p>
+            <p class="backend-flags">Flags: <code>-owm-api-key</code>, <code>-owm-api-key-file</code>, <code>-owm-lang</code>, <code>-owm-debug</code></p>
+            <div class="code-block">
+              <div class="code-header"><span>wegorc</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>backend=openweathermap
+location=New York
+owm-api-key-file=/path/to/owm-key.txt</code></pre>
+            </div>
+          </article>
+
+          <article class="backend-card" data-category="free-key">
+            <div class="backend-card-head">
+              <div class="backend-card-title">
+                <h3>weatherapi</h3>
+                <span class="badge badge-free-key">Free API Key</span>
+              </div>
+              <span class="backend-card-meta">Global · city or <code>lat,lon</code> · <a href="https://www.weatherapi.com/signup.aspx" target="_blank" rel="noopener noreferrer">Sign up ↗</a></span>
+            </div>
+            <p>Accepts city names or <code>latitude,longitude</code> coordinates with multi-language condition descriptions.</p>
+            <p class="backend-flags">Flags: <code>-weather-api-key</code>, <code>-weather-api-key-file</code>, <code>-weather-api-lang</code>, <code>-weather-api-debug</code></p>
+            <div class="code-block">
+              <div class="code-header"><span>wegorc</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>backend=weatherapi
+location=London
+weather-api-key-file=/path/to/weatherapi-key.txt</code></pre>
+            </div>
+          </article>
+
+          <article class="backend-card" data-category="free-key">
+            <div class="backend-card-head">
+              <div class="backend-card-title">
+                <h3>pirateweather.net</h3>
+                <span class="badge badge-free-key">Free API Key</span>
+              </div>
+              <span class="backend-card-meta">Global · <code>lat,lon</code> · <a href="https://pirateweather.net/getting-started" target="_blank" rel="noopener noreferrer">Sign up ↗</a></span>
+            </div>
+            <p>Dark Sky-compatible open weather API. Requires <code>latitude,longitude</code> coordinates.</p>
+            <p class="backend-flags">Flags: <code>-pirateweather-api-key</code>, <code>-pirateweather-api-key-file</code>, <code>-pirateweather-debug</code></p>
+            <div class="code-block">
+              <div class="code-header"><span>wegorc</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>backend=pirateweather.net
+location=40.71,-74.01
+pirateweather-api-key-file=/path/to/pirateweather-key.txt</code></pre>
+            </div>
+          </article>
+
+          <article class="backend-card" data-category="free-key">
+            <div class="backend-card-head">
+              <div class="backend-card-title">
+                <h3>weatherxu</h3>
+                <span class="badge badge-free-key">Free API Key</span>
+              </div>
+              <span class="backend-card-meta">Global · <code>lat,lon</code> · <a href="https://weatherxu.com/register" target="_blank" rel="noopener noreferrer">Sign up ↗</a></span>
+            </div>
+            <p>Forecast provider with a free API tier. Requires <code>latitude,longitude</code> coordinates.</p>
+            <p class="backend-flags">Flags: <code>-weatherxu-api-key</code>, <code>-weatherxu-api-key-file</code>, <code>-weatherxu-debug</code></p>
+            <div class="code-block">
+              <div class="code-header"><span>wegorc</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>backend=weatherxu
+location=21.033333,105.849998
+weatherxu-api-key-file=/path/to/weatherxu-key.txt</code></pre>
+            </div>
+          </article>
+
+          <!-- Other / Offline -->
+          <article class="backend-card" data-category="other">
+            <div class="backend-card-head">
+              <div class="backend-card-title">
+                <h3>caiyunapp.com</h3>
+                <span class="badge badge-other">API Key</span>
+              </div>
+              <span class="backend-card-meta">China-focused · <code>lat,lon</code> · <a href="https://caiyunapp.com/" target="_blank" rel="noopener noreferrer">caiyunapp.com ↗</a></span>
+            </div>
+            <p>
+              China-focused weather provider with Chinese language support. Pass coordinates in <code>lat,lon</code> order
+              (for example, <code>31.23,121.47</code> for Shanghai). Note that <code>caiyun-debug</code> defaults to
+              <code>true</code>; set <code>caiyun-debug=false</code> for clean output.
+            </p>
+            <p class="backend-flags">Flags: <code>-caiyun-api-key</code>, <code>-caiyun-api-key-file</code>, <code>-caiyun-lang</code>, <code>-caiyun-debug</code></p>
+            <div class="code-block">
+              <div class="code-header"><span>wegorc</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>backend=caiyunapp.com
+location=31.23,121.47
+caiyun-api-key-file=/path/to/caiyun-key.txt
+caiyun-debug=false</code></pre>
+            </div>
+          </article>
+
+          <article class="backend-card" data-category="other">
+            <div class="backend-card-head">
+              <div class="backend-card-title">
+                <h3>worldweatheronline</h3>
+                <span class="badge badge-other">Paid / Legacy</span>
+              </div>
+              <span class="backend-card-meta">Global · city or <code>lat,lon</code> · <a href="https://www.worldweatheronline.com/" target="_blank" rel="noopener noreferrer">worldweatheronline.com ↗</a></span>
+            </div>
+            <p>
+              No longer offers free API keys (see <a href="https://github.com/schachmat/wego/issues/83" target="_blank" rel="noopener noreferrer">issue #83</a>).
+              Kept for users with existing paid keys.
+            </p>
+            <p class="backend-flags">Flags: <code>-wwo-api-key</code>, <code>-wwo-api-key-file</code>, <code>-wwo-lang</code>, <code>-wwo-debug</code></p>
+            <div class="code-block">
+              <div class="code-header"><span>wegorc</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>backend=worldweatheronline
+location=New York
+wwo-api-key-file=/path/to/wwo-key.txt</code></pre>
+            </div>
+          </article>
+
+          <article class="backend-card" data-category="other">
+            <div class="backend-card-head">
+              <div class="backend-card-title">
+                <h3>json</h3>
+                <span class="badge badge-other">Offline</span>
+              </div>
+              <span class="backend-card-meta">Local file · <code>/path/to/file.json</code></span>
+            </div>
+            <p>
+              Reads serialized <code>iface.Data</code> JSON directly from disk. Great for offline use, scripts, and testing
+              frontends without API keys or network access.
+            </p>
+            <p class="backend-flags">Flags: <em>none</em></p>
+            <div class="code-block">
+              <div class="code-header"><span>wegorc</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>backend=json
+location=/path/to/weather.json
+cache-ttl=0</code></pre>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Frontends, Units & Colors -->
+      <section class="doc-section" id="frontends">
+        <h2>Frontends, Units &amp; Colors</h2>
+
+        <h3>Output frontends</h3>
+        <p>Select a frontend with <code>-f</code> / <code>--frontend</code> or set <code>frontend=</code> in <code>wegorc</code>:</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Frontend</th>
+                <th>Flags</th>
+                <th>Description</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>ascii-art-table</code> <em>(default)</em></td>
+                <td><code>-aat-coords</code>, <code>-aat-compact</code></td>
+                <td>Classic colored ASCII-art table. Supports showing geo coordinates and compact layout.</td>
+              </tr>
+              <tr>
+                <td><code>emoji</code></td>
+                <td><em>none</em></td>
+                <td>Compact forecast table using Unicode weather emoji icons.</td>
+              </tr>
+              <tr>
+                <td><code>markdown</code></td>
+                <td><code>-md-coords</code></td>
+                <td>Markdown table output suitable for notes, reports, or pasting into chat/issues.</td>
+              </tr>
+              <tr>
+                <td><code>json</code></td>
+                <td><code>-jsn-no-indent</code></td>
+                <td>Outputs canonical <code>iface.Data</code> JSON for piping to scripts or back into the <code>json</code> backend.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Unit systems</h3>
+        <p>Choose a unit system with <code>-u</code> / <code>--units</code> or <code>units=</code> in <code>wegorc</code>:</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Value</th>
+                <th>Temperature</th>
+                <th>Wind speed</th>
+                <th>Precipitation / Visibility</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>metric</code> <em>(default)</em></td>
+                <td><code>°C</code></td>
+                <td><code>km/h</code></td>
+                <td><code>mm</code> / <code>m</code> / <code>km</code></td>
+              </tr>
+              <tr>
+                <td><code>imperial</code></td>
+                <td><code>°F</code></td>
+                <td><code>mph</code></td>
+                <td><code>in</code> / <code>yd</code> / <code>mi</code></td>
+              </tr>
+              <tr>
+                <td><code>si</code></td>
+                <td><code>K</code></td>
+                <td><code>m/s</code></td>
+                <td><code>mm</code> / <code>m</code> / <code>km</code></td>
+              </tr>
+              <tr>
+                <td><code>metric-ms</code></td>
+                <td><code>°C</code></td>
+                <td><code>m/s</code></td>
+                <td><code>mm</code> / <code>m</code> / <code>km</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Color configuration</h3>
+        <p>
+          The <code>ascii-art-table</code> and <code>emoji</code> frontends render temperatures and wind speeds in color by default
+          and adjust palette contrast automatically based on your terminal's <code>COLORFGBG</code> environment variable.
+        </p>
+        <ul>
+          <li>Pass <code>--monochrome</code> on the CLI, or add <code>monochrome=true</code> to <code>wegorc</code> to disable colors permanently.</li>
+          <li>Set <code>NO_COLOR=1</code> (see <a href="https://no-color.org/" target="_blank" rel="noopener noreferrer">no-color.org</a>) to turn off colors for a single run or shell session:</li>
+        </ul>
+        <div class="code-block">
+          <div class="code-header">
+            <span>shell</span>
+            <button type="button" class="copy-btn">Copy</button>
+          </div>
+          <pre><code>NO_COLOR=1 wego</code></pre>
+        </div>
+      </section>
+
+      <!-- Troubleshooting & FAQ -->
+      <section class="doc-section" id="troubleshooting">
+        <h2>Troubleshooting &amp; FAQ</h2>
+        <p class="section-intro">
+          Common setup issues and quick fixes. Still stuck? Open an issue on
+          <a href="https://github.com/schachmat/wego/issues" target="_blank" rel="noopener noreferrer">GitHub</a>.
+        </p>
+
+        <div class="faq-list">
+          <details class="faq-item" open>
+            <summary>First run fails with a missing API key error</summary>
+            <div class="faq-body">
+              <p>
+                <code>wego</code> defaults to <code>backend=openweathermap</code>, which requires an API key. Either sign up for a
+                free key and set <code>owm-api-key-file</code> (or <code>owm-api-key</code>), or switch to a keyless backend such as
+                <code>backend=openmeteo</code> with <code>location=40.71,-74.01</code>.
+              </p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>Backend says it only supports latitude,longitude coordinates</summary>
+            <div class="faq-body">
+              <p>
+                <code>openmeteo</code>, <code>yr.no</code>, <code>smhi</code>, <code>pirateweather.net</code>, <code>weatherxu</code>,
+                and <code>caiyunapp.com</code> require numeric <code>lat,lon</code> pairs rather than city names.
+                Pair them with <a href="#aliases">Location Aliases</a> so you can still run friendly commands like <code>wego home</code>.
+              </p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>yr.no rejects requests or asks for a User-Agent</summary>
+            <div class="faq-body">
+              <p>
+                MET Norway requires a unique <code>User-Agent</code> header identifying your application and a contact email or website.
+                Set <code>yrno-user-agent=wego CLI, your@email.example</code> in <code>wegorc</code> or pass
+                <code>-yrno-user-agent</code> on the command line.
+              </p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>Missing symbols or misaligned table borders</summary>
+            <div class="faq-body">
+              <p>
+                Make sure your terminal is configured for UTF-8 and uses a monospaced font containing box-drawing and weather glyphs
+                (such as <em>DejaVu Sans Mono</em>). For narrow terminals, try <code>-aat-compact</code> or <code>-f emoji</code>.
+              </p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>Text is hard to read on a light terminal background</summary>
+            <div class="faq-body">
+              <p>
+                <code>wego</code> checks the <code>COLORFGBG</code> environment variable to detect dark vs. light terminal backgrounds.
+                If your terminal does not export it (e.g. light background), try setting <code>COLORFGBG="0;15"</code>, or disable
+                color output with <code>--monochrome</code> / <code>NO_COLOR=1</code>.
+              </p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>Forecast looks stale after updating config or a JSON file</summary>
+            <div class="faq-body">
+              <p>
+                Responses are cached on disk for <code>1h</code> by default. Pass <code>--cache-ttl 0</code> to bypass the cache and
+                fetch fresh data immediately.
+              </p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>How do I capture debug output for a bug report?</summary>
+            <div class="faq-body">
+              <p>
+                Most backends expose a debug flag (for example <code>-owm-debug</code>, <code>-openmeteo-debug</code>,
+                <code>-yrno-debug</code>, <code>-weather-api-debug</code>, <code>-pirateweather-debug</code>,
+                <code>-weatherxu-debug</code>, <code>-wwo-debug</code>, or <code>-caiyun-debug</code>).
+                Run with <code>--cache-ttl 0</code> alongside the debug flag so the live request is printed, and always redact any
+                API keys before pasting logs into a public issue.
+              </p>
+            </div>
+          </details>
+        </div>
+
+        <div class="callout" style="margin-top:22px;">
+          <p>
+            <strong>Want to help improve <code>wego</code>?</strong> Read
+            <a href="https://github.com/schachmat/wego/blob/master/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">CONTRIBUTING.md</a>
+            and the developer-focused
+            <a href="https://github.com/schachmat/wego#readme" target="_blank" rel="noopener noreferrer">README</a>,
+            follow the
+            <a href="https://github.com/schachmat/wego/blob/master/docs/how-to-write-a-new-backend-or-frontend.md" target="_blank" rel="noopener noreferrer">plugin tutorial</a>,
+            or browse open
+            <a href="https://github.com/schachmat/wego/issues?q=is%3Aissue+is%3Aopen+label%3Apull-requests-welcome" target="_blank" rel="noopener noreferrer">pull-requests-welcome issues</a>.
+          </p>
+        </div>
+      </section>
+
+      <footer class="site-footer">
+        <span><strong>wego</strong> · ISC License</span>
+        <span>
+          <a href="https://github.com/schachmat/wego" target="_blank" rel="noopener noreferrer">GitHub</a> ·
+          <a href="https://github.com/schachmat/wego/issues" target="_blank" rel="noopener noreferrer">Issues</a> ·
+          <a href="https://github.com/schachmat/wego/blob/master/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">Contributing</a>
+        </span>
+      </footer>
+    </main>
+  </div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
