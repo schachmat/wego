@@ -93,7 +93,8 @@ func buildManPage(fs *flag.FlagSet) string {
 			"If no config file is found, a new one is created at $XDG_CONFIG_HOME/wego/wegorc. "+
 			"The config file is created on the first run with default values and 0600 (owner read/write only) permissions. "+
 			"Each flag listed below corresponds to a config file key. "+
-			"Command-line flags take precedence over config file values.").
+			"Command-line flags take precedence over config file values. "+
+			"Renamed wego 2.x config keys and plugin names are migrated automatically in place on startup.").
 		WithSection("See Also", "User guide and documentation: https://schachmat.github.io/wego/\n"+
 			"Source code and issue tracker: https://github.com/schachmat/wego").
 		WithSection("Copyright", "(C) The wego contributors.\nReleased under ISC license.")

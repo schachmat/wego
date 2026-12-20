@@ -147,9 +147,9 @@ wego -b openmeteo -l 40.71,-74.01</code></pre>
 
         <div class="callout ok">
           <p>
-            <strong>Tip:</strong> By default, <code>wego</code> uses the <code>openweathermap</code> backend, which requires an API key.
+            <strong>Tip:</strong> By default, <code>wego</code> uses the <code>owm</code> (OpenWeatherMap) backend, which requires an API key.
             On first run without a key, you will see an error telling you to configure one—either add your key or switch to
-            <code>backend=openmeteo</code>, <code>backend=yr.no</code>, or <code>backend=smhi</code>.
+            <code>backend=openmeteo</code>, <code>backend=yrno</code>, or <code>backend=smhi</code>. City names also work on coordinate backends via built-in geocoding.
           </p>
         </div>
       </section>
@@ -177,7 +177,7 @@ wego -b openmeteo -l 40.71,-74.01</code></pre>
           <div class="card">
             <h3>Terminal requirements</h3>
             <ul>
-              <li><strong>UTF-8 locale</strong> and a <strong>256-color terminal</strong> for the <code>ascii-art-table</code> and <code>emoji</code> frontends.</li>
+              <li><strong>UTF-8 locale</strong> and a <strong>256-color terminal</strong> for the <code>aat</code> and <code>emoji</code> frontends.</li>
               <li><strong>Monospaced font</strong> with Unicode weather and box-drawing glyphs (for example, <em>DejaVu Sans Mono</em>).</li>
               <li>Use <code>--monochrome</code> or <code>NO_COLOR=1</code> for plain-text output on terminals without color support.</li>
             </ul>
@@ -572,17 +572,42 @@ wego -a work 5        # Look up the "work" alias for 5 days</code></pre>
               <tr>
                 <td><code>-u</code>, <code>--units</code></td>
                 <td><code>metric</code></td>
-                <td>Unit system: <code>metric</code>, <code>imperial</code>, <code>si</code>, or <code>metric-ms</code>.</td>
+                <td>Unit preset: <code>metric</code>, <code>imperial</code>, <code>si</code>, <code>metric-ms</code>, <code>metric-bft</code>, or <code>imperial-bft</code>.</td>
+              </tr>
+              <tr>
+                <td><code>--temp-unit</code></td>
+                <td><em>preset</em></td>
+                <td>Override temperature unit: <code>c</code>, <code>f</code>, or <code>k</code>.</td>
+              </tr>
+              <tr>
+                <td><code>--wind-unit</code></td>
+                <td><em>preset</em></td>
+                <td>Override wind speed unit: <code>kmh</code>, <code>mph</code>, <code>ms</code>, or <code>bft</code>.</td>
+              </tr>
+              <tr>
+                <td><code>--dist-unit</code></td>
+                <td><em>preset</em></td>
+                <td>Override distance and precipitation unit: <code>metric</code> or <code>imperial</code>.</td>
+              </tr>
+              <tr>
+                <td><code>--dual-temp</code></td>
+                <td><code>false</code></td>
+                <td>Display temperatures in both <code>°C</code> and <code>°F</code>.</td>
+              </tr>
+              <tr>
+                <td><code>--lang</code></td>
+                <td><em>empty</em></td>
+                <td>Language for UI labels and supported backend descriptions (e.g. <code>en</code>, <code>de</code>, <code>es</code>, <code>fr</code>, <code>it</code>, <code>pt</code>, <code>pt_br</code>, <code>nl</code>, <code>pl</code>, <code>sv</code>, <code>ru</code>, <code>zh</code>, <code>ja</code>).</td>
               </tr>
               <tr>
                 <td><code>-b</code>, <code>--backend</code></td>
-                <td><code>openweathermap</code></td>
+                <td><code>owm</code></td>
                 <td>Weather data provider to use. See <a href="#backends">Weather Backends</a>.</td>
               </tr>
               <tr>
                 <td><code>-f</code>, <code>--frontend</code></td>
-                <td><code>ascii-art-table</code></td>
-                <td>Output renderer: <code>ascii-art-table</code>, <code>emoji</code>, <code>markdown</code>, or <code>json</code>.</td>
+                <td><code>aat</code></td>
+                <td>Output renderer: <code>aat</code>, <code>emoji</code>, <code>md</code>, or <code>json</code>.</td>
               </tr>
               <tr>
                 <td><code>--cache-ttl</code></td>
@@ -629,7 +654,7 @@ wego --man | groff -man -Tascii | less</code></pre>
             <h3>Disk caching</h3>
             <p>
               Weather responses are cached in your OS temp directory as <code>wego-cache-&lt;sha256&gt;.json</code>,
-              keyed by backend, resolved location, and day count.
+              keyed by backend, resolved location, day count, and language (for language-aware backends).
             </p>
             <p>
               The default TTL is <code>1h</code>. Pass <code>--cache-ttl 30m</code> to tune it or <code>--cache-ttl 0</code>
@@ -652,10 +677,10 @@ wego -b openmeteo -l 40.71,-74.01 -f json &gt; weather.json
 
 # Re-render offline without hitting any API
 wego -b json -l weather.json --cache-ttl 0 -f emoji
-wego -b json -l weather.json --cache-ttl 0 -f markdown
+wego -b json -l weather.json --cache-ttl 0 -f md
 
 # Compact JSON (no indentation) for scripting
-wego -b json -l weather.json --cache-ttl 0 -f json -jsn-no-indent</code></pre>
+wego -b json -l weather.json --cache-ttl 0 -f json -json-no-indent</code></pre>
         </div>
       </section>
 
@@ -686,15 +711,15 @@ wego -b json -l weather.json --cache-ttl 0 -f json -jsn-no-indent</code></pre>
               <div class="field">
                 <label for="cfg-backend">Backend</label>
                 <select id="cfg-backend">
-                  <option value="openmeteo" selected>openmeteo — Free, keyless (lat,lon)</option>
-                  <option value="yr.no">yr.no — Free, keyless, User-Agent required (lat,lon)</option>
-                  <option value="smhi">smhi — Free, keyless, Nordics only (lat,lon)</option>
-                  <option value="openweathermap">openweathermap — Default, free API key</option>
+                  <option value="openmeteo" selected>openmeteo — Free, keyless (city or lat,lon)</option>
+                  <option value="yrno">yrno — Free, keyless, User-Agent required (city or lat,lon)</option>
+                  <option value="smhi">smhi — Free, keyless, Nordics only (city or lat,lon)</option>
+                  <option value="owm">owm — Default, free API key</option>
                   <option value="weatherapi">weatherapi — Free API key</option>
-                  <option value="pirateweather.net">pirateweather.net — Free API key (lat,lon)</option>
-                  <option value="weatherxu">weatherxu — Free API key (lat,lon)</option>
-                  <option value="caiyunapp.com">caiyunapp.com — API key, China-focused (lat,lon)</option>
-                  <option value="worldweatheronline">worldweatheronline — Paid / legacy API key</option>
+                  <option value="pirateweather">pirateweather — Free API key (city or lat,lon)</option>
+                  <option value="weatherxu">weatherxu — Free API key (city or lat,lon)</option>
+                  <option value="caiyun">caiyun — API key, China-focused (city or lat,lon)</option>
+                  <option value="wwo">wwo — Paid / legacy API key</option>
                   <option value="json">json — Local JSON file (offline)</option>
                 </select>
               </div>
@@ -702,26 +727,28 @@ wego -b json -l weather.json --cache-ttl 0 -f json -jsn-no-indent</code></pre>
               <div class="field">
                 <label for="cfg-location">Location</label>
                 <input type="text" id="cfg-location" value="40.71,-74.01" placeholder="40.71,-74.01">
-                <span class="field-hint" id="cfg-location-hint">Requires latitude,longitude format.</span>
+                <span class="field-hint" id="cfg-location-hint">Accepts city name or latitude,longitude.</span>
               </div>
 
               <div class="field">
                 <label for="cfg-frontend">Frontend</label>
                 <select id="cfg-frontend">
-                  <option value="ascii-art-table" selected>ascii-art-table (default)</option>
+                  <option value="aat" selected>aat (default — ASCII art table)</option>
                   <option value="emoji">emoji</option>
-                  <option value="markdown">markdown</option>
+                  <option value="md">md (Markdown)</option>
                   <option value="json">json</option>
                 </select>
               </div>
 
               <div class="field">
-                <label for="cfg-units">Unit system</label>
+                <label for="cfg-units">Unit preset</label>
                 <select id="cfg-units">
                   <option value="metric" selected>metric (°C, km/h, mm/m/km)</option>
                   <option value="imperial">imperial (°F, mph, in/yd/mi)</option>
                   <option value="si">si (K, m/s, mm/m/km)</option>
                   <option value="metric-ms">metric-ms (°C, m/s, mm/m/km)</option>
+                  <option value="metric-bft">metric-bft (°C, Bft, mm/m/km)</option>
+                  <option value="imperial-bft">imperial-bft (°F, Bft, in/yd/mi)</option>
                 </select>
               </div>
 
@@ -768,10 +795,10 @@ wego -b json -l weather.json --cache-ttl 0 -f json -jsn-no-indent</code></pre>
                 <span class="field-hint">Required by MET Norway's Terms of Service. Include an app name and contact email or URL.</span>
               </div>
 
-              <div class="field" id="cfg-lang-wrap" hidden>
-                <label for="cfg-lang">Language (optional)</label>
+              <div class="field" id="cfg-lang-wrap">
+                <label for="cfg-lang">Language (<code>--lang</code>, optional)</label>
                 <input type="text" id="cfg-lang" placeholder="en">
-                <span class="field-hint">Leave blank or <code>en</code> to use the default.</span>
+                <span class="field-hint">Sets UI labels globally and upstream descriptions on supported backends (<code>owm</code>, <code>weatherapi</code>, <code>caiyun</code>, <code>wwo</code>).</span>
               </div>
 
               <div class="field">
@@ -796,7 +823,7 @@ wego -b json -l weather.json --cache-ttl 0 -f json -jsn-no-indent</code></pre>
 location=40.71,-74.01
 days=3
 units=metric
-frontend=ascii-art-table</code></pre>
+frontend=aat</code></pre>
             </div>
 
             <div class="code-block">
@@ -825,7 +852,7 @@ frontend=ascii-art-table</code></pre>
       <section class="doc-section" id="aliases">
         <h2>Location Aliases</h2>
         <p class="section-intro">
-          Save friendly shortcuts for coordinates or cities you check often—especially helpful with coordinate-only backends like <code>openmeteo</code> or <code>yr.no</code>.
+          Save friendly shortcuts for coordinates or cities you check often—especially helpful with coordinate-backed providers like <code>openmeteo</code> or <code>yrno</code>.
         </p>
 
         <div class="card-grid">
@@ -913,7 +940,7 @@ wego -a work 4    # 4-day forecast for the "work" alias</code></pre>
                 <h3>openmeteo</h3>
                 <span class="badge badge-keyless">Keyless</span>
               </div>
-              <span class="backend-card-meta">Global · <code>lat,lon</code> · <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">open-meteo.com ↗</a></span>
+              <span class="backend-card-meta">Global · city or <code>lat,lon</code> · <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">open-meteo.com ↗</a></span>
             </div>
             <p>Free for non-commercial use with no API key required. Optional commercial API key flags are also supported.</p>
             <p class="backend-flags">Flags: <code>-openmeteo-api-key</code>, <code>-openmeteo-api-key-file</code>, <code>-openmeteo-debug</code></p>
@@ -927,10 +954,10 @@ location=40.71,-74.01</code></pre>
           <article class="backend-card" data-category="keyless">
             <div class="backend-card-head">
               <div class="backend-card-title">
-                <h3>yr.no</h3>
+                <h3>yrno</h3>
                 <span class="badge badge-keyless">Keyless</span>
               </div>
-              <span class="backend-card-meta">Global · <code>lat,lon</code> · <a href="https://www.yr.no/" target="_blank" rel="noopener noreferrer">yr.no ↗</a></span>
+              <span class="backend-card-meta">Global · city or <code>lat,lon</code> · <a href="https://www.yr.no/" target="_blank" rel="noopener noreferrer">yr.no ↗</a></span>
             </div>
             <p>
               Powered by MET Norway. Free and keyless, but requires a custom <code>User-Agent</code> identifying your app and contact info
@@ -939,7 +966,7 @@ location=40.71,-74.01</code></pre>
             <p class="backend-flags">Flags: <code>-yrno-user-agent</code>, <code>-yrno-debug</code></p>
             <div class="code-block">
               <div class="code-header"><span>wegorc</span><button type="button" class="copy-btn">Copy</button></div>
-              <pre><code>backend=yr.no
+              <pre><code>backend=yrno
 location=59.91,10.75
 yrno-user-agent=wego CLI, your@email.example</code></pre>
             </div>
@@ -951,7 +978,7 @@ yrno-user-agent=wego CLI, your@email.example</code></pre>
                 <h3>smhi</h3>
                 <span class="badge badge-keyless">Keyless</span>
               </div>
-              <span class="backend-card-meta">Sweden &amp; Nordics · <code>lat,lon</code> · <a href="https://www.smhi.se/" target="_blank" rel="noopener noreferrer">smhi.se ↗</a></span>
+              <span class="backend-card-meta">Sweden &amp; Nordics · city or <code>lat,lon</code> · <a href="https://www.smhi.se/" target="_blank" rel="noopener noreferrer">smhi.se ↗</a></span>
             </div>
             <p>Swedish Meteorological and Hydrological Institute (SNOW v1 API). Free and keyless; coverage is limited to the Nordic region.</p>
             <p class="backend-flags">Flags: <em>none</em></p>
@@ -966,17 +993,17 @@ location=59.33,18.07</code></pre>
           <article class="backend-card" data-category="free-key">
             <div class="backend-card-head">
               <div class="backend-card-title">
-                <h3>openweathermap</h3>
+                <h3>owm</h3>
                 <span class="badge badge-free-key">Free API Key</span>
                 <span class="badge badge-default">Default</span>
               </div>
               <span class="backend-card-meta">Global · city or <code>lat,lon</code> · <a href="https://home.openweathermap.org/users/sign_up" target="_blank" rel="noopener noreferrer">Sign up ↗</a></span>
             </div>
-            <p>Default backend in <code>wego</code>. Accepts city names or <code>latitude,longitude</code> coordinates.</p>
+            <p>Default backend in <code>wego</code> (OpenWeatherMap). Accepts city names, ZIP codes, or <code>latitude,longitude</code> coordinates.</p>
             <p class="backend-flags">Flags: <code>-owm-api-key</code>, <code>-owm-api-key-file</code>, <code>-owm-lang</code>, <code>-owm-debug</code></p>
             <div class="code-block">
               <div class="code-header"><span>wegorc</span><button type="button" class="copy-btn">Copy</button></div>
-              <pre><code>backend=openweathermap
+              <pre><code>backend=owm
 location=New York
 owm-api-key-file=/path/to/owm-key.txt</code></pre>
             </div>
@@ -991,28 +1018,28 @@ owm-api-key-file=/path/to/owm-key.txt</code></pre>
               <span class="backend-card-meta">Global · city or <code>lat,lon</code> · <a href="https://www.weatherapi.com/signup.aspx" target="_blank" rel="noopener noreferrer">Sign up ↗</a></span>
             </div>
             <p>Accepts city names or <code>latitude,longitude</code> coordinates with multi-language condition descriptions.</p>
-            <p class="backend-flags">Flags: <code>-weather-api-key</code>, <code>-weather-api-key-file</code>, <code>-weather-api-lang</code>, <code>-weather-api-debug</code></p>
+            <p class="backend-flags">Flags: <code>-weatherapi-api-key</code>, <code>-weatherapi-api-key-file</code>, <code>-weatherapi-lang</code>, <code>-weatherapi-debug</code></p>
             <div class="code-block">
               <div class="code-header"><span>wegorc</span><button type="button" class="copy-btn">Copy</button></div>
               <pre><code>backend=weatherapi
 location=London
-weather-api-key-file=/path/to/weatherapi-key.txt</code></pre>
+weatherapi-api-key-file=/path/to/weatherapi-key.txt</code></pre>
             </div>
           </article>
 
           <article class="backend-card" data-category="free-key">
             <div class="backend-card-head">
               <div class="backend-card-title">
-                <h3>pirateweather.net</h3>
+                <h3>pirateweather</h3>
                 <span class="badge badge-free-key">Free API Key</span>
               </div>
-              <span class="backend-card-meta">Global · <code>lat,lon</code> · <a href="https://pirateweather.net/getting-started" target="_blank" rel="noopener noreferrer">Sign up ↗</a></span>
+              <span class="backend-card-meta">Global · city or <code>lat,lon</code> · <a href="https://pirateweather.net/getting-started" target="_blank" rel="noopener noreferrer">Sign up ↗</a></span>
             </div>
-            <p>Dark Sky-compatible open weather API. Requires <code>latitude,longitude</code> coordinates.</p>
+            <p>Dark Sky-compatible open weather API. Accepts city names (via built-in geocoding) or <code>latitude,longitude</code> coordinates.</p>
             <p class="backend-flags">Flags: <code>-pirateweather-api-key</code>, <code>-pirateweather-api-key-file</code>, <code>-pirateweather-debug</code></p>
             <div class="code-block">
               <div class="code-header"><span>wegorc</span><button type="button" class="copy-btn">Copy</button></div>
-              <pre><code>backend=pirateweather.net
+              <pre><code>backend=pirateweather
 location=40.71,-74.01
 pirateweather-api-key-file=/path/to/pirateweather-key.txt</code></pre>
             </div>
@@ -1024,9 +1051,9 @@ pirateweather-api-key-file=/path/to/pirateweather-key.txt</code></pre>
                 <h3>weatherxu</h3>
                 <span class="badge badge-free-key">Free API Key</span>
               </div>
-              <span class="backend-card-meta">Global · <code>lat,lon</code> · <a href="https://weatherxu.com/register" target="_blank" rel="noopener noreferrer">Sign up ↗</a></span>
+              <span class="backend-card-meta">Global · city or <code>lat,lon</code> · <a href="https://weatherxu.com/register" target="_blank" rel="noopener noreferrer">Sign up ↗</a></span>
             </div>
-            <p>Forecast provider with a free API tier. Requires <code>latitude,longitude</code> coordinates.</p>
+            <p>Forecast provider with a free API tier. Accepts city names (via built-in geocoding) or <code>latitude,longitude</code> coordinates.</p>
             <p class="backend-flags">Flags: <code>-weatherxu-api-key</code>, <code>-weatherxu-api-key-file</code>, <code>-weatherxu-debug</code></p>
             <div class="code-block">
               <div class="code-header"><span>wegorc</span><button type="button" class="copy-btn">Copy</button></div>
@@ -1040,42 +1067,40 @@ weatherxu-api-key-file=/path/to/weatherxu-key.txt</code></pre>
           <article class="backend-card" data-category="other">
             <div class="backend-card-head">
               <div class="backend-card-title">
-                <h3>caiyunapp.com</h3>
+                <h3>caiyun</h3>
                 <span class="badge badge-other">API Key</span>
               </div>
-              <span class="backend-card-meta">China-focused · <code>lat,lon</code> · <a href="https://caiyunapp.com/" target="_blank" rel="noopener noreferrer">caiyunapp.com ↗</a></span>
+              <span class="backend-card-meta">China-focused · city or <code>lat,lon</code> · <a href="https://caiyunapp.com/" target="_blank" rel="noopener noreferrer">caiyunapp.com ↗</a></span>
             </div>
             <p>
-              China-focused weather provider with Chinese language support. Pass coordinates in <code>lat,lon</code> order
-              (for example, <code>31.23,121.47</code> for Shanghai). Note that <code>caiyun-debug</code> defaults to
-              <code>true</code>; set <code>caiyun-debug=false</code> for clean output.
+              China-focused weather provider with Chinese language support. Accepts city names (via built-in geocoding) or
+              coordinates in <code>lat,lon</code> order (for example, <code>31.23,121.47</code> for Shanghai).
             </p>
             <p class="backend-flags">Flags: <code>-caiyun-api-key</code>, <code>-caiyun-api-key-file</code>, <code>-caiyun-lang</code>, <code>-caiyun-debug</code></p>
             <div class="code-block">
               <div class="code-header"><span>wegorc</span><button type="button" class="copy-btn">Copy</button></div>
-              <pre><code>backend=caiyunapp.com
+              <pre><code>backend=caiyun
 location=31.23,121.47
-caiyun-api-key-file=/path/to/caiyun-key.txt
-caiyun-debug=false</code></pre>
+caiyun-api-key-file=/path/to/caiyun-key.txt</code></pre>
             </div>
           </article>
 
           <article class="backend-card" data-category="other">
             <div class="backend-card-head">
               <div class="backend-card-title">
-                <h3>worldweatheronline</h3>
+                <h3>wwo</h3>
                 <span class="badge badge-other">Paid / Legacy</span>
               </div>
               <span class="backend-card-meta">Global · city or <code>lat,lon</code> · <a href="https://www.worldweatheronline.com/" target="_blank" rel="noopener noreferrer">worldweatheronline.com ↗</a></span>
             </div>
             <p>
               No longer offers free API keys (see <a href="https://github.com/schachmat/wego/issues/83" target="_blank" rel="noopener noreferrer">issue #83</a>).
-              Kept for users with existing paid keys.
+              Kept for users with existing paid keys (World Weather Online).
             </p>
             <p class="backend-flags">Flags: <code>-wwo-api-key</code>, <code>-wwo-api-key-file</code>, <code>-wwo-lang</code>, <code>-wwo-debug</code></p>
             <div class="code-block">
               <div class="code-header"><span>wegorc</span><button type="button" class="copy-btn">Copy</button></div>
-              <pre><code>backend=worldweatheronline
+              <pre><code>backend=wwo
 location=New York
 wwo-api-key-file=/path/to/wwo-key.txt</code></pre>
             </div>
@@ -1121,7 +1146,7 @@ cache-ttl=0</code></pre>
             </thead>
             <tbody>
               <tr>
-                <td><code>ascii-art-table</code> <em>(default)</em></td>
+                <td><code>aat</code> <em>(default)</em></td>
                 <td><code>-aat-coords</code>, <code>-aat-compact</code></td>
                 <td>Classic colored ASCII-art table. Supports showing geo coordinates and compact layout.</td>
               </tr>
@@ -1131,13 +1156,13 @@ cache-ttl=0</code></pre>
                 <td>Compact forecast table using Unicode weather emoji icons.</td>
               </tr>
               <tr>
-                <td><code>markdown</code></td>
+                <td><code>md</code></td>
                 <td><code>-md-coords</code></td>
                 <td>Markdown table output suitable for notes, reports, or pasting into chat/issues.</td>
               </tr>
               <tr>
                 <td><code>json</code></td>
-                <td><code>-jsn-no-indent</code></td>
+                <td><code>-json-no-indent</code></td>
                 <td>Outputs canonical <code>iface.Data</code> JSON for piping to scripts or back into the <code>json</code> backend.</td>
               </tr>
             </tbody>
@@ -1181,13 +1206,31 @@ cache-ttl=0</code></pre>
                 <td><code>m/s</code></td>
                 <td><code>mm</code> / <code>m</code> / <code>km</code></td>
               </tr>
+              <tr>
+                <td><code>metric-bft</code></td>
+                <td><code>°C</code></td>
+                <td><code>Bft</code></td>
+                <td><code>mm</code> / <code>m</code> / <code>km</code></td>
+              </tr>
+              <tr>
+                <td><code>imperial-bft</code></td>
+                <td><code>°F</code></td>
+                <td><code>Bft</code></td>
+                <td><code>in</code> / <code>yd</code> / <code>mi</code></td>
+              </tr>
             </tbody>
           </table>
         </div>
+        <p>
+          Override individual dimensions on top of any preset with <code>--temp-unit</code> (<code>c</code>, <code>f</code>, <code>k</code>),
+          <code>--wind-unit</code> (<code>kmh</code>, <code>mph</code>, <code>ms</code>, <code>bft</code>),
+          and <code>--dist-unit</code> (<code>metric</code>, <code>imperial</code>). Pass <code>--dual-temp</code> to display both
+          <code>°C</code> and <code>°F</code> together.
+        </p>
 
         <h3>Color configuration</h3>
         <p>
-          The <code>ascii-art-table</code> and <code>emoji</code> frontends render temperatures and wind speeds in color by default
+          The <code>aat</code> and <code>emoji</code> frontends render temperatures and wind speeds in color by default
           and adjust palette contrast automatically based on your terminal's <code>COLORFGBG</code> environment variable.
         </p>
         <ul>
@@ -1216,7 +1259,7 @@ cache-ttl=0</code></pre>
             <summary>First run fails with a missing API key error</summary>
             <div class="faq-body">
               <p>
-                <code>wego</code> defaults to <code>backend=openweathermap</code>, which requires an API key. Either sign up for a
+                <code>wego</code> defaults to <code>backend=owm</code>, which requires an API key. Either sign up for a
                 free key and set <code>owm-api-key-file</code> (or <code>owm-api-key</code>), or switch to a keyless backend such as
                 <code>backend=openmeteo</code> with <code>location=40.71,-74.01</code>.
               </p>
@@ -1224,18 +1267,18 @@ cache-ttl=0</code></pre>
           </details>
 
           <details class="faq-item">
-            <summary>Backend says it only supports latitude,longitude coordinates</summary>
+            <summary>Can I pass city names to coordinate-based backends?</summary>
             <div class="faq-body">
               <p>
-                <code>openmeteo</code>, <code>yr.no</code>, <code>smhi</code>, <code>pirateweather.net</code>, <code>weatherxu</code>,
-                and <code>caiyunapp.com</code> require numeric <code>lat,lon</code> pairs rather than city names.
-                Pair them with <a href="#aliases">Location Aliases</a> so you can still run friendly commands like <code>wego home</code>.
+                Yes. <code>openmeteo</code>, <code>yrno</code>, <code>smhi</code>, <code>pirateweather</code>, <code>weatherxu</code>,
+                and <code>caiyun</code> automatically geocode city names using the keyless Open-Meteo Geocoding API (cached for 30 days).
+                You can also pass exact <code>lat,lon</code> pairs or define <a href="#aliases">Location Aliases</a> for instant offline lookup.
               </p>
             </div>
           </details>
 
           <details class="faq-item">
-            <summary>yr.no rejects requests or asks for a User-Agent</summary>
+            <summary>yrno (yr.no) rejects requests or asks for a User-Agent</summary>
             <div class="faq-body">
               <p>
                 MET Norway requires a unique <code>User-Agent</code> header identifying your application and a contact email or website.
@@ -1281,10 +1324,22 @@ cache-ttl=0</code></pre>
             <div class="faq-body">
               <p>
                 Most backends expose a debug flag (for example <code>-owm-debug</code>, <code>-openmeteo-debug</code>,
-                <code>-yrno-debug</code>, <code>-weather-api-debug</code>, <code>-pirateweather-debug</code>,
+                <code>-yrno-debug</code>, <code>-weatherapi-debug</code>, <code>-pirateweather-debug</code>,
                 <code>-weatherxu-debug</code>, <code>-wwo-debug</code>, or <code>-caiyun-debug</code>).
-                Run with <code>--cache-ttl 0</code> alongside the debug flag so the live request is printed, and always redact any
-                API keys before pasting logs into a public issue.
+                Debug output goes to <code>stderr</code> (keeping <code>--frontend json</code> stdout valid) and API keys are redacted automatically.
+                Run with <code>--cache-ttl 0</code> alongside the debug flag so the live request is printed.
+              </p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>Upgrading from wego 2.x with old flag or plugin names</summary>
+            <div class="faq-body">
+              <p>
+                In <code>wego</code> 3.0, plugin keys and flag prefixes are unified (e.g. <code>owm</code>, <code>yrno</code>,
+                <code>pirateweather</code>, <code>caiyun</code>, <code>wwo</code>, <code>aat</code>, <code>md</code>,
+                <code>weatherapi-*</code>, and <code>json-no-indent</code>). Existing <code>wegorc</code> files are migrated
+                automatically in place on startup, and renamed CLI flags or plugin values continue to work with a deprecation warning on <code>stderr</code>.
               </p>
             </div>
           </details>
