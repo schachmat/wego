@@ -12,10 +12,6 @@ import (
 	"strings"
 	"time"
 
-	// needed for some go versions <1.4.2. TODO: Remove this import when golang
-	// v1.4.2 or later is in debian stable and the latest Ubuntu LTS release.
-	_ "crypto/sha512"
-
 	"github.com/schachmat/wego/iface"
 )
 
@@ -185,7 +181,7 @@ func wwoParseDay(day wwoDay, index int) (ret iface.Day) {
 
 	if len(day.Hourly) > 0 {
 		for _, slot := range day.Hourly {
-			ret.Slots = append(ret.Slots, wwoParseCond(slot, date))
+			ret.Slots = append(ret.Slots, wwoParseCond(slot, ret.Date))
 		}
 	}
 
@@ -269,12 +265,14 @@ func (c *wwoConfig) getCoordinatesFromAPI(queryParams []string, res chan *iface.
 		log.Println("Unable to fetch geo location:", RedactAPIKey(err.Error(), c.apiKey))
 		res <- nil
 		return
-	} else if hres.StatusCode != 200 {
+	}
+	defer func() { _ = hres.Body.Close() }()
+
+	if hres.StatusCode != 200 {
 		log.Println("Unable to fetch geo location: http status", hres.StatusCode)
 		res <- nil
 		return
 	}
-	defer func() { _ = hres.Body.Close() }()
 
 	body, err := io.ReadAll(hres.Body)
 
@@ -356,11 +354,11 @@ func (c *wwoConfig) Fetch(loc string, numdays int) (iface.Data, error) {
 
 	if c.language == "" {
 		if err = json.Unmarshal(body, &resp); err != nil {
-			log.Println(err)
+			return iface.Data{}, fmt.Errorf("worldweatheronline: unable to parse weather data: %w", err)
 		}
 	} else {
 		if err = wwoUnmarshalLang(body, &resp, c.language); err != nil {
-			log.Println(err)
+			return iface.Data{}, fmt.Errorf("worldweatheronline: unable to parse weather data: %w", err)
 		}
 	}
 
