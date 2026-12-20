@@ -634,6 +634,27 @@ code {
   margin-bottom: 0;
 }
 
+.distro-card {
+  display: flex;
+  flex-direction: column;
+  padding: 15px 16px;
+}
+
+.distro-card h3 {
+  margin-bottom: 4px;
+  font-size: 0.98rem;
+}
+
+.distro-meta {
+  margin: 0 0 10px;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.distro-card .code-block {
+  margin: auto 0 0;
+}
+
 .repology-badge {
   display: inline-block;
   margin-top: 8px;

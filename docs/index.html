@@ -186,7 +186,139 @@ wego -b openmeteo -l 40.71,-74.01</code></pre>
 
         <h3>Distribution packages</h3>
         <p>
-          Check if <code>wego</code> is already packaged for your operating system on
+          <code>wego</code> is prepackaged across several Linux distributions, BSD, macOS, and Android.
+          Pick your package manager below:
+        </p>
+
+        <div class="card-grid distro-grid">
+          <div class="card distro-card">
+            <h3>Debian &amp; Ubuntu</h3>
+            <p class="distro-meta">Debian 13+, Ubuntu 25.04+ (<code>universe</code>), Kali, Raspbian, Devuan</p>
+            <div class="code-block">
+              <div class="code-header">
+                <span>shell</span>
+                <button type="button" class="copy-btn">Copy</button>
+              </div>
+              <pre><code>sudo apt update &amp;&amp; sudo apt install wego</code></pre>
+            </div>
+          </div>
+
+          <div class="card distro-card">
+            <h3>Alpine Linux</h3>
+            <p class="distro-meta"><code>community</code> repository; install <code>wego-doc</code> for the man page</p>
+            <div class="code-block">
+              <div class="code-header">
+                <span>shell</span>
+                <button type="button" class="copy-btn">Copy</button>
+              </div>
+              <pre><code>apk add wego</code></pre>
+            </div>
+          </div>
+
+          <div class="card distro-card">
+            <h3>Arch Linux</h3>
+            <p class="distro-meta">AUR — via your preferred AUR helper</p>
+            <div class="code-block">
+              <div class="code-header">
+                <span>shell</span>
+                <button type="button" class="copy-btn">Copy</button>
+              </div>
+              <pre><code>yay -S wego
+# or: paru -S wego</code></pre>
+            </div>
+          </div>
+
+          <div class="card distro-card">
+            <h3>Void Linux</h3>
+            <p class="distro-meta">Official repository</p>
+            <div class="code-block">
+              <div class="code-header">
+                <span>shell</span>
+                <button type="button" class="copy-btn">Copy</button>
+              </div>
+              <pre><code>sudo xbps-install -S wego</code></pre>
+            </div>
+          </div>
+
+          <div class="card distro-card">
+            <h3>NixOS / Nix</h3>
+            <p class="distro-meta"><code>nixpkgs</code></p>
+            <div class="code-block">
+              <div class="code-header">
+                <span>shell</span>
+                <button type="button" class="copy-btn">Copy</button>
+              </div>
+              <pre><code>nix profile install nixpkgs#wego
+# or try without installing: nix-shell -p wego</code></pre>
+            </div>
+          </div>
+
+          <div class="card distro-card">
+            <h3>GNU Guix</h3>
+            <p class="distro-meta">Official channel</p>
+            <div class="code-block">
+              <div class="code-header">
+                <span>shell</span>
+                <button type="button" class="copy-btn">Copy</button>
+              </div>
+              <pre><code>guix install wego</code></pre>
+            </div>
+          </div>
+
+          <div class="card distro-card">
+            <h3>Gentoo</h3>
+            <p class="distro-meta">GURU overlay — <code>app-misc/wego</code></p>
+            <div class="code-block">
+              <div class="code-header">
+                <span>shell</span>
+                <button type="button" class="copy-btn">Copy</button>
+              </div>
+              <pre><code>eselect repository enable guru
+emaint sync -r guru
+emerge -av app-misc/wego</code></pre>
+            </div>
+          </div>
+
+          <div class="card distro-card">
+            <h3>Slackware</h3>
+            <p class="distro-meta">SlackBuilds — <code>network/wego</code></p>
+            <div class="code-block">
+              <div class="code-header">
+                <span>shell</span>
+                <button type="button" class="copy-btn">Copy</button>
+              </div>
+              <pre><code>sbopkg -i wego</code></pre>
+            </div>
+          </div>
+
+          <div class="card distro-card">
+            <h3>Fedora</h3>
+            <p class="distro-meta">Via third-party <a href="https://terra.fyralabs.com/" target="_blank" rel="noopener noreferrer">Terra</a> repository</p>
+            <div class="code-block">
+              <div class="code-header">
+                <span>shell</span>
+                <button type="button" class="copy-btn">Copy</button>
+              </div>
+              <pre><code>sudo dnf install wego</code></pre>
+            </div>
+          </div>
+
+          <div class="card distro-card">
+            <h3>Homebrew, FreeBSD &amp; Termux</h3>
+            <p class="distro-meta">macOS/Linux, FreeBSD (<code>misc/wego</code>), Android</p>
+            <div class="code-block">
+              <div class="code-header">
+                <span>shell</span>
+                <button type="button" class="copy-btn">Copy</button>
+              </div>
+              <pre><code>brew install wego   # macOS &amp; Linux (Homebrew)
+pkg install wego    # FreeBSD (misc/wego) or Termux</code></pre>
+            </div>
+          </div>
+        </div>
+
+        <p>
+          Compare exact packaged versions across releases on
           <a href="https://repology.org/project/wego/versions" target="_blank" rel="noopener noreferrer">Repology</a>:
         </p>
         <a class="repology-badge" href="https://repology.org/project/wego/versions" target="_blank" rel="noopener noreferrer">
