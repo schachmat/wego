@@ -233,7 +233,7 @@ func effectiveLang() string {
 	if uiLang != "" {
 		return normalizeLang(uiLang)
 	}
-	for _, name := range []string{"owm-lang", "weather-api-lang", "wwo-lang", "caiyun-lang"} {
+	for _, name := range []string{"owm-lang", "weatherapi-lang", "wwo-lang", "caiyun-lang"} {
 		if f := flag.Lookup(name); f != nil {
 			val := strings.TrimSpace(f.Value.String())
 			if val != "" && !strings.EqualFold(val, "en") {

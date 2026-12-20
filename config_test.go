@@ -133,7 +133,7 @@ func TestParseConfigAndFlags(t *testing.T) {
 	t.Run("first run creates config with 0600 permissions, header, comments, and defaults", func(t *testing.T) {
 		cfgPath := filepath.Join(t.TempDir(), "wegorc")
 		fs := flag.NewFlagSet("wego", flag.ContinueOnError)
-		backend := fs.String("backend", "openweathermap", "`BACKEND` to use")
+		backend := fs.String("backend", "owm", "`BACKEND` to use")
 		days := fs.Int("days", 3, "number of days")
 
 		var stderr bytes.Buffer
@@ -143,7 +143,7 @@ func TestParseConfigAndFlags(t *testing.T) {
 		if stderr.Len() != 0 {
 			t.Errorf("expected no stderr warning, got %q", stderr.String())
 		}
-		if *backend != "openweathermap" || *days != 3 {
+		if *backend != "owm" || *days != 3 {
 			t.Errorf("unexpected defaults: backend=%q days=%d", *backend, *days)
 		}
 
@@ -162,8 +162,8 @@ func TestParseConfigAndFlags(t *testing.T) {
 		content := string(raw)
 		for _, want := range []string{
 			configHeader,
-			"# BACKEND to use (default openweathermap)",
-			"backend=openweathermap",
+			"# BACKEND to use (default owm)",
+			"backend=owm",
 			"# number of days (default 3)",
 			"days=3",
 		} {
@@ -180,8 +180,8 @@ func TestParseConfigAndFlags(t *testing.T) {
 		}
 
 		fs := flag.NewFlagSet("wego", flag.ContinueOnError)
-		backend := fs.String("backend", "openweathermap", "backend")
-		fs.StringVar(backend, "b", "openweathermap", "backend (shorthand)")
+		backend := fs.String("backend", "owm", "backend")
+		fs.StringVar(backend, "b", "owm", "backend (shorthand)")
 		days := fs.Int("days", 3, "days")
 		units := fs.String("units", "metric", "units")
 
@@ -219,7 +219,7 @@ func TestParseConfigAndFlags(t *testing.T) {
 		cfgPath := filepath.Join(t.TempDir(), "wegorc")
 		newFS := func() *flag.FlagSet {
 			fs := flag.NewFlagSet("wego", flag.ContinueOnError)
-			fs.String("backend", "openweathermap", "backend")
+			fs.String("backend", "owm", "backend")
 			fs.Int("days", 3, "days")
 			return fs
 		}
@@ -326,6 +326,56 @@ func TestParseConfigAndFlags(t *testing.T) {
 		}
 		if !strings.Contains(string(raw), "deprecated") || !strings.Contains(string(raw), "removed=oldval\n") {
 			t.Errorf("expected obsolete key preserved in config, got:\n%s", raw)
+		}
+	})
+
+	t.Run("renamed 3.0 keys print hint without aliasing and stay idempotent", func(t *testing.T) {
+		cfgPath := filepath.Join(t.TempDir(), "wegorc")
+		if err := os.WriteFile(cfgPath, []byte("weather-api-key=secret\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+
+		newFS := func() (*flag.FlagSet, *string) {
+			fs := flag.NewFlagSet("wego", flag.ContinueOnError)
+			key := fs.String("weatherapi-api-key", "", "weatherapi api key")
+			return fs, key
+		}
+
+		fs1, key1 := newFS()
+		var stderr bytes.Buffer
+		if err := parseConfigAndFlags(fs1, cfgPath, nil, &stderr); err != nil {
+			t.Fatalf("first run failed: %v", err)
+		}
+		if *key1 != "" {
+			t.Errorf("expected no automatic aliasing to weatherapi-api-key, got %q", *key1)
+		}
+		if !strings.Contains(stderr.String(), `renamed to "weatherapi-api-key" in wego 3.0`) {
+			t.Errorf("expected rename hint in stderr, got %q", stderr.String())
+		}
+		firstRaw, err := os.ReadFile(cfgPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantComment := "# renamed to weatherapi-api-key in wego 3.0\nweather-api-key=secret\n"
+		if !strings.Contains(string(firstRaw), wantComment) {
+			t.Errorf("expected rename comment and preserved key in config, got:\n%s", firstRaw)
+		}
+
+		infoBefore, err := os.Stat(cfgPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fs2, _ := newFS()
+		stderr.Reset()
+		if err := parseConfigAndFlags(fs2, cfgPath, nil, &stderr); err != nil {
+			t.Fatalf("second run failed: %v", err)
+		}
+		infoAfter, err := os.Stat(cfgPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !infoBefore.ModTime().Equal(infoAfter.ModTime()) {
+			t.Errorf("expected unchanged config file not to be rewritten (mtime changed from %v to %v)", infoBefore.ModTime(), infoAfter.ModTime())
 		}
 	})
 

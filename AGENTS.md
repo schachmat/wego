@@ -32,19 +32,19 @@ Guidance for coding agents working in `github.com/schachmat/wego` (a terminal we
 
 ### Registered Backends
 
-Note that several registered keys differ slightly from filenames or README prose:
+All backend registry keys, flag prefixes, and filenames match (`backends/<key>.go`):
 
 | Registry key (`--backend`) | File | Auth / Location | Flags |
 |---|---|---|---|
-| `openweathermap` *(default)* | `backends/openweathermap.org.go` | API key; city or `lat,lon` | `-owm-api-key`, `-owm-api-key-file`, `-owm-lang`, `-owm-debug` |
-| `openmeteo` | `backends/open-meteo.com.go` | Keyless (commercial key optional); `lat,lon` or city (via geocoder) | `-openmeteo-api-key`, `-openmeteo-api-key-file`, `-openmeteo-debug` |
+| `owm` *(default)* | `backends/owm.go` | API key; city or `lat,lon` | `-owm-api-key`, `-owm-api-key-file`, `-owm-lang`, `-owm-debug` |
+| `openmeteo` | `backends/openmeteo.go` | Keyless (commercial key optional); `lat,lon` or city (via geocoder) | `-openmeteo-api-key`, `-openmeteo-api-key-file`, `-openmeteo-debug` |
 | `smhi` | `backends/smhi.go` | Keyless; `lat,lon` or city (via geocoder; Nordics only; SNOW v1 API) | *(none)* |
-| `yr.no` | `backends/yr.no.go` | Keyless (custom `User-Agent` required); `lat,lon` or city (via geocoder) | `-yrno-user-agent`, `-yrno-debug` |
-| `weatherapi` | `backends/weatherapi.com.go` | API key; city or `lat,lon` | `-weather-api-key`, `-weather-api-key-file`, `-weather-api-lang`, `-weather-api-debug` |
-| `pirateweather.net` | `backends/pirateweather.net.go` | API key; `lat,lon` or city (via geocoder) | `-pirateweather-api-key`, `-pirateweather-api-key-file`, `-pirateweather-debug` |
+| `yrno` | `backends/yrno.go` | Keyless (custom `User-Agent` required); `lat,lon` or city (via geocoder) | `-yrno-user-agent`, `-yrno-debug` |
+| `weatherapi` | `backends/weatherapi.go` | API key; city or `lat,lon` | `-weatherapi-api-key`, `-weatherapi-api-key-file`, `-weatherapi-lang`, `-weatherapi-debug` |
+| `pirateweather` | `backends/pirateweather.go` | API key; `lat,lon` or city (via geocoder) | `-pirateweather-api-key`, `-pirateweather-api-key-file`, `-pirateweather-debug` |
 | `weatherxu` | `backends/weatherxu.go` | API key; `lat,lon` or city (via geocoder) | `-weatherxu-api-key`, `-weatherxu-api-key-file`, `-weatherxu-debug` |
-| `caiyunapp.com` | `backends/caiyun.go` | API key; `lat,lon` or city (via geocoder; China-focused) | `-caiyun-api-key`, `-caiyun-api-key-file`, `-caiyun-lang`, `-caiyun-debug` |
-| `worldweatheronline` | `backends/worldweatheronline.com.go` | Legacy/paid API key (`wwoConditionCodes.txt` is reference data) | `-wwo-api-key`, `-wwo-api-key-file`, `-wwo-lang`, `-wwo-debug` |
+| `caiyun` | `backends/caiyun.go` | API key; `lat,lon` or city (via geocoder; China-focused) | `-caiyun-api-key`, `-caiyun-api-key-file`, `-caiyun-lang`, `-caiyun-debug` |
+| `wwo` | `backends/wwo.go` | Legacy/paid API key (`wwoConditionCodes.txt` is reference data) | `-wwo-api-key`, `-wwo-api-key-file`, `-wwo-lang`, `-wwo-debug` |
 | `json` | `backends/json.go` | Local file path to serialized `iface.Data` JSON | *(none)* |
 
 ### Registered Frontends

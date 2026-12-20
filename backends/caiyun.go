@@ -315,7 +315,7 @@ func (c *caiyunConfig) Fetch(location string, numdays int) (iface.Data, error) {
 }
 
 func init() {
-	iface.AllBackends["caiyunapp.com"] = &caiyunConfig{}
+	iface.AllBackends["caiyun"] = &caiyunConfig{}
 }
 
 type caiyunWeather struct {

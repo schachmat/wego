@@ -17,7 +17,7 @@ func TestDebugOutputLeavesJSONFrontendStdoutValid(t *testing.T) {
 		body  string
 	}{
 		{
-			name: "openweathermap",
+			name: "owm",
 			body: `{"cod":"200","city":{"name":"Berlin","country":"DE"},"list":[{"dt":1781524800,"main":{"temp":20,"feels_like":19,"humidity":50},"weather":[{"id":800,"description":"clear sky"}],"wind":{"speed":3,"deg":180}}]}`,
 			setup: func(t *testing.T, srvURL string) (iface.Backend, string) {
 				return &owmConfig{apiKey: "test-key", lang: "en", debug: true, baseURL: srvURL + "/data/2.5/forecast?%s&appid=%s&units=metric&lang=%s"}, "Berlin"
@@ -45,7 +45,7 @@ func TestDebugOutputLeavesJSONFrontendStdoutValid(t *testing.T) {
 			},
 		},
 		{
-			name: "yr.no",
+			name: "yrno",
 			body: `{"properties":{"timeseries":[{"time":"2026-06-15T12:00:00Z","data":{"instant":{"details":{"air_temperature":18,"relative_humidity":55,"wind_speed":3,"wind_from_direction":180}},"next_1_hours":{"summary":{"symbol_code":"clearsky_day"},"details":{"precipitation_amount":0}}}}]}}`,
 			setup: func(t *testing.T, srvURL string) (iface.Backend, string) {
 				return &yrnoConfig{userAgent: "wego-test/1.0", debug: true, baseURL: srvURL + "?%s"}, "59.91,10.75"

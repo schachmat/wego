@@ -245,10 +245,10 @@ func wwoUnmarshalLang(body []byte, r *wwoResponse, lang string) error {
 }
 
 func (c *wwoConfig) Setup() {
-	flag.StringVar(&c.apiKey, "wwo-api-key", "", "worldweatheronline backend: the api `KEY` to use")
-	flag.StringVar(&c.apiKeyFile, "wwo-api-key-file", "", "worldweatheronline backend: the path to a `FILE` containing the api key")
-	flag.StringVar(&c.language, "wwo-lang", "en", "worldweatheronline backend: the `LANGUAGE` to request from worldweatheronline")
-	flag.BoolVar(&c.debug, "wwo-debug", false, "worldweatheronline backend: print raw requests and responses")
+	flag.StringVar(&c.apiKey, "wwo-api-key", "", "wwo backend: the api `KEY` to use")
+	flag.StringVar(&c.apiKeyFile, "wwo-api-key-file", "", "wwo backend: the path to a `FILE` containing the api key")
+	flag.StringVar(&c.language, "wwo-lang", "en", "wwo backend: the `LANGUAGE` to request from WorldWeatherOnline")
+	flag.BoolVar(&c.debug, "wwo-debug", false, "wwo backend: print raw requests and responses")
 }
 
 func (c *wwoConfig) getCoordinatesFromAPI(ctx context.Context, queryParams []string, apiKey string, res chan *iface.LatLon) {
@@ -260,14 +260,14 @@ func (c *wwoConfig) getCoordinatesFromAPI(ctx context.Context, queryParams []str
 
 	var coordResp wwoCoordinateResp
 	if err := fetchJSON(ctx, requri, apiKey, c.debug, &coordResp); err != nil {
-		log.Println("worldweatheronline: unable to fetch geo location:", err)
+		log.Println("wwo: unable to fetch geo location:", err)
 		res <- nil
 		return
 	}
 
 	r := coordResp.Search.Result
 	if len(r) < 1 || r[0].Latitude == nil || r[0].Longitude == nil {
-		log.Println("worldweatheronline: malformed geo location response")
+		log.Println("wwo: malformed geo location response")
 		res <- nil
 		return
 	}
@@ -276,7 +276,7 @@ func (c *wwoConfig) getCoordinatesFromAPI(ctx context.Context, queryParams []str
 }
 
 func (c *wwoConfig) Fetch(loc string, numdays int) (iface.Data, error) {
-	apiKey, err := requireAPIKey(c.apiKey, c.apiKeyFile, "worldweatheronline", "")
+	apiKey, err := requireAPIKey(c.apiKey, c.apiKeyFile, "wwo", "")
 	if err != nil {
 		return iface.Data{}, err
 	}
@@ -306,25 +306,25 @@ func (c *wwoConfig) Fetch(loc string, numdays int) (iface.Data, error) {
 
 	body, err := fetchBytes(ctx, requri, apiKey, nil, c.debug)
 	if err != nil {
-		return iface.Data{}, fmt.Errorf("worldweatheronline: %w", err)
+		return iface.Data{}, fmt.Errorf("wwo: %w", err)
 	}
 
 	var resp wwoResponse
 	if c.language == "" {
 		if err = json.Unmarshal(body, &resp); err != nil {
-			return iface.Data{}, fmt.Errorf("worldweatheronline: unable to parse weather data: %w", err)
+			return iface.Data{}, fmt.Errorf("wwo: unable to parse weather data: %w", err)
 		}
 	} else {
 		if err = wwoUnmarshalLang(body, &resp, c.language); err != nil {
-			return iface.Data{}, fmt.Errorf("worldweatheronline: unable to parse weather data: %w", err)
+			return iface.Data{}, fmt.Errorf("wwo: unable to parse weather data: %w", err)
 		}
 	}
 
 	if len(resp.Data.Req) < 1 {
 		if len(resp.Data.Err) >= 1 {
-			return iface.Data{}, fmt.Errorf("worldweatheronline: %s", resp.Data.Err[0].Msg)
+			return iface.Data{}, fmt.Errorf("wwo: %s", resp.Data.Err[0].Msg)
 		}
-		return iface.Data{}, fmt.Errorf("worldweatheronline: malformed response")
+		return iface.Data{}, fmt.Errorf("wwo: malformed response")
 	}
 
 	ret := iface.Data{
@@ -350,5 +350,5 @@ func (c *wwoConfig) Fetch(loc string, numdays int) (iface.Data, error) {
 }
 
 func init() {
-	iface.AllBackends["worldweatheronline"] = &wwoConfig{}
+	iface.AllBackends["wwo"] = &wwoConfig{}
 }

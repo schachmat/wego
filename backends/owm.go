@@ -171,10 +171,10 @@ var owmCodes = map[int]iface.WeatherCode{
 }
 
 func (c *owmConfig) Setup() {
-	flag.StringVar(&c.apiKey, "owm-api-key", "", "openweathermap backend: the api `KEY` to use")
-	flag.StringVar(&c.apiKeyFile, "owm-api-key-file", "", "openweathermap backend: the path to a `FILE` containing the api key")
-	flag.StringVar(&c.lang, "owm-lang", "en", "openweathermap backend: the `LANGUAGE` to request from openweathermap")
-	flag.BoolVar(&c.debug, "owm-debug", false, "openweathermap backend: print raw requests and responses")
+	flag.StringVar(&c.apiKey, "owm-api-key", "", "owm backend: the api `KEY` to use")
+	flag.StringVar(&c.apiKeyFile, "owm-api-key-file", "", "owm backend: the path to a `FILE` containing the api key")
+	flag.StringVar(&c.lang, "owm-lang", "en", "owm backend: the `LANGUAGE` to request from OpenWeatherMap")
+	flag.BoolVar(&c.debug, "owm-debug", false, "owm backend: print raw requests and responses")
 }
 
 func owmErrorResponseHandler(body []byte, safeURL string) error {
@@ -311,5 +311,5 @@ func (c *owmConfig) Fetch(location string, numdays int) (iface.Data, error) {
 }
 
 func init() {
-	iface.AllBackends["openweathermap"] = &owmConfig{}
+	iface.AllBackends["owm"] = &owmConfig{}
 }

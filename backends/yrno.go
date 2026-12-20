@@ -187,8 +187,8 @@ var (
 )
 
 func (c *yrnoConfig) Setup() {
-	flag.StringVar(&c.userAgent, "yrno-user-agent", "", "yr.no backend: the user agent to use. See https://docs.api.met.no/doc/TermsOfService.html for details")
-	flag.BoolVar(&c.debug, "yrno-debug", false, "yr.no backend: print raw requests and responses")
+	flag.StringVar(&c.userAgent, "yrno-user-agent", "", "yrno backend: the user agent to use. See https://docs.api.met.no/doc/TermsOfService.html for details")
+	flag.BoolVar(&c.debug, "yrno-debug", false, "yrno backend: print raw requests and responses")
 }
 
 func (c *yrnoConfig) fetch(rawURL string) (*yrnoResponse, error) {
@@ -314,5 +314,5 @@ func (c *yrnoConfig) Fetch(location string, numdays int) (iface.Data, error) {
 }
 
 func init() {
-	iface.AllBackends["yr.no"] = &yrnoConfig{}
+	iface.AllBackends["yrno"] = &yrnoConfig{}
 }

@@ -202,8 +202,10 @@ func TestBackendFlagsRegistered(t *testing.T) {
 		"openmeteo-api-key-file",
 		"pirateweather-api-key",
 		"pirateweather-api-key-file",
-		"weather-api-key",
-		"weather-api-key-file",
+		"weatherapi-api-key",
+		"weatherapi-api-key-file",
+		"weatherapi-lang",
+		"weatherapi-debug",
 		"weatherxu-api-key",
 		"weatherxu-api-key-file",
 		"wwo-api-key",
@@ -215,6 +217,9 @@ func TestBackendFlagsRegistered(t *testing.T) {
 		if f == nil {
 			t.Errorf("expected flag %s to be registered, but was nil", flagName)
 		}
+	}
+	if f := flag.Lookup("weather-api-key"); f != nil {
+		t.Errorf("expected removed flag weather-api-key not to be registered, got %v", f)
 	}
 }
 
