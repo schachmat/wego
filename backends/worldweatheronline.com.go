@@ -258,14 +258,15 @@ func (c *wwoConfig) Setup() {
 func (c *wwoConfig) getCoordinatesFromAPI(queryParams []string, res chan *iface.LatLon) {
 	var coordResp wwoCoordinateResp
 	requri := wwoSuri + strings.Join(queryParams, "&")
+	safeURI := RedactAPIKey(requri, c.apiKey)
 	hres, err := http.Get(requri)
 
 	if c.debug {
-		log.Println("Geo location request:", requri)
+		log.Println("Geo location request:", safeURI)
 	}
 
 	if err != nil {
-		log.Println("Unable to fetch geo location:", err)
+		log.Println("Unable to fetch geo location:", RedactAPIKey(err.Error(), c.apiKey))
 		res <- nil
 		return
 	} else if hres.StatusCode != 200 {
@@ -332,10 +333,11 @@ func (c *wwoConfig) Fetch(loc string, numdays int) iface.Data {
 		params = append(params, "lang="+c.language)
 	}
 	requri := wwoWuri + strings.Join(params, "&")
+	safeURI := RedactAPIKey(requri, c.apiKey)
 
 	res, err := http.Get(requri)
 	if err != nil {
-		log.Fatal("Unable to get weather data: ", err)
+		log.Fatal("Unable to get weather data: ", RedactAPIKey(err.Error(), c.apiKey))
 	} else if res.StatusCode != 200 {
 		log.Fatal("Unable to get weather data: http status ", res.StatusCode)
 	}
@@ -347,7 +349,7 @@ func (c *wwoConfig) Fetch(loc string, numdays int) iface.Data {
 	}
 
 	if c.debug {
-		log.Println("Weather request:", requri)
+		log.Println("Weather request:", safeURI)
 		log.Println("Weather response:", string(body))
 	}
 
