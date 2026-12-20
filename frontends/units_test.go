@@ -55,6 +55,34 @@ func TestDualTempFormatting(t *testing.T) {
 			t.Errorf("unexpected aat cold dualTemp: %q (width %d)", aatCold, runewidth.StringWidth(aatCold))
 		}
 	})
+
+	t.Run("markdown full render does not truncate dual temp", func(t *testing.T) {
+		data := sampleWeatherData()
+		data.Current.TempC = floatPtr(21)
+		data.Current.FeelsLikeC = floatPtr(20)
+		data.Forecast[0].Slots[1].TempC = floatPtr(-10)
+		data.Forecast[0].Slots[1].FeelsLikeC = floatPtr(-15)
+		data.Forecast[0].Slots[2].TempC = floatPtr(21)
+		data.Forecast[0].Slots[2].FeelsLikeC = floatPtr(20)
+
+		out := renderToString(t, &mdConfig{}, data, iface.UnitsMetric)
+		for _, want := range []string{
+			"21 (20) °C / 70 (68) °F",
+			"-10 (-15) °C / 14 (5) °F",
+		} {
+			if !strings.Contains(out, want) {
+				t.Errorf("expected untruncated dual temp %q in markdown output:\n%s", want, out)
+			}
+		}
+		for _, line := range strings.Split(out, "\n") {
+			if !strings.HasPrefix(line, "|") {
+				continue
+			}
+			if got := strings.Count(line, "|"); got != 5 {
+				t.Errorf("expected 5 '|' column separators, got %d in %q", got, line)
+			}
+		}
+	})
 }
 
 func TestBeaufortWindRendering(t *testing.T) {

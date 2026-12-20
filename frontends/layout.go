@@ -73,6 +73,24 @@ func padPlain(s string, mustLen int) string {
 	return runewidth.Truncate(s, mustLen, "")
 }
 
+func padMinPlain(s string, minLen int) string {
+	realLen := runewidth.StringWidth(s)
+	if realLen < minLen {
+		return s + strings.Repeat(" ", minLen-realLen)
+	}
+	return s
+}
+
+func maxPlainWidth(minLen int, items []string) int {
+	w := minLen
+	for _, s := range items {
+		if sw := runewidth.StringWidth(s); sw > w {
+			w = sw
+		}
+	}
+	return w
+}
+
 func renderRow(height int, slots []iface.Cond, formatCell func([]string, iface.Cond) ([]string, error)) ([]string, error) {
 	rows := make([]string, height)
 	for i := range rows {

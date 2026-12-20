@@ -24,6 +24,11 @@ func mdCell(s string, width int) string {
 	return padded
 }
 
+func mdMetricCell(s string, minWidth int) string {
+	escaped := strings.ReplaceAll(s, "|", `\|`)
+	return padMinPlain(escaped, minWidth)
+}
+
 func (c *mdConfig) formatTemp(cond iface.Cond) string {
 	return fmtTempPlain(cond, c.unit)
 }
@@ -68,17 +73,37 @@ func (c *mdConfig) printDay(day iface.Day) ([]string, error) {
 	}
 
 	cols := selectSlots(day.Slots)
+	type slotCells struct {
+		desc string
+		temp string
+		wind string
+		vis  string
+		rain string
+	}
+	cells := make([]slotCells, 0, len(cols))
+	colWidth := 25
 	for _, s := range cols {
 		contentStrings, icon, err := c.formatCond(s, false)
 		if err != nil {
 			return nil, err
 		}
-
-		rows[0] += mdCell(fmt.Sprintf(" %s ", contentStrings[0]), 25) + "|"
-		rows[1] += mdCell(fmt.Sprintf(" %s %s ", icon, contentStrings[1]), 25) + "|"
-		rows[2] += mdCell(fmt.Sprintf(" 🌬️ %s ", contentStrings[2]), 25) + "|"
-		rows[3] += mdCell(fmt.Sprintf(" 👁️ %s ", contentStrings[3]), 25) + "|"
-		rows[4] += mdCell(fmt.Sprintf(" 💦  %s ", contentStrings[4]), 26) + "|"
+		sc := slotCells{
+			desc: fmt.Sprintf(" %s ", contentStrings[0]),
+			temp: fmt.Sprintf(" %s %s ", icon, contentStrings[1]),
+			wind: fmt.Sprintf(" 🌬️ %s ", contentStrings[2]),
+			vis:  fmt.Sprintf(" 👁️ %s ", contentStrings[3]),
+			rain: fmt.Sprintf(" 💦  %s ", contentStrings[4]),
+		}
+		colWidth = maxPlainWidth(colWidth, []string{sc.temp, sc.wind, sc.vis})
+		cells = append(cells, sc)
+	}
+	rainWidth := colWidth + 1
+	for _, sc := range cells {
+		rows[0] += mdCell(sc.desc, colWidth) + "|"
+		rows[1] += mdMetricCell(sc.temp, colWidth) + "|"
+		rows[2] += mdMetricCell(sc.wind, colWidth) + "|"
+		rows[3] += mdMetricCell(sc.vis, colWidth) + "|"
+		rows[4] += mdMetricCell(sc.rain, rainWidth) + "|"
 	}
 	tr := currentTranslations()
 	dateFmt := formatDateMD(day.Date, tr)
@@ -88,15 +113,15 @@ func (c *mdConfig) printDay(day iface.Day) ([]string, error) {
 	}
 	header = append(header,
 		fmt.Sprintf("|%s|%s|%s|%s|",
-			mdCell(" "+tr.Morning+" ", 25),
-			mdCell(" "+tr.Noon+" ", 25),
-			mdCell(" "+tr.Evening+" ", 25),
-			mdCell(" "+tr.Night+" ", 25)),
+			mdCell(" "+tr.Morning+" ", colWidth),
+			mdCell(" "+tr.Noon+" ", colWidth),
+			mdCell(" "+tr.Evening+" ", colWidth),
+			mdCell(" "+tr.Night+" ", colWidth)),
 		fmt.Sprintf("| %s | %s | %s | %s |",
-			strings.Repeat("-", 23),
-			strings.Repeat("-", 23),
-			strings.Repeat("-", 23),
-			strings.Repeat("-", 23)))
+			strings.Repeat("-", colWidth-2),
+			strings.Repeat("-", colWidth-2),
+			strings.Repeat("-", colWidth-2),
+			strings.Repeat("-", colWidth-2)))
 	return append(header, rows...), nil
 }
 
@@ -115,11 +140,11 @@ func (c *mdConfig) Render(w io.Writer, r iface.Data, units iface.Units) error {
 		return err
 	}
 
-	ew.println(" " + padPlain(contentStrings[0], 25))
-	ew.println(" " + padPlain(fmt.Sprintf("%s %s", icon, contentStrings[1]), 25))
-	ew.println(" " + padPlain(fmt.Sprintf("🌬️ %s", contentStrings[2]), 25))
-	ew.println(" " + padPlain(fmt.Sprintf("👁️ %s", contentStrings[3]), 25))
-	ew.println(" " + padPlain(fmt.Sprintf("💧 %s", contentStrings[4]), 25))
+	ew.println(" " + padMinPlain(contentStrings[0], 25))
+	ew.println(" " + padMinPlain(fmt.Sprintf("%s %s", icon, contentStrings[1]), 25))
+	ew.println(" " + padMinPlain(fmt.Sprintf("🌬️ %s", contentStrings[2]), 25))
+	ew.println(" " + padMinPlain(fmt.Sprintf("👁️ %s", contentStrings[3]), 25))
+	ew.println(" " + padMinPlain(fmt.Sprintf("💧 %s", contentStrings[4]), 25))
 
 	if len(r.Alerts) > 0 {
 		ew.println()
