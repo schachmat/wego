@@ -375,15 +375,16 @@ func (c *aatConfig) printDay(day iface.Day) (ret []string) {
 	}
 	perRow := colsPerRow(cellWidth, termWidth)
 
-	dateStr := day.Date.Format("Mon 02. Jan")
-	dateFmt := "┤ " + dateStr + " ├"
+	tr := currentTranslations()
+	dateStr := formatDateAAT(day.Date, tr)
+	dateFmt := "┤" + centerText(dateStr, 13) + "├"
 	if !c.compact {
 		switch perRow {
 		case 4:
 			ret = append([]string{
 				"                                                       ┌─────────────┐                                                       ",
 				"┌──────────────────────────────┬───────────────────────" + dateFmt + "───────────────────────┬──────────────────────────────┐",
-				"│           Morning            │             Noon      └──────┬──────┘    Evening            │            Night             │",
+				"│" + centerText(tr.Morning, 30) + "│" + centerText(tr.Noon, 23) + "└──────┬──────┘" + centerText(tr.Evening, 23) + "│" + centerText(tr.Night, 30) + "│",
 				"├──────────────────────────────┼──────────────────────────────┼──────────────────────────────┼──────────────────────────────┤"},
 				c.renderRow(cols)...)
 			ret = append(ret,
@@ -392,26 +393,26 @@ func (c *aatConfig) printDay(day iface.Day) (ret []string) {
 			ret = append([]string{
 				"                        ┌─────────────┐                        ",
 				"┌───────────────────────" + dateFmt + "───────────────────────┐",
-				"│        Morning        └──────┬──────┘         Noon          │",
+				"│" + centerText(tr.Morning, 23) + "└──────┬──────┘" + centerText(tr.Noon, 23) + "│",
 				"├──────────────────────────────┼──────────────────────────────┤"},
 				c.renderRow(cols[0:2])...)
 			ret = append(ret,
 				"├──────────────────────────────┼──────────────────────────────┤",
-				"│           Evening            │            Night             │",
+				"│"+centerText(tr.Evening, 30)+"│"+centerText(tr.Night, 30)+"│",
 				"├──────────────────────────────┼──────────────────────────────┤")
 			ret = append(ret, c.renderRow(cols[2:4])...)
 			ret = append(ret,
 				"└──────────────────────────────┴──────────────────────────────┘")
 		default:
 			headers := []string{
-				"│           Morning            │",
-				"│             Noon             │",
-				"│           Evening            │",
-				"│            Night             │",
+				"│" + centerText(tr.Morning, 30) + "│",
+				"│" + centerText(tr.Noon, 30) + "│",
+				"│" + centerText(tr.Evening, 30) + "│",
+				"│" + centerText(tr.Night, 30) + "│",
 			}
 			ret = []string{
 				"┌──────────────────────────────┐",
-				"│         " + dateStr + "          │",
+				"│" + centerText(dateStr, 30) + "│",
 			}
 			for i, h := range headers {
 				ret = append(ret,
@@ -424,15 +425,16 @@ func (c *aatConfig) printDay(day iface.Day) (ret []string) {
 				"└──────────────────────────────┘")
 		}
 	} else {
-		merge := func(src string, into string) string {
-			ret := []rune(into)
-			for k, v := range src {
-				ret[k] = v
+		merge := func(src string, width int) string {
+			label := runewidth.Truncate(src, width, "")
+			rem := width - runewidth.StringWidth(label)
+			if rem < 0 {
+				rem = 0
 			}
-			return string(ret)
+			return label + strings.Repeat("─", rem)
 		}
 
-		slotNames := []string{"Morning", "Noon", "Evening", "Night"}
+		slotNames := []string{tr.Morning, tr.Noon, tr.Evening, tr.Night}
 		bar := strings.Repeat("─", cellWidth)
 		ret = []string{dateStr}
 		for r := 0; r < len(cols); r += perRow {
@@ -442,7 +444,7 @@ func (c *aatConfig) printDay(day iface.Day) (ret []string) {
 			}
 			segs := make([]string, perRow)
 			for j := range perRow {
-				segs[j] = merge(slotNames[r+j], bar)
+				segs[j] = merge(slotNames[r+j], cellWidth)
 			}
 			ret = append(ret, left+strings.Join(segs, sep)+right)
 			ret = append(ret, c.renderRow(cols[r:r+perRow])...)
@@ -469,7 +471,8 @@ func (c *aatConfig) Setup() {
 func (c *aatConfig) Render(r iface.Data, unitSystem iface.UnitSystem) {
 	c.unit = unitSystem
 
-	fmt.Printf("Weather for %s%s\n\n", r.Location, c.formatGeo(r.GeoLoc))
+	tr := currentTranslations()
+	fmt.Printf("%s %s%s\n\n", tr.WeatherFor, r.Location, c.formatGeo(r.GeoLoc))
 	stdout := colorable.NewColorableStdout()
 	if isMonochrome() {
 		stdout = colorable.NewNonColorable(os.Stdout)

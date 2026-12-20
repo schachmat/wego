@@ -199,17 +199,18 @@ func (c *mdConfig) printDay(day iface.Day) (ret []string) {
 		rows[3] += mdPad(fmt.Sprintf(" 👁️ %s ", contentStrings[3]), 25) + "|"
 		rows[4] += mdPad(fmt.Sprintf(" 💦  %s ", contentStrings[4]), 26) + "|"
 	}
-	dateFmt := day.Date.Format("Mon Jan 02")
-	header := []string{"\n### Forecast for " + dateFmt + "\n"}
+	tr := currentTranslations()
+	dateFmt := formatDateMD(day.Date, tr)
+	header := []string{"\n### " + tr.ForecastFor + " " + dateFmt + "\n"}
 	if astroLine := formatSunAstroMarkdown(day.Astronomy); astroLine != "" {
 		header = append(header, astroLine+"\n")
 	}
 	header = append(header,
 		fmt.Sprintf("|%s|%s|%s|%s|",
-			mdPad(" Morning ", 25),
-			mdPad(" Noon ", 25),
-			mdPad(" Evening ", 25),
-			mdPad(" Night ", 25)),
+			mdPad(" "+tr.Morning+" ", 25),
+			mdPad(" "+tr.Noon+" ", 25),
+			mdPad(" "+tr.Evening+" ", 25),
+			mdPad(" "+tr.Night+" ", 25)),
 		// Lines are shorter to account for spaces as this isn't using mdPad
 		fmt.Sprintf("| %s | %s | %s | %s |",
 			strings.Repeat("-", 23),
@@ -226,7 +227,8 @@ func (c *mdConfig) Setup() {
 
 func (c *mdConfig) Render(r iface.Data, unitSystem iface.UnitSystem) {
 	c.unit = unitSystem
-	_, _ = fmt.Printf("## Weather for %s%s\n\n", r.Location, c.formatGeo(r.GeoLoc))
+	tr := currentTranslations()
+	_, _ = fmt.Printf("## %s %s%s\n\n", tr.WeatherFor, r.Location, c.formatGeo(r.GeoLoc))
 	stdout := colorable.NewNonColorable(os.Stdout)
 
 	// Get unpadded content strings and icon for current conditions

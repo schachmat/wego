@@ -14,12 +14,14 @@ func formatSunAstroPlain(a iface.Astro) string {
 	if !hasSunAstro(a) {
 		return ""
 	}
-	return fmt.Sprintf("Sunrise: %s  Sunset: %s", a.Sunrise.Format("15:04"), a.Sunset.Format("15:04"))
+	tr := currentTranslations()
+	return fmt.Sprintf("%s: %s  %s: %s", tr.Sunrise, a.Sunrise.Format("15:04"), tr.Sunset, a.Sunset.Format("15:04"))
 }
 
 func formatSunAstroMarkdown(a iface.Astro) string {
 	if !hasSunAstro(a) {
 		return ""
 	}
-	return fmt.Sprintf("🌅 Sunrise: %s | 🌇 Sunset: %s", a.Sunrise.Format("15:04"), a.Sunset.Format("15:04"))
+	tr := currentTranslations()
+	return fmt.Sprintf("🌅 %s: %s | 🌇 %s: %s", tr.Sunrise, a.Sunrise.Format("15:04"), tr.Sunset, a.Sunset.Format("15:04"))
 }
