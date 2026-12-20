@@ -5,7 +5,7 @@
 ## Features
 
 * show forecast for 1 to 7 days
-* multiple backends: `openweathermap`, `weatherapi`, `open-meteo`, `smhi`, `caiyun`, `worldweatheronline`, `pirateweather`, and `json`
+* multiple backends: `openweathermap`, `weatherapi`, `open-meteo`, `smhi`, `yr.no`, `caiyun`, `worldweatheronline`, `pirateweather`, and `json`
 * multiple frontends: `ascii-art-table` (default), `emoji`, `markdown`, and `json`
 * displayed info:
   * temperature range ([felt](https://en.wikipedia.org/wiki/Wind_chill) and measured)
@@ -28,7 +28,7 @@
   [1.20](https://golang.org/doc/go1.20) environment
 * utf-8 terminal with 256 colors (for `ascii-art-table` and `emoji` frontends)
 * A monospaced font containing all the required runes (e.g. `dejavu sans mono`)
-* An API key for most backends (see Setup below; `open-meteo` and `smhi` are free and keyless)
+* An API key for most backends (see Setup below; `open-meteo`, `smhi`, and `yr.no` are free and keyless)
 
 ## Installation
 
@@ -96,6 +96,13 @@ __[SMHI](https://www.smhi.se/)__ — free, no API key required (Sweden and surro
 ```
 backend=smhi
 location=59.33,18.07
+```
+
+__[yr.no](https://www.yr.no/)__ — free, no API key required (requires `lat,lon` location and a custom User-Agent per [MET Norway's Terms of Service](https://docs.api.met.no/doc/TermsOfService.html)):
+```
+backend=yr.no
+location=59.91,10.75
+yrno-user-agent=wego CLI, your@email.example
 ```
 
 __[Openweathermap](https://home.openweathermap.org/)__ — free API key available:
