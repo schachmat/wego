@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"net/url"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/schachmat/wego/iface"
@@ -258,7 +257,7 @@ func (c *owmConfig) Fetch(location string, numdays int) (iface.Data, error) {
 		locParam = fmt.Sprintf("lat=%s&lon=%s",
 			strconv.FormatFloat(lat, 'f', -1, 64),
 			strconv.FormatFloat(lon, 'f', -1, 64))
-	} else if len(location) > 0 && location[0] >= '0' && location[0] <= '9' && !strings.Contains(location, ",") {
+	} else if len(location) > 0 && location[0] >= '0' && location[0] <= '9' {
 		locParam = "zip=" + url.QueryEscape(location)
 	} else {
 		locParam = "q=" + url.QueryEscape(location)
