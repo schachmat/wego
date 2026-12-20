@@ -200,8 +200,11 @@ func (c *mdConfig) printDay(day iface.Day) (ret []string) {
 		rows[4] += mdPad(fmt.Sprintf(" 💦  %s ", contentStrings[4]), 26) + "|"
 	}
 	dateFmt := day.Date.Format("Mon Jan 02")
-	ret = append([]string{
-		"\n### Forecast for " + dateFmt + "\n",
+	header := []string{"\n### Forecast for " + dateFmt + "\n"}
+	if astroLine := formatSunAstroMarkdown(day.Astronomy); astroLine != "" {
+		header = append(header, astroLine+"\n")
+	}
+	header = append(header,
 		fmt.Sprintf("|%s|%s|%s|%s|",
 			mdPad(" Morning ", 25),
 			mdPad(" Noon ", 25),
@@ -212,8 +215,8 @@ func (c *mdConfig) printDay(day iface.Day) (ret []string) {
 			strings.Repeat("-", 23),
 			strings.Repeat("-", 23),
 			strings.Repeat("-", 23),
-			strings.Repeat("-", 23))},
-		rows...)
+			strings.Repeat("-", 23)))
+	ret = append(header, rows...)
 	return ret
 }
 
