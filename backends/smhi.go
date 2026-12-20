@@ -3,10 +3,12 @@ package backends
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/schachmat/wego/iface"
 	"io"
+	"net/http"
 	"strings"
 	"time"
+
+	"github.com/schachmat/wego/iface"
 )
 
 type smhiConfig struct {
@@ -89,7 +91,10 @@ func (c *smhiConfig) fetch(url string) (*smhiResponse, error) {
 	resp, err := httpClient.Get(url)
 	if err != nil {
 		return nil, fmt.Errorf("unable to get (%s): %w", url, err)
-	} else if resp.StatusCode != 200 {
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
 		quip := ""
 		if string(body) == "Requested point is out of bounds" {
@@ -97,7 +102,6 @@ func (c *smhiConfig) fetch(url string) (*smhiResponse, error) {
 		}
 		return nil, fmt.Errorf("unable to get (%s): http status %d, %s%s", url, resp.StatusCode, body, quip)
 	}
-	defer func() { _ = resp.Body.Close() }()
 
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
@@ -144,37 +148,40 @@ func (c *smhiConfig) Fetch(location string, numDays int) (iface.Data, error) {
 }
 
 func (c *smhiConfig) parseForecast(response *smhiResponse, numDays int) ([]iface.Day, error) {
+	if numDays <= 0 {
+		return nil, nil
+	}
 	if numDays > 10 {
 		numDays = 10
 	}
 
 	var days []iface.Day
-	currentTime := time.Now()
-	var dayCount = 0
+	var currentDay *iface.Day
+	var currentYear, currentYearDay int
 
-	var day iface.Day
-	day.Date = time.Now()
 	for _, prediction := range response.TimeSeries {
-		if dayCount == numDays {
-			break
-		}
-
-		ts, err := time.Parse(time.RFC3339, prediction.Time)
-		if err != nil {
-			return nil, fmt.Errorf("failed to parse timestamp: %w", err)
-		}
-
-		if ts.Day() != currentTime.Day() {
-			dayCount += 1
-			currentTime = ts
-			days = append(days, day)
-			day = iface.Day{Date: ts}
-		}
 		cond, err := c.parsePrediction(prediction)
 		if err != nil {
 			return nil, err
 		}
-		day.Slots = append(day.Slots, cond)
+		ts := cond.Time.UTC()
+		year, yearDay := ts.Year(), ts.YearDay()
+		if currentDay == nil {
+			currentDay = &iface.Day{Date: ts}
+			currentYear, currentYearDay = year, yearDay
+		} else if year != currentYear || yearDay != currentYearDay {
+			days = append(days, *currentDay)
+			if len(days) >= numDays {
+				return days, nil
+			}
+			currentDay = &iface.Day{Date: ts}
+			currentYear, currentYearDay = year, yearDay
+		}
+		currentDay.Slots = append(currentDay.Slots, cond)
+	}
+
+	if currentDay != nil && len(currentDay.Slots) > 0 && len(days) < numDays {
+		days = append(days, *currentDay)
 	}
 
 	return days, nil
@@ -196,6 +203,7 @@ func (c *smhiConfig) parseCurrent(forecast *smhiResponse) (iface.Cond, error) {
 		if ts.After(currentTime) {
 			break
 		}
+		currentPrediction = prediction
 	}
 	return c.parsePrediction(currentPrediction)
 }
