@@ -87,7 +87,7 @@ func padPlain(s string, mustLen int) string {
 }
 
 func padMinPlain(s string, minLen int) string {
-	realLen := runewidth.StringWidth(s)
+	realLen := displayWidth.StringWidth(s)
 	if realLen < minLen {
 		return s + strings.Repeat(" ", minLen-realLen)
 	}
@@ -97,7 +97,7 @@ func padMinPlain(s string, minLen int) string {
 func maxPlainWidth(minLen int, items []string) int {
 	w := minLen
 	for _, s := range items {
-		if sw := runewidth.StringWidth(s); sw > w {
+		if sw := displayWidth.StringWidth(s); sw > w {
 			w = sw
 		}
 	}
