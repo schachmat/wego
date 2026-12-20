@@ -74,8 +74,8 @@ func TestFetchInvalidInputs(t *testing.T) {
 		{"yr.no invalid location", &yrnoConfig{userAgent: "test/1.0"}, "Oslo", 1},
 		{"weatherxu invalid location", &weatherxuConfig{apiKey: "k"}, "Hanoi", 1},
 		{"caiyun invalid location", &caiyunConfig{apiKey: "k"}, "Beijing", 1},
-		{"json missing file", &jsnConfig{}, missingJSON, 1},
-		{"json malformed file", &jsnConfig{}, badJSON, 1},
+		{"json missing file", &jsonConfig{}, missingJSON, 1},
+		{"json malformed file", &jsonConfig{}, badJSON, 1},
 	}
 
 	for _, tc := range tests {

@@ -1,0 +1,154 @@
+{
+  "Location": "Berlin, DE",
+  "GeoLoc": {
+    "Latitude": 52.52,
+    "Longitude": 13.405
+  },
+  "Current": {
+    "Time": "2026-06-15T12:00:00+02:00",
+    "Code": 13,
+    "Desc": "Partly cloudy",
+    "TempC": 21.4,
+    "FeelsLikeC": 20.8,
+    "ChanceOfRainPercent": 15,
+    "PrecipM": 0.0,
+    "VisibleDistM": 10000,
+    "WindspeedKmph": 14.4,
+    "WindGustKmph": 22.0,
+    "WinddirDegree": 240,
+    "Humidity": 52
+  },
+  "Forecast": [
+    {
+      "Date": "2026-06-15T00:00:00+02:00",
+      "Astronomy": {
+        "Sunrise": "2026-06-15T04:43:00+02:00",
+        "Sunset": "2026-06-15T21:31:00+02:00"
+      },
+      "Slots": [
+        {
+          "Time": "2026-06-15T08:00:00+02:00",
+          "Code": 14,
+          "Desc": "Sunny",
+          "TempC": 16.5,
+          "FeelsLikeC": 16.0,
+          "ChanceOfRainPercent": 5,
+          "PrecipM": 0.0,
+          "VisibleDistM": 10000,
+          "WindspeedKmph": 10.8,
+          "WinddirDegree": 220,
+          "Humidity": 65
+        },
+        {
+          "Time": "2026-06-15T12:00:00+02:00",
+          "Code": 13,
+          "Desc": "Partly cloudy",
+          "TempC": 21.4,
+          "FeelsLikeC": 20.8,
+          "ChanceOfRainPercent": 15,
+          "PrecipM": 0.0,
+          "VisibleDistM": 10000,
+          "WindspeedKmph": 14.4,
+          "WindGustKmph": 22.0,
+          "WinddirDegree": 240,
+          "Humidity": 52
+        },
+        {
+          "Time": "2026-06-15T19:00:00+02:00",
+          "Code": 8,
+          "Desc": "Light showers",
+          "TempC": 18.2,
+          "FeelsLikeC": 17.5,
+          "ChanceOfRainPercent": 60,
+          "PrecipM": 0.0012,
+          "VisibleDistM": 8000,
+          "WindspeedKmph": 18.0,
+          "WinddirDegree": 260,
+          "Humidity": 74
+        },
+        {
+          "Time": "2026-06-15T23:00:00+02:00",
+          "Code": 1,
+          "Desc": "Cloudy",
+          "TempC": 14.0,
+          "FeelsLikeC": 13.5,
+          "ChanceOfRainPercent": 25,
+          "PrecipM": 0.0002,
+          "VisibleDistM": 9000,
+          "WindspeedKmph": 11.2,
+          "WinddirDegree": 250,
+          "Humidity": 80
+        }
+      ]
+    },
+    {
+      "Date": "2026-06-16T00:00:00+02:00",
+      "Astronomy": {
+        "Sunrise": "2026-06-16T04:43:00+02:00",
+        "Sunset": "2026-06-16T21:32:00+02:00"
+      },
+      "Slots": [
+        {
+          "Time": "2026-06-16T08:00:00+02:00",
+          "Code": 2,
+          "Desc": "Fog",
+          "TempC": 13.0,
+          "FeelsLikeC": 12.8,
+          "ChanceOfRainPercent": 20,
+          "PrecipM": 0.0,
+          "VisibleDistM": 1500,
+          "WindspeedKmph": 7.2,
+          "WinddirDegree": 180,
+          "Humidity": 90
+        },
+        {
+          "Time": "2026-06-16T12:00:00+02:00",
+          "Code": 7,
+          "Desc": "Light rain",
+          "TempC": 17.5,
+          "FeelsLikeC": 17.0,
+          "ChanceOfRainPercent": 75,
+          "PrecipM": 0.0025,
+          "VisibleDistM": 6000,
+          "WindspeedKmph": 16.0,
+          "WinddirDegree": 200,
+          "Humidity": 82
+        },
+        {
+          "Time": "2026-06-16T19:00:00+02:00",
+          "Code": 13,
+          "Desc": "Partly cloudy",
+          "TempC": 16.2,
+          "FeelsLikeC": 15.8,
+          "ChanceOfRainPercent": 15,
+          "PrecipM": 0.0,
+          "VisibleDistM": 10000,
+          "WindspeedKmph": 12.0,
+          "WinddirDegree": 210,
+          "Humidity": 68
+        },
+        {
+          "Time": "2026-06-16T23:00:00+02:00",
+          "Code": 14,
+          "Desc": "Clear",
+          "TempC": 12.1,
+          "FeelsLikeC": 11.9,
+          "ChanceOfRainPercent": 0,
+          "PrecipM": 0.0,
+          "VisibleDistM": 10000,
+          "WindspeedKmph": 8.0,
+          "WinddirDegree": 190,
+          "Humidity": 72
+        }
+      ]
+    }
+  ],
+  "Alerts": [
+    {
+      "Title": "Wind Advisory",
+      "Severity": "Advisory",
+      "Description": "Gusts up to 50 km/h expected during evening showers.",
+      "Expires": "2026-06-15T22:00:00+02:00"
+    }
+  ]
+}
