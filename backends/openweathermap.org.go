@@ -147,6 +147,9 @@ func (r *openWeatherErrorReponse) UnmarshalJSON(data []byte) error {
 }
 
 func (c *openWeatherConfig) parseDaily(dataInfo []dataBlock, numdays int) []iface.Day {
+	if numdays <= 0 {
+		return nil
+	}
 	var forecast []iface.Day
 	var day *iface.Day
 
@@ -172,7 +175,9 @@ func (c *openWeatherConfig) parseDaily(dataInfo []dataBlock, numdays int) []ifac
 			day.Date = slot.Time
 			day.Slots = append(day.Slots, slot)
 		}
-
+	}
+	if day != nil && len(day.Slots) > 0 && len(forecast) < numdays {
+		forecast = append(forecast, *day)
 	}
 	return forecast
 }

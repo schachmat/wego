@@ -170,26 +170,48 @@ func TestOWMParseDaily(t *testing.T) {
 		return b
 	}
 
-	// parseDaily flushes a day only when the next block's local day differs,
-	// so provide 4 distinct local days to verify numdays=2 cap cleanly.
-	blocks := []dataBlock{
-		makeBlock(base),
-		makeBlock(base.Add(3 * time.Hour)),
-		makeBlock(base.AddDate(0, 0, 1)),
-		makeBlock(base.AddDate(0, 0, 2)),
-		makeBlock(base.AddDate(0, 0, 3)),
-	}
+	t.Run("numdays zero returns empty", func(t *testing.T) {
+		if got := c.parseDaily([]dataBlock{makeBlock(base)}, 0); len(got) != 0 {
+			t.Fatalf("got %d days, want 0", len(got))
+		}
+	})
 
-	days := c.parseDaily(blocks, 2)
-	if len(days) != 2 {
-		t.Fatalf("got %d days, want 2", len(days))
-	}
-	if len(days[0].Slots) != 2 {
-		t.Errorf("day 0 slots: got %d, want 2", len(days[0].Slots))
-	}
-	if len(days[1].Slots) != 1 {
-		t.Errorf("day 1 slots: got %d, want 1", len(days[1].Slots))
-	}
+	t.Run("single day is flushed", func(t *testing.T) {
+		days := c.parseDaily([]dataBlock{makeBlock(base), makeBlock(base.Add(3 * time.Hour))}, 3)
+		if len(days) != 1 || len(days[0].Slots) != 2 {
+			t.Fatalf("got %d days (%+v), want 1 day with 2 slots", len(days), days)
+		}
+	})
+
+	t.Run("final day flushed when numdays exceeds available days", func(t *testing.T) {
+		days := c.parseDaily([]dataBlock{
+			makeBlock(base),
+			makeBlock(base.Add(3 * time.Hour)),
+			makeBlock(base.AddDate(0, 0, 1)),
+		}, 5)
+		if len(days) != 2 {
+			t.Fatalf("got %d days, want 2", len(days))
+		}
+		if len(days[0].Slots) != 2 || len(days[1].Slots) != 1 {
+			t.Errorf("unexpected slot counts: day0=%d day1=%d", len(days[0].Slots), len(days[1].Slots))
+		}
+	})
+
+	t.Run("caps output at numdays", func(t *testing.T) {
+		blocks := []dataBlock{
+			makeBlock(base),
+			makeBlock(base.Add(3 * time.Hour)),
+			makeBlock(base.AddDate(0, 0, 1)),
+			makeBlock(base.AddDate(0, 0, 2)),
+		}
+		days := c.parseDaily(blocks, 2)
+		if len(days) != 2 {
+			t.Fatalf("got %d days, want 2", len(days))
+		}
+		if len(days[0].Slots) != 2 || len(days[1].Slots) != 1 {
+			t.Errorf("unexpected slot counts: day0=%d day1=%d", len(days[0].Slots), len(days[1].Slots))
+		}
+	})
 }
 
 func TestOWMFetchHTTP(t *testing.T) {
@@ -297,26 +319,40 @@ func TestOpenMeteoParseDaily(t *testing.T) {
 	d2 := base.AddDate(0, 0, 1)
 	d3 := base.AddDate(0, 0, 2)
 
-	// parseDaily flushes a day only when the next timestamp has a different local day.
-	days := cfg.parseDaily(Hourly{
-		Time:                []int64{d1a.Unix(), d1b.Unix(), d2.Unix(), d3.Unix()},
-		WeatherCode:         []int{0, 1, 45, 51},
-		Temperature2M:       []*float32{floatPtr(10), floatPtr(15), floatPtr(12), floatPtr(8)},
-		ApparentTemperature: []*float32{floatPtr(9), floatPtr(14), floatPtr(11), floatPtr(7)},
-		WindDirection10M:    []*int{intPtr(0), intPtr(90), intPtr(180), intPtr(270)},
+	t.Run("single day is flushed", func(t *testing.T) {
+		days := cfg.parseDaily(Hourly{
+			Time:                []int64{d1a.Unix(), d1b.Unix()},
+			WeatherCode:         []int{0, 1},
+			Temperature2M:       []*float32{floatPtr(10), floatPtr(15)},
+			ApparentTemperature: []*float32{floatPtr(9), floatPtr(14)},
+			WindDirection10M:    []*int{intPtr(0), intPtr(90)},
+		})
+		if len(days) != 1 || len(days[0].Slots) != 2 {
+			t.Fatalf("got %d days (%+v), want 1 day with 2 slots", len(days), days)
+		}
 	})
-	if len(days) != 2 {
-		t.Fatalf("got %d days, want 2", len(days))
-	}
-	if len(days[0].Slots) != 2 || len(days[1].Slots) != 1 {
-		t.Errorf("unexpected slot counts: day0=%d day1=%d", len(days[0].Slots), len(days[1].Slots))
-	}
-	if days[0].Slots[0].Code != iface.CodeSunny || days[0].Slots[1].Code != iface.CodePartlyCloudy {
-		t.Errorf("unexpected day 0 codes: %v, %v", days[0].Slots[0].Code, days[0].Slots[1].Code)
-	}
-	if days[1].Slots[0].Code != iface.CodeFog {
-		t.Errorf("unexpected day 1 code: %v", days[1].Slots[0].Code)
-	}
+
+	t.Run("all three days including final day are returned", func(t *testing.T) {
+		days := cfg.parseDaily(Hourly{
+			Time:                []int64{d1a.Unix(), d1b.Unix(), d2.Unix(), d3.Unix()},
+			WeatherCode:         []int{0, 1, 45, 51},
+			Temperature2M:       []*float32{floatPtr(10), floatPtr(15), floatPtr(12), floatPtr(8)},
+			ApparentTemperature: []*float32{floatPtr(9), floatPtr(14), floatPtr(11), floatPtr(7)},
+			WindDirection10M:    []*int{intPtr(0), intPtr(90), intPtr(180), intPtr(270)},
+		})
+		if len(days) != 3 {
+			t.Fatalf("got %d days, want 3", len(days))
+		}
+		if len(days[0].Slots) != 2 || len(days[1].Slots) != 1 || len(days[2].Slots) != 1 {
+			t.Errorf("unexpected slot counts: day0=%d day1=%d day2=%d", len(days[0].Slots), len(days[1].Slots), len(days[2].Slots))
+		}
+		if days[0].Slots[0].Code != iface.CodeSunny || days[0].Slots[1].Code != iface.CodePartlyCloudy {
+			t.Errorf("unexpected day 0 codes: %v, %v", days[0].Slots[0].Code, days[0].Slots[1].Code)
+		}
+		if days[1].Slots[0].Code != iface.CodeFog || days[2].Slots[0].Code != iface.CodeLightRain {
+			t.Errorf("unexpected day 1/2 codes: %v, %v", days[1].Slots[0].Code, days[2].Slots[0].Code)
+		}
+	})
 }
 
 // --- SMHI ---

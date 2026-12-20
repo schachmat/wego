@@ -142,6 +142,9 @@ func (opmeteo *openmeteoConfig) parseDaily(dailyInfo Hourly) []iface.Day {
 			day.Slots = append(day.Slots, *cond)
 		}
 	}
+	if day != nil && len(day.Slots) > 0 {
+		forecast = append(forecast, *day)
+	}
 
 	return forecast
 }

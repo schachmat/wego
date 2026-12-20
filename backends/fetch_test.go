@@ -97,7 +97,6 @@ func TestOWMFetchEndToEnd(t *testing.T) {
 
 func TestOpenMeteoFetchEndToEnd(t *testing.T) {
 	base := time.Date(2026, 6, 1, 12, 0, 0, 0, time.Local)
-	d2 := base.AddDate(0, 0, 1)
 	sunrise := base.Add(-6 * time.Hour).Unix()
 	sunset := base.Add(8 * time.Hour).Unix()
 
@@ -113,15 +112,15 @@ func TestOpenMeteoFetchEndToEnd(t *testing.T) {
 				WindDirection10M:    intPtr(90),
 			},
 			Hourly: Hourly{
-				Time:                []int64{base.Unix(), d2.Unix()},
-				WeatherCode:         []int{0, 61},
-				Temperature2M:       []*float32{floatPtr(21), floatPtr(15)},
-				ApparentTemperature: []*float32{floatPtr(20), floatPtr(14)},
-				WindDirection10M:    []*int{intPtr(90), intPtr(180)},
+				Time:                []int64{base.Unix()},
+				WeatherCode:         []int{0},
+				Temperature2M:       []*float32{floatPtr(21)},
+				ApparentTemperature: []*float32{floatPtr(20)},
+				WindDirection10M:    []*int{intPtr(90)},
 			},
 			Daily: Daily{
-				Sunrise: []int64{sunrise, d2.Unix()},
-				Sunset:  []int64{sunset, d2.Add(8 * time.Hour).Unix()},
+				Sunrise: []int64{sunrise},
+				Sunset:  []int64{sunset},
 			},
 		}
 		_ = json.NewEncoder(w).Encode(resp)
