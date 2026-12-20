@@ -4,7 +4,6 @@ import (
 	"context"
 	"flag"
 	"fmt"
-	"log"
 	"net/url"
 	"strconv"
 	"strings"
@@ -64,10 +63,10 @@ type weatherapiAstro struct {
 }
 
 type weatherapiForecastDay struct {
-	Date      string            `json:"date"`
-	DateEpoch int64             `json:"date_epoch"`
-	Astro     weatherapiAstro   `json:"astro"`
-	Hour      []weatherapiHour  `json:"hour"`
+	Date      string           `json:"date"`
+	DateEpoch int64            `json:"date_epoch"`
+	Astro     weatherapiAstro  `json:"astro"`
+	Hour      []weatherapiHour `json:"hour"`
 }
 
 type weatherapiHour struct {
@@ -187,11 +186,14 @@ func (c *weatherapiConfig) parseDaily(days []weatherapiForecastDay, numdays int,
 		if i == numdays {
 			break
 		}
-		baseDate := time.Unix(day.DateEpoch, 0).In(loc)
+		var baseDate time.Time
 		if day.Date != "" {
 			if parsed, err := time.ParseInLocation("2006-01-02", day.Date, loc); err == nil {
 				baseDate = parsed
 			}
+		}
+		if baseDate.IsZero() && day.DateEpoch != 0 {
+			baseDate = time.Unix(day.DateEpoch, 0).In(loc)
 		}
 		d := iface.Day{
 			Date: baseDate,
@@ -202,23 +204,15 @@ func (c *weatherapiConfig) parseDaily(days []weatherapiForecastDay, numdays int,
 				Moonset:  parseWeatherAPIAstroTime(baseDate, day.Astro.Moonset),
 			},
 		}
-		if day.DateEpoch != 0 {
-			d.Date = time.Unix(day.DateEpoch, 0).In(loc)
-		}
 		for _, hour := range day.Hour {
-			slot, err := c.parseHour(hour, loc)
-			if err != nil {
-				log.Println("weatherapi: error parsing hourly condition:", err)
-				continue
-			}
-			d.Slots = append(d.Slots, slot)
+			d.Slots = append(d.Slots, c.parseHour(hour, loc))
 		}
 		ret = append(ret, d)
 	}
 	return ret
 }
 
-func (c *weatherapiConfig) parseHour(h weatherapiHour, loc *time.Location) (iface.Cond, error) {
+func (c *weatherapiConfig) parseHour(h weatherapiHour, loc *time.Location) iface.Cond {
 	ret := iface.Cond{
 		Code:                iface.CodeUnknown,
 		Desc:                h.Condition.Desc,
@@ -240,7 +234,7 @@ func (c *weatherapiConfig) parseHour(h weatherapiHour, loc *time.Location) (ifac
 	if val, ok := weatherapiCodes[h.Condition.Code]; ok {
 		ret.Code = val
 	}
-	return ret, nil
+	return ret
 }
 
 func (c *weatherapiConfig) parseCurrent(cur weatherapiCurrent, loc *time.Location) iface.Cond {

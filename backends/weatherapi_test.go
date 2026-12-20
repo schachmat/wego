@@ -120,3 +120,75 @@ func TestWeatherAPIFetchErrorsRedactSecret(t *testing.T) {
 		t.Fatalf("malformed JSON unexpected error: %v", err)
 	}
 }
+
+func TestWeatherAPIDayDateNegativeUTCOffset(t *testing.T) {
+	// WeatherAPI returns date_epoch as UTC midnight for the forecast day
+	// (2026-06-15T00:00:00Z = 1781481600), which is 2026-06-14 20:00 in
+	// America/New_York. Day.Date must preserve the local calendar date
+	// "2026-06-15" rather than shifting back to June 14.
+	payload := `{
+		"location": {
+			"name": "New York",
+			"country": "United States of America",
+			"lat": 40.71,
+			"lon": -74.01,
+			"tz_id": "America/New_York"
+		},
+		"current": {
+			"last_updated_epoch": 1781524800,
+			"temp_c": 22.0,
+			"condition": {"code": 1000, "text": "Sunny"}
+		},
+		"forecast": {
+			"forecastday": [
+				{
+					"date": "2026-06-15",
+					"date_epoch": 1781481600,
+					"astro": {"sunrise": "05:24 AM", "sunset": "08:29 PM"},
+					"hour": [
+						{"time_epoch": 1781524800, "temp_c": 22.0, "condition": {"code": 1000, "text": "Sunny"}}
+					]
+				},
+				{
+					"date": "",
+					"date_epoch": 1781611200,
+					"hour": []
+				}
+			]
+		}
+	}`
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(payload))
+	}))
+	defer srv.Close()
+
+	c := &weatherapiConfig{
+		apiKey:  "wa-key",
+		baseURL: srv.URL + "/v1/forecast.json?key=%s&q=%s&days=%s&aqi=no&alerts=yes&lang=%s",
+	}
+	got, err := c.Fetch(context.Background(), "New York", 2)
+	if err != nil {
+		t.Fatalf("Fetch failed: %v", err)
+	}
+	if len(got.Forecast) != 2 {
+		t.Fatalf("expected 2 forecast days, got %d", len(got.Forecast))
+	}
+
+	d0 := got.Forecast[0]
+	if gotDate := d0.Date.Format("2006-01-02"); gotDate != "2026-06-15" {
+		t.Errorf("day 0 Date = %s (%v), want 2026-06-15", gotDate, d0.Date)
+	}
+	if d0.Date.Location().String() != "America/New_York" {
+		t.Errorf("day 0 Location = %q, want America/New_York", d0.Date.Location())
+	}
+	if gotSunrise := d0.Astronomy.Sunrise.Format("2006-01-02 15:04"); gotSunrise != "2026-06-15 05:24" {
+		t.Errorf("day 0 Sunrise = %s, want 2026-06-15 05:24", gotSunrise)
+	}
+
+	// Fallback to date_epoch when date string is empty.
+	d1 := got.Forecast[1]
+	if d1.Date.IsZero() || d1.Date.Unix() != 1781611200 {
+		t.Errorf("day 1 fallback Date = %v (unix %d), want unix 1781611200", d1.Date, d1.Date.Unix())
+	}
+}
