@@ -17,9 +17,12 @@ Guidance for coding agents working in `github.com/schachmat/wego` (a terminal we
 - `aliases.go` — Location alias parsing and resolution (`parseAliases`, `resolveAliasesPath`, `loadAliasesFile`, `lookupAlias`, `resolveLocation`). Supports `-a`/`--alias` (errors if unknown) and `-location-aliases`/`-aliases` flags, plus reading an `aliases` file in the config directory (or `.wego-aliases` for legacy dotfiles like `~/.wegorc`).
 - `iface/iface.go` — Shared domain model (`Data`, `Day`, `Cond`, `Astro`, `LatLon`, `Alert`, `WeatherCode`), unit conversion helpers (`UnitSystem.Temp`, `Speed`, `Distance`), `Backend` / `Frontend` interfaces, and global plugin maps (`iface.AllBackends`, `iface.AllFrontends`).
 - `backends/` — Weather data providers. Each file registers itself in `init()` into `iface.AllBackends["<name>"]` and declares its flags in `Setup()`.
-  - `backends/apikey.go` — Shared `ResolveAPIKey(key, keyFile)` helper supporting `*-api-key-file` with inline `*-api-key` precedence and leading/trailing whitespace trimming, plus `RedactAPIKey(s, apiKey)` for redacting API keys in logs and errors.
+  - `backends/apikey.go` — Shared `ResolveAPIKey(key, keyFile)` and `requireAPIKey(key, keyFile, backend, signupURL)` helpers supporting `*-api-key-file` with inline `*-api-key` precedence and whitespace trimming, plus `RedactAPIKey(s, apiKey)` for redacting API keys in logs and errors.
   - `backends/httpclient.go` — Shared `httpClient` with a 15-second timeout used across network backends.
-  - `backends/geocode.go` — Keyless Open-Meteo geocoder (`GeocodeLocation`, `ResolveLatLon`) with a 30-day disk cache under `os.UserCacheDir()/wego` for `lat,lon`-only backends.
+  - `backends/httpjson.go` — Shared HTTP/JSON helpers (`debugf`, `httpStatusError`, `fetchBytes`, `fetchJSONWithHeaders`, `fetchJSON`) with 2xx validation, 512-byte error body snippets, API key redaction, and stderr debug logging.
+  - `backends/days.go` — Shared `groupSlotsByDay(slots, numdays, loc)` helper for chronologically grouping hourly slots into forecast days.
+  - `backends/convert.go` — Shared unit/pointer conversion helpers (`ptr`, `mmToM`, `msToKmh`, `kmToM`, `fracToPct`).
+  - `backends/location.go` — Strict `lat,lon` parser (`parseLatLon`, `latLonQuery`, `isLatLon`) and keyless Open-Meteo geocoder (`GeocodeLocation`, `ResolveLatLon`) with a 30-day disk cache under `os.UserCacheDir()/wego` for `lat,lon`-only backends.
 - `frontends/` — Output renderers. Each file registers itself in `init()` into `iface.AllFrontends["<name>"]` and declares its flags in `Setup()`.
   - `frontends/colors.go` — Shared terminal color utilities: registers `--monochrome` in `init()`, honors `NO_COLOR` (`isMonochrome()`), and inspects `COLORFGBG` for dark vs. light terminal palette contrast (`darkBackground()`).
   - `frontends/i18n.go` — Global `--lang` flag and localized UI strings for headers, dates, and astronomy.
@@ -67,6 +70,7 @@ All backends **must** normalize API responses into `iface.Cond`'s canonical unit
 - `ChanceOfRainPercent`, `Humidity`: `[0, 100]`.
 - Optional numeric fields on `iface.Cond` are pointers (`*float32`, `*int`). Frontends **must** nil-check before dereferencing; backends should leave unknown values `nil` rather than fabricating zeros.
 - `Day.Slots` should be ordered chronologically by `Time`. Table frontends (`ascii-art-table`, `emoji`, `markdown`) select the slot closest to `08:00`, `12:00`, `19:00`, and `23:00`.
+- When `numdays <= 0`, every backend returns current conditions with an empty `Forecast` slice and no error.
 
 ### `WeatherCode` Exhaustiveness
 

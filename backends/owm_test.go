@@ -150,6 +150,9 @@ func TestOWMFetchEndToEndAndFixture(t *testing.T) {
 	if _, err := c.Fetch("10115", 0); err != nil {
 		t.Fatalf("zip fetch error: %v", err)
 	}
+	if _, err := c.Fetch("94040,us", 0); err != nil {
+		t.Fatalf("zip+country fetch error: %v", err)
+	}
 	dCoords, err := c.Fetch("52.52,13.405", 0)
 	if err != nil {
 		t.Fatalf("coords fetch error: %v", err)
@@ -157,7 +160,10 @@ func TestOWMFetchEndToEndAndFixture(t *testing.T) {
 	if len(dCoords.Forecast) != 0 {
 		t.Errorf("numdays=0 expected empty forecast, got %d", len(dCoords.Forecast))
 	}
-	if !strings.Contains(gotQueries[0], "q=San+Francisco") || !strings.Contains(gotQueries[1], "zip=10115") || !strings.Contains(gotQueries[2], "lat=52.52&lon=13.405") {
+	if !strings.Contains(gotQueries[0], "q=San+Francisco") ||
+		!strings.Contains(gotQueries[1], "zip=10115") ||
+		!strings.Contains(gotQueries[2], "zip=94040%2Cus") ||
+		!strings.Contains(gotQueries[3], "lat=52.52&lon=13.405") {
 		t.Errorf("unexpected queries: %v", gotQueries)
 	}
 }
