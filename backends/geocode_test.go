@@ -3,9 +3,11 @@ package backends
 import (
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/schachmat/wego/iface"
 )
@@ -163,5 +165,40 @@ func TestGeocodeIntegrationOpenMeteoAndYrNo(t *testing.T) {
 	}
 	if yrData.Location != "Oslo, NO" || yrData.Current.Code != iface.CodeSunny {
 		t.Errorf("unexpected yr.no data: location=%q code=%v", yrData.Location, yrData.Current.Code)
+	}
+}
+
+func TestGeocodeCacheDefaultDir(t *testing.T) {
+	tmpDir := t.TempDir()
+	t.Setenv("XDG_CACHE_HOME", tmpDir)
+
+	origCache := geocodeCacheDir
+	geocodeCacheDir = ""
+	defer func() { geocodeCacheDir = origCache }()
+
+	p := geocodeCachePath("Paris")
+	wantDir := filepath.Join(tmpDir, "wego")
+	if filepath.Dir(p) != wantDir {
+		t.Fatalf("geocodeCachePath dir: got %q, want %q", filepath.Dir(p), wantDir)
+	}
+	base := filepath.Base(p)
+	if !strings.HasPrefix(base, "wego-geocode-") || !strings.HasSuffix(base, ".json") {
+		t.Fatalf("unexpected cache filename: %q", base)
+	}
+
+	want := geocodeCacheEntry{
+		Expires:     time.Now().Add(time.Hour),
+		Lat:         48.8566,
+		Lon:         2.3522,
+		DisplayName: "Paris, FR",
+	}
+	saveGeocodeCache(p, want)
+
+	got, ok := loadGeocodeCache(p)
+	if !ok {
+		t.Fatalf("expected cache file created at %q to load successfully", p)
+	}
+	if got.DisplayName != want.DisplayName {
+		t.Errorf("DisplayName: got %q, want %q", got.DisplayName, want.DisplayName)
 	}
 }

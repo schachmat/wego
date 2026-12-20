@@ -45,7 +45,11 @@ func isLatLon(location string) bool {
 func geocodeCachePath(location string) string {
 	dir := geocodeCacheDir
 	if dir == "" {
-		dir = os.TempDir()
+		if userCacheDir, err := os.UserCacheDir(); err == nil {
+			dir = filepath.Join(userCacheDir, "wego")
+		} else {
+			dir = os.TempDir()
+		}
 	}
 	hash := sha256.Sum256([]byte(strings.ToLower(strings.TrimSpace(location))))
 	return filepath.Join(dir, fmt.Sprintf("wego-geocode-%x.json", hash))
@@ -67,6 +71,9 @@ func loadGeocodeCache(path string) (geocodeCacheEntry, bool) {
 }
 
 func saveGeocodeCache(path string, entry geocodeCacheEntry) {
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		return
+	}
 	data, err := json.Marshal(entry)
 	if err != nil {
 		return
@@ -76,7 +83,8 @@ func saveGeocodeCache(path string, entry geocodeCacheEntry) {
 
 // GeocodeLocation resolves a free-text location name (e.g. "Los Angeles") to
 // latitude, longitude, and a canonical display name using the keyless
-// Open-Meteo Geocoding API, caching results on disk for 30 days.
+// Open-Meteo Geocoding API, caching results under os.UserCacheDir()/wego
+// (falling back to os.TempDir()) for 30 days.
 func GeocodeLocation(location string) (float32, float32, string, error) {
 	trimmed := strings.TrimSpace(location)
 	if trimmed == "" {
