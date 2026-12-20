@@ -1,0 +1,42 @@
+{
+	"latitude": 40.748,
+	"longitude": -73.985,
+	"timezone": "America/New_York",
+	"offset": -4,
+	"currently": {
+		"time": 1780315200,
+		"summary": "Clear",
+		"icon": "clear-day",
+		"temperature": 22.0,
+		"apparentTemperature": 21.0,
+		"precipProbability": 0.1,
+		"precipIntensity": 0.5,
+		"visibility": 16.0,
+		"windSpeed": 3.0,
+		"windGust": 6.0,
+		"windBearing": 180.0,
+		"humidity": 0.5
+	},
+	"hourly": {
+		"data": [
+			{"time": 1780315200, "summary": "Morning", "icon": "clear-day", "temperature": 20.0},
+			{"time": 1780322400, "summary": "Midday", "icon": "cloudy", "temperature": 23.0},
+			{"time": 1780401600, "summary": "Tomorrow", "icon": "rain", "temperature": 18.0}
+		]
+	},
+	"daily": {
+		"data": [
+			{"time": 1780286400, "sunriseTime": 1780306080, "sunsetTime": 1780360000},
+			{"time": 1780372800, "sunriseTime": 1780392480, "sunsetTime": 1780446400}
+		]
+	},
+	"alerts": [
+		{
+			"title": "Winter Storm Warning",
+			"severity": "warning",
+			"description": "Heavy snow tonight.",
+			"expires": 1781553600,
+			"uri": "https://alerts.weather.gov/123"
+		}
+	]
+}

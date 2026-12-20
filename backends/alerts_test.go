@@ -3,33 +3,7 @@ package backends
 import (
 	"encoding/json"
 	"testing"
-	"time"
 )
-
-func TestPirateWeatherAlerts(t *testing.T) {
-	alerts := parsePirateweatherAlerts([]pirateweatherAlert{
-		{
-			Title:       "Winter Storm Warning",
-			Severity:    "warning",
-			Description: "Heavy snow tonight.",
-			Expires:     1781553600,
-			URI:         "https://alerts.weather.gov/123",
-		},
-	})
-	if len(alerts) != 1 {
-		t.Fatalf("expected 1 alert, got %d", len(alerts))
-	}
-	a := alerts[0]
-	if a.Title != "Winter Storm Warning" || a.Severity != "warning" || a.URI != "https://alerts.weather.gov/123" {
-		t.Errorf("unexpected alert: %+v", a)
-	}
-	if !a.Expires.Equal(time.Unix(1781553600, 0)) {
-		t.Errorf("Expires mismatch: got %v", a.Expires)
-	}
-	if parsePirateweatherAlerts(nil) != nil {
-		t.Error("expected nil for empty alerts")
-	}
-}
 
 func TestCaiyunAlertsAndSeverity(t *testing.T) {
 	cases := map[string]string{
