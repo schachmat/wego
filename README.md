@@ -14,7 +14,7 @@
 
 ## Quick Start
 
-Install from source (or check [distribution packages on Repology](https://repology.org/project/wego/versions)):
+Install from source (or install a [prepackaged Linux/BSD/Homebrew package](https://schachmat.github.io/wego/#installation)):
 
 ```shell
 go install github.com/schachmat/wego@latest
