@@ -13,7 +13,7 @@ import (
 	"github.com/schachmat/wego/iface"
 )
 
-const (
+var (
 	// https://pirateweather.net/en/latest/API
 	pirateweatherURI = "https://api.pirateweather.net/forecast"
 )
