@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"math"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -25,7 +26,11 @@ type openWeatherConfig struct {
 type openWeatherResponse struct {
 	Cod  string `json:"cod"`
 	City struct {
-		Name     string `json:"name"`
+		Name  string `json:"name"`
+		Coord struct {
+			Lat *float32 `json:"lat"`
+			Lon *float32 `json:"lon"`
+		} `json:"coord"`
 		Country  string `json:"country"`
 		TimeZone int64  `json:"timezone"`
 		// sunrise/sunset are once per call
@@ -49,9 +54,13 @@ type dataBlock struct {
 	} `json:"weather"`
 
 	Wind struct {
-		Speed float32 `json:"speed"`
-		Deg   float32 `json:"deg"`
+		Speed float32  `json:"speed"`
+		Gust  *float32 `json:"gust"`
+		Deg   float32  `json:"deg"`
 	} `json:"wind"`
+
+	Visibility *float32 `json:"visibility"`
+	Pop        *float32 `json:"pop"`
 
 	Rain struct {
 		MM3h float32 `json:"3h"`
@@ -261,7 +270,12 @@ func (c *openWeatherConfig) parseCond(dataInfo dataBlock) (iface.Cond, error) {
 	}
 
 	ret.Code = iface.CodeUnknown
-	ret.Desc = dataInfo.Weather[0].Description
+	if len(dataInfo.Weather) > 0 {
+		ret.Desc = dataInfo.Weather[0].Description
+		if val, ok := codemap[dataInfo.Weather[0].ID]; ok {
+			ret.Code = val
+		}
+	}
 	ret.Humidity = &(dataInfo.Main.Humidity)
 	ret.TempC = &(dataInfo.Main.TempC)
 	ret.FeelsLikeC = &(dataInfo.Main.FeelsLikeC)
@@ -271,8 +285,17 @@ func (c *openWeatherConfig) parseCond(dataInfo dataBlock) (iface.Cond, error) {
 		windSpeed := dataInfo.Wind.Speed * 3.6
 		ret.WindspeedKmph = &windSpeed
 	}
-	if val, ok := codemap[dataInfo.Weather[0].ID]; ok {
-		ret.Code = val
+	if dataInfo.Wind.Gust != nil && *dataInfo.Wind.Gust > 0 {
+		windGust := *dataInfo.Wind.Gust * 3.6
+		ret.WindGustKmph = &windGust
+	}
+	if dataInfo.Visibility != nil {
+		vis := *dataInfo.Visibility
+		ret.VisibleDistM = &vis
+	}
+	if dataInfo.Pop != nil {
+		cor := int(math.Round(float64(*dataInfo.Pop * 100)))
+		ret.ChanceOfRainPercent = &cor
 	}
 
 	if dataInfo.Rain.MM3h > 0 {
@@ -310,8 +333,17 @@ func (c *openWeatherConfig) Fetch(location string, numdays int) iface.Data {
 	if err != nil {
 		log.Fatalf("Failed to fetch weather data: %v\n", err)
 	}
+	if len(resp.List) == 0 {
+		log.Fatal("No weather data returned by openweathermap.org")
+	}
 	ret.Current, err = c.parseCond(resp.List[0])
 	ret.Location = fmt.Sprintf("%s, %s", resp.City.Name, resp.City.Country)
+	if resp.City.Coord.Lat != nil && resp.City.Coord.Lon != nil {
+		ret.GeoLoc = &iface.LatLon{
+			Latitude:  *resp.City.Coord.Lat,
+			Longitude: *resp.City.Coord.Lon,
+		}
+	}
 
 	if err != nil {
 		log.Fatalf("Failed to fetch weather data: %v\n", err)
@@ -325,8 +357,12 @@ func (c *openWeatherConfig) Fetch(location string, numdays int) iface.Data {
 	// add in the sunrise/sunset information to the first day
 	// these maybe should deal with resp.City.TimeZone
 	if len(ret.Forecast) > 0 {
-		ret.Forecast[0].Astronomy.Sunrise = time.Unix(resp.City.SunRise, 0)
-		ret.Forecast[0].Astronomy.Sunset = time.Unix(resp.City.SunSet, 0)
+		if resp.City.SunRise != 0 {
+			ret.Forecast[0].Astronomy.Sunrise = time.Unix(resp.City.SunRise, 0)
+		}
+		if resp.City.SunSet != 0 {
+			ret.Forecast[0].Astronomy.Sunset = time.Unix(resp.City.SunSet, 0)
+		}
 	}
 
 	return ret
