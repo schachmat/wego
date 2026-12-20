@@ -1,0 +1,48 @@
+{
+  "data": {
+    "request": [
+      {
+        "type": "City",
+        "query": "Berlin, Germany"
+      }
+    ],
+    "current_condition": [
+      {
+        "weatherCode": "113",
+        "temp_C": "20",
+        "weatherDesc": [
+          {
+            "value": "Sunny"
+          }
+        ],
+        "lang_de": [
+          {
+            "value": "Sonnig"
+          }
+        ]
+      }
+    ],
+    "weather": [
+      {
+        "date": "2026-06-01",
+        "hourly": [
+          {
+            "time": "1200",
+            "weatherCode": "116",
+            "tempC": "21",
+            "weatherDesc": [
+              {
+                "value": "Partly cloudy"
+              }
+            ],
+            "lang_de": [
+              {
+                "value": "Teilweise bewölkt"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
