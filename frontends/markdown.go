@@ -31,6 +31,15 @@ func mdPad(s string, mustLen int) (ret string) {
 	return runewidth.Truncate(s, mustLen, "") // Truncate without an ellipsis
 }
 
+func mdCell(s string, width int) string {
+	escaped := strings.ReplaceAll(s, "|", `\|`)
+	padded := mdPad(escaped, width)
+	if strings.HasSuffix(padded, `\`) && !strings.HasSuffix(padded, `\\`) {
+		padded = padded[:len(padded)-1] + " "
+	}
+	return padded
+}
+
 func (c *mdConfig) formatTemp(cond iface.Cond) string {
 	if dualTemp {
 		if cond.TempC == nil {
@@ -67,7 +76,8 @@ func (c *mdConfig) formatWind(cond iface.Cond) string {
 			return "?"
 		}
 		arrows := []string{"↓", "↙", "←", "↖", "↑", "↗", "→", "↘"}
-		return arrows[((*deg+22)%360)/45]
+		d := ((*deg % 360) + 360) % 360
+		return arrows[((d+22)%360)/45]
 	}
 	spdStr := func(spdKmph float32) string {
 		s, _ := c.unit.Speed(spdKmph)
@@ -171,7 +181,7 @@ func (c *mdConfig) formatGeo(coords *iface.LatLon) (ret string) {
 	}
 	ret = " "
 	ret += fmt.Sprintf("(%.1f°%s", math.Abs(float64(coords.Latitude)), lat)
-	ret += fmt.Sprintf("%.1f°%s)", math.Abs(float64(coords.Longitude)), lon)
+	ret += fmt.Sprintf(" %.1f°%s)", math.Abs(float64(coords.Longitude)), lon)
 	return
 }
 
@@ -190,9 +200,9 @@ func (c *mdConfig) printDay(day iface.Day) (ret []string) {
 
 	cols := make([]iface.Cond, len(desiredTimesOfDay))
 	for _, candidate := range day.Slots {
-		cand := candidate.Time.UTC().Sub(candidate.Time.Truncate(24 * time.Hour))
+		cand := timeOfDay(candidate.Time)
 		for i, col := range cols {
-			cur := col.Time.Sub(col.Time.Truncate(24 * time.Hour))
+			cur := timeOfDay(col.Time)
 			if col.Time.IsZero() || math.Abs(float64(cand-desiredTimesOfDay[i])) < math.Abs(float64(cur-desiredTimesOfDay[i])) {
 				cols[i] = candidate
 			}
@@ -204,11 +214,11 @@ func (c *mdConfig) printDay(day iface.Day) (ret []string) {
 		contentStrings, icon := c.formatCond(s, false)
 
 		// Construct and pad each line for this column, then append to rows
-		rows[0] += mdPad(fmt.Sprintf(" %s ", contentStrings[0]), 25) + "|"
-		rows[1] += mdPad(fmt.Sprintf(" %s %s ", icon, contentStrings[1]), 25) + "|"
-		rows[2] += mdPad(fmt.Sprintf(" 🌬️ %s ", contentStrings[2]), 25) + "|"
-		rows[3] += mdPad(fmt.Sprintf(" 👁️ %s ", contentStrings[3]), 25) + "|"
-		rows[4] += mdPad(fmt.Sprintf(" 💦  %s ", contentStrings[4]), 26) + "|"
+		rows[0] += mdCell(fmt.Sprintf(" %s ", contentStrings[0]), 25) + "|"
+		rows[1] += mdCell(fmt.Sprintf(" %s %s ", icon, contentStrings[1]), 25) + "|"
+		rows[2] += mdCell(fmt.Sprintf(" 🌬️ %s ", contentStrings[2]), 25) + "|"
+		rows[3] += mdCell(fmt.Sprintf(" 👁️ %s ", contentStrings[3]), 25) + "|"
+		rows[4] += mdCell(fmt.Sprintf(" 💦  %s ", contentStrings[4]), 26) + "|"
 	}
 	tr := currentTranslations()
 	dateFmt := formatDateMD(day.Date, tr)
@@ -218,10 +228,10 @@ func (c *mdConfig) printDay(day iface.Day) (ret []string) {
 	}
 	header = append(header,
 		fmt.Sprintf("|%s|%s|%s|%s|",
-			mdPad(" "+tr.Morning+" ", 25),
-			mdPad(" "+tr.Noon+" ", 25),
-			mdPad(" "+tr.Evening+" ", 25),
-			mdPad(" "+tr.Night+" ", 25)),
+			mdCell(" "+tr.Morning+" ", 25),
+			mdCell(" "+tr.Noon+" ", 25),
+			mdCell(" "+tr.Evening+" ", 25),
+			mdCell(" "+tr.Night+" ", 25)),
 		// Lines are shorter to account for spaces as this isn't using mdPad
 		fmt.Sprintf("| %s | %s | %s | %s |",
 			strings.Repeat("-", 23),

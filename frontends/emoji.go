@@ -117,17 +117,15 @@ func (c *emojiConfig) formatCond(cur []string, cond iface.Cond, current bool) (r
 func (c *emojiConfig) printAstro(astro iface.Astro) {
 	tr := currentTranslations()
 	// print sun astronomy data if present
-	if astro.Sunrise != astro.Sunset {
-		// half the distance between sunrise and sunset
-		noon_distance := time.Duration(int64(float32(astro.Sunset.UnixNano()-astro.Sunrise.UnixNano()) * 0.5))
+	if !astro.Sunrise.IsZero() && !astro.Sunset.IsZero() && !astro.Sunrise.Equal(astro.Sunset) {
 		// time for solar noon
-		noon := astro.Sunrise.Add(noon_distance)
+		noon := astro.Sunrise.Add(astro.Sunset.Sub(astro.Sunrise) / 2)
 
 		// the actual print statement
 		fmt.Printf("🌞 %s↗ %s %s↑ %s %s↘ %s\n", tr.Rise, astro.Sunrise.Format(time.Kitchen), tr.SolarNoon, noon.Format(time.Kitchen), tr.Set, astro.Sunset.Format(time.Kitchen))
 	}
 	// print moon astronomy data if present
-	if astro.Moonrise != astro.Moonset {
+	if !astro.Moonrise.IsZero() && !astro.Moonset.IsZero() && !astro.Moonrise.Equal(astro.Moonset) {
 		fmt.Printf("🌚 %s↗ %s %s↘ %s\n", tr.Rise, astro.Moonrise.Format(time.Kitchen), tr.Set, astro.Moonset.Format(time.Kitchen))
 	}
 }
@@ -160,9 +158,9 @@ func (c *emojiConfig) printDay(day iface.Day) (ret []string) {
 	cols := make([]iface.Cond, len(desiredTimesOfDay))
 	// find hourly data which fits the desired times of day best
 	for _, candidate := range day.Slots {
-		cand := candidate.Time.UTC().Sub(candidate.Time.Truncate(24 * time.Hour))
+		cand := timeOfDay(candidate.Time)
 		for i, col := range cols {
-			cur := col.Time.Sub(col.Time.Truncate(24 * time.Hour))
+			cur := timeOfDay(col.Time)
 			if col.Time.IsZero() || math.Abs(float64(cand-desiredTimesOfDay[i])) < math.Abs(float64(cur-desiredTimesOfDay[i])) {
 				cols[i] = candidate
 			}

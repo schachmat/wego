@@ -402,11 +402,11 @@ func TestFormatGeo(t *testing.T) {
 	if got := mdOn.formatGeo(nil); got != "" {
 		t.Errorf("mdOn.formatGeo(nil) = %q, want empty", got)
 	}
-	if got := mdOn.formatGeo(ne); got != " (40.7°N74.0°E)" {
-		t.Errorf("mdOn.formatGeo(ne) = %q, want %q", got, " (40.7°N74.0°E)")
+	if got := mdOn.formatGeo(ne); got != " (40.7°N 74.0°E)" {
+		t.Errorf("mdOn.formatGeo(ne) = %q, want %q", got, " (40.7°N 74.0°E)")
 	}
-	if got := mdOn.formatGeo(sw); got != " (40.7°S74.0°W)" {
-		t.Errorf("mdOn.formatGeo(sw) = %q, want %q", got, " (40.7°S74.0°W)")
+	if got := mdOn.formatGeo(sw); got != " (40.7°S 74.0°W)" {
+		t.Errorf("mdOn.formatGeo(sw) = %q, want %q", got, " (40.7°S 74.0°W)")
 	}
 }
 
@@ -548,7 +548,7 @@ func TestFrontendsRender(t *testing.T) {
 	t.Run("markdown with coords", func(t *testing.T) {
 		c := &mdConfig{coords: true}
 		out := captureStdout(t, func() { c.Render(data, iface.UnitsMetric) })
-		if !strings.Contains(out, "## Weather for Berlin, DE (52.5°N13.4°E)") {
+		if !strings.Contains(out, "## Weather for Berlin, DE (52.5°N 13.4°E)") {
 			t.Errorf("missing markdown header with coords:\n%s", out)
 		}
 		if !strings.Contains(out, "|") || !strings.Contains(out, "### Forecast for Mon Jun 15") {
@@ -568,6 +568,9 @@ func TestFrontendsRender(t *testing.T) {
 
 	t.Run("json indented and compact round-trip", func(t *testing.T) {
 		indented := captureStdout(t, func() { (&jsnConfig{noIndent: false}).Render(data, iface.UnitsMetric) })
+		if !strings.HasSuffix(indented, "\n") {
+			t.Errorf("expected trailing newline in indented json output")
+		}
 		if !strings.Contains(indented, "\t") {
 			t.Errorf("expected tab indentation in json output")
 		}
@@ -580,7 +583,10 @@ func TestFrontendsRender(t *testing.T) {
 		}
 
 		compact := captureStdout(t, func() { (&jsnConfig{noIndent: true}).Render(data, iface.UnitsMetric) })
-		if strings.Contains(compact, "\n") || strings.Contains(compact, "\t") {
+		if !strings.HasSuffix(compact, "\n") {
+			t.Errorf("expected trailing newline in compact json output")
+		}
+		if trimmed := strings.TrimSuffix(compact, "\n"); strings.Contains(trimmed, "\n") || strings.Contains(trimmed, "\t") {
 			t.Errorf("expected single-line output when noIndent=true, got %q", compact)
 		}
 		var roundTrip2 iface.Data
@@ -629,4 +635,140 @@ func TestEmojiPrintDayZeroTimeSlot(t *testing.T) {
 	if !strings.Contains(out, "MidnightSun") {
 		t.Errorf("expected 00:00 UTC slot to be selected when cols are zero-valued:\n%s", out)
 	}
+}
+
+func TestWindDirNormalization(t *testing.T) {
+	aat := &aatConfig{unit: iface.UnitsMetric}
+	md := &mdConfig{unit: iface.UnitsMetric}
+	cases := []struct {
+		deg  int
+		want string
+	}{
+		{-1, "↓"},
+		{-45, "↘"},
+		{-90, "→"},
+		{-360, "↓"},
+		{-725, "↓"},
+		{360, "↓"},
+		{405, "↙"},
+	}
+	for _, tc := range cases {
+		cond := iface.Cond{WinddirDegree: intPtr(tc.deg)}
+		if got := md.formatWind(cond); got != tc.want {
+			t.Errorf("md.formatWind(deg=%d) = %q, want %q", tc.deg, got, tc.want)
+		}
+		if got := aat.formatWind(cond); !strings.Contains(got, tc.want) {
+			t.Errorf("aat.formatWind(deg=%d) = %q, want arrow %q", tc.deg, got, tc.want)
+		}
+	}
+}
+
+func TestEmojiPrintAstroZeroChecks(t *testing.T) {
+	c := &emojiConfig{unit: iface.UnitsMetric}
+	day := time.Date(2026, 6, 15, 0, 0, 0, 0, time.UTC)
+	t1 := day.Add(5 * time.Hour)
+	t1OtherZone := t1.In(time.FixedZone("UTC+2", 2*3600))
+	t2 := day.Add(21 * time.Hour)
+
+	empties := []struct {
+		name  string
+		astro iface.Astro
+	}{
+		{"all zero", iface.Astro{}},
+		{"only sunrise", iface.Astro{Sunrise: t1}},
+		{"only sunset", iface.Astro{Sunset: t2}},
+		{"only moonrise", iface.Astro{Moonrise: t1}},
+		{"only moonset", iface.Astro{Moonset: t2}},
+		{"equal sun in different zones", iface.Astro{Sunrise: t1, Sunset: t1OtherZone}},
+		{"equal moon in different zones", iface.Astro{Moonrise: t1, Moonset: t1OtherZone}},
+	}
+	for _, tc := range empties {
+		t.Run(tc.name, func(t *testing.T) {
+			out := captureStdout(t, func() { c.printAstro(tc.astro) })
+			if out != "" {
+				t.Errorf("expected empty output for %s, got %q", tc.name, out)
+			}
+		})
+	}
+
+	t.Run("valid sun and moon", func(t *testing.T) {
+		out := captureStdout(t, func() {
+			c.printAstro(iface.Astro{
+				Sunrise:  t1,
+				Sunset:   t2,
+				Moonrise: day.Add(22 * time.Hour),
+				Moonset:  day.Add(6 * time.Hour),
+			})
+		})
+		if !strings.Contains(out, "1:00PM") {
+			t.Errorf("expected solar noon 1:00PM in output, got %q", out)
+		}
+		if !strings.Contains(out, "6:00AM") {
+			t.Errorf("expected moonset 6:00AM in output, got %q", out)
+		}
+	})
+}
+
+func TestMarkdownEscapesPipeInTableCells(t *testing.T) {
+	day := time.Date(2026, 6, 15, 0, 0, 0, 0, time.UTC)
+	d := iface.Day{
+		Date: day,
+		Slots: []iface.Cond{
+			{Time: day.Add(8 * time.Hour), Code: iface.CodeSunny, Desc: "Sun|Cloud"},
+			{Time: day.Add(12 * time.Hour), Code: iface.CodeSunny, Desc: strings.Repeat("a", 21) + "|x"},
+			{Time: day.Add(19 * time.Hour), Code: iface.CodeSunny, Desc: "Clear"},
+			{Time: day.Add(23 * time.Hour), Code: iface.CodeSunny, Desc: "Calm"},
+		},
+	}
+
+	md := &mdConfig{unit: iface.UnitsMetric}
+	lines := md.printDay(d)
+	foundEscaped := false
+	for _, line := range lines {
+		if !strings.HasPrefix(line, "|") {
+			continue
+		}
+		if strings.Contains(line, `Sun\|Cloud`) {
+			foundEscaped = true
+		}
+		// Count unescaped '|' characters (should be 5 for a 4-column markdown table).
+		unescaped := 0
+		for i := 0; i < len(line); i++ {
+			if line[i] == '|' && (i == 0 || line[i-1] != '\\') {
+				unescaped++
+			}
+		}
+		if unescaped != 5 {
+			t.Errorf("expected 5 unescaped '|' separators, got %d in %q", unescaped, line)
+		}
+	}
+	if !foundEscaped {
+		t.Errorf("expected escaped pipe in markdown table:\n%s", strings.Join(lines, "\n"))
+	}
+}
+
+func TestSlotSelectionUsesLocalTimeOfDay(t *testing.T) {
+	loc := time.FixedZone("CST", 8*3600)
+	day := time.Date(2026, 6, 15, 0, 0, 0, 0, loc)
+	d := iface.Day{
+		Date: day,
+		Slots: []iface.Cond{
+			{Time: time.Date(2026, 6, 15, 8, 0, 0, 0, loc), Code: iface.CodeSunny, Desc: "SLOT_MORN"},
+			{Time: time.Date(2026, 6, 15, 12, 0, 0, 0, loc), Code: iface.CodeSunny, Desc: "SLOT_NOON"},
+			{Time: time.Date(2026, 6, 15, 19, 0, 0, 0, loc), Code: iface.CodeSunny, Desc: "SLOT_EVEN"},
+			{Time: time.Date(2026, 6, 15, 23, 0, 0, 0, loc), Code: iface.CodeSunny, Desc: "SLOT_NITE"},
+		},
+	}
+
+	wantOrder := []string{"SLOT_MORN", "SLOT_NOON", "SLOT_EVEN", "SLOT_NITE"}
+	withTerminalWidth(t, 140, true)
+
+	aatOut := stripANSI(strings.Join((&aatConfig{unit: iface.UnitsMetric}).printDay(d), "\n"))
+	assertInOrder(t, aatOut, wantOrder)
+
+	emojiOut := stripANSI(strings.Join((&emojiConfig{unit: iface.UnitsMetric}).printDay(d), "\n"))
+	assertInOrder(t, emojiOut, wantOrder)
+
+	mdOut := strings.Join((&mdConfig{unit: iface.UnitsMetric}).printDay(d), "\n")
+	assertInOrder(t, mdOut, wantOrder)
 }

@@ -22,6 +22,13 @@ type aatConfig struct {
 	unit iface.UnitSystem
 }
 
+func timeOfDay(t time.Time) time.Duration {
+	return time.Duration(t.Hour())*time.Hour +
+		time.Duration(t.Minute())*time.Minute +
+		time.Duration(t.Second())*time.Second +
+		time.Duration(t.Nanosecond())
+}
+
 // TODO: replace s parameter with printf interface?
 func aatPad(s string, mustLen int) (ret string) {
 	ansiEsc := regexp.MustCompile("\033.*?m")
@@ -106,7 +113,8 @@ func (c *aatConfig) formatWind(cond iface.Cond) string {
 			return "?"
 		}
 		arrows := []string{"↓", "↙", "←", "↖", "↑", "↗", "→", "↘"}
-		return "\033[1m" + arrows[((*deg+22)%360)/45] + "\033[0m"
+		d := ((*deg % 360) + 360) % 360
+		return "\033[1m" + arrows[((d+22)%360)/45] + "\033[0m"
 	}
 	color := func(spdKmph float32) string {
 		colmap := []struct {
@@ -370,9 +378,9 @@ func (c *aatConfig) printDay(day iface.Day) (ret []string) {
 	cols := make([]iface.Cond, len(desiredTimesOfDay))
 	// find hourly data which fits the desired times of day best
 	for _, candidate := range day.Slots {
-		cand := candidate.Time.UTC().Sub(candidate.Time.Truncate(24 * time.Hour))
+		cand := timeOfDay(candidate.Time)
 		for i, col := range cols {
-			cur := col.Time.Sub(col.Time.Truncate(24 * time.Hour))
+			cur := timeOfDay(col.Time)
 			if col.Time.IsZero() || math.Abs(float64(cand-desiredTimesOfDay[i])) < math.Abs(float64(cur-desiredTimesOfDay[i])) {
 				cols[i] = candidate
 			}
