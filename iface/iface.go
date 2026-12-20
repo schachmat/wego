@@ -63,7 +63,7 @@ type Cond struct {
 	WindspeedKmph *float32
 
 	// WindGustKmph is the maximum temporary wind speed in kilometers per
-	// second. It should be > WindspeedKmph.
+	// hour. It should be > WindspeedKmph.
 	WindGustKmph *float32
 
 	// WinddirDegree is the direction the wind is blowing from on a clock
@@ -168,7 +168,7 @@ func (u UnitSystem) Temp(tempC float32) (res float32, unit string) {
 	case UnitsImperial, UnitsImperialBft:
 		return tempC*1.8 + 32, "°F"
 	case UnitsSi:
-		return tempC + 273.16, "K"
+		return tempC + 273.15, "K"
 	}
 	log.Fatalln("Unknown unit system:", u)
 	return
@@ -179,7 +179,7 @@ func (u UnitSystem) Speed(spdKmph float32) (res float32, unit string) {
 	case UnitsMetric:
 		return spdKmph, "km/h"
 	case UnitsImperial:
-		return spdKmph / 1.609, "mph"
+		return spdKmph / 1.609344, "mph"
 	case UnitsSi, UnitsMetricMs:
 		return spdKmph / 3.6, "m/s"
 	case UnitsMetricBft, UnitsImperialBft:
