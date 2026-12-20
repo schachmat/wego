@@ -69,8 +69,8 @@ func TestGoldenFrontends(t *testing.T) {
 	cases = append(cases,
 		goldenCase{"aat-compact-metric-color", &aatConfig{compact: true, coords: true}, iface.UnitsMetric, false},
 		goldenCase{"aat-compact-metric-mono", &aatConfig{compact: true, coords: true}, iface.UnitsMetric, true},
-		goldenCase{"json-indented", &jsnConfig{noIndent: false}, iface.UnitsMetric, false},
-		goldenCase{"json-compact", &jsnConfig{noIndent: true}, iface.UnitsMetric, false},
+		goldenCase{"json-indented", &jsonConfig{noIndent: false}, iface.UnitsMetric, false},
+		goldenCase{"json-compact", &jsonConfig{noIndent: true}, iface.UnitsMetric, false},
 	)
 
 	goldenDir := filepath.Join("testdata", "golden")

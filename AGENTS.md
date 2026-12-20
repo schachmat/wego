@@ -52,12 +52,14 @@ All backend registry keys, flag prefixes, and filenames match (`backends/<key>.g
 
 ### Registered Frontends
 
+All frontend registry keys, flag prefixes, and filenames match (`frontends/<key>.go`):
+
 | Registry key (`--frontend`) | File | Flags |
 |---|---|---|
-| `ascii-art-table` *(default)* | `frontends/ascii-art-table.go` | `-aat-coords`, `-aat-compact` |
+| `aat` *(default)* | `frontends/aat.go` | `-aat-coords`, `-aat-compact` |
 | `emoji` | `frontends/emoji.go` | *(none)* |
-| `markdown` | `frontends/markdown.go` | `-md-coords` |
-| `json` | `frontends/json.go` | `-jsn-no-indent` |
+| `md` | `frontends/md.go` | `-md-coords` |
+| `json` | `frontends/json.go` | `-json-no-indent` |
 
 ## Critical Invariants & Pitfalls
 
@@ -72,7 +74,7 @@ All backends **must** normalize API responses into `iface.Cond`'s canonical unit
 - `WinddirDegree`: `[0, 359]` (direction wind blows *from*: `0`=N, `90`=E, `180`=S, `270`=W).
 - `ChanceOfRainPercent`, `Humidity`: `[0, 100]`.
 - Optional numeric fields on `iface.Cond` are pointers (`*float32`, `*int`). Frontends **must** nil-check before dereferencing; backends should leave unknown values `nil` rather than fabricating zeros.
-- `Day.Slots` should be ordered chronologically by `Time`. Table frontends (`ascii-art-table`, `emoji`, `markdown`) select the slot closest to `08:00`, `12:00`, `19:00`, and `23:00`.
+- `Day.Slots` should be ordered chronologically by `Time`. Table frontends (`aat`, `emoji`, `md`) select the slot closest to `08:00`, `12:00`, `19:00`, and `23:00`.
 - When `numdays <= 0`, every backend returns current conditions with an empty `Forecast` slice and no error.
 
 ### `WeatherCode` Exhaustiveness

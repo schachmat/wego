@@ -61,7 +61,7 @@ func TestFrontendsRenderAlerts(t *testing.T) {
 		t.Errorf("expected alert in markdown output:\n%s", mdOut)
 	}
 
-	jsonOut := renderToString(t, &jsnConfig{noIndent: true}, data, iface.UnitsMetric)
+	jsonOut := renderToString(t, &jsonConfig{noIndent: true}, data, iface.UnitsMetric)
 	var decoded iface.Data
 	if err := json.Unmarshal([]byte(jsonOut), &decoded); err != nil {
 		t.Fatalf("failed to decode json: %v", err)
@@ -73,7 +73,7 @@ func TestFrontendsRenderAlerts(t *testing.T) {
 	// Empty alerts are omitted from json and produce no alert markers elsewhere.
 	noAlerts := data
 	noAlerts.Alerts = nil
-	noAlertsJSON := renderToString(t, &jsnConfig{noIndent: true}, noAlerts, iface.UnitsMetric)
+	noAlertsJSON := renderToString(t, &jsonConfig{noIndent: true}, noAlerts, iface.UnitsMetric)
 	if strings.Contains(noAlertsJSON, `"Alerts"`) {
 		t.Errorf("expected Alerts to be omitted when empty, got %s", noAlertsJSON)
 	}

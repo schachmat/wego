@@ -331,17 +331,18 @@ func TestParseConfigAndFlags(t *testing.T) {
 
 	t.Run("renamed 3.0 keys print hint without aliasing and stay idempotent", func(t *testing.T) {
 		cfgPath := filepath.Join(t.TempDir(), "wegorc")
-		if err := os.WriteFile(cfgPath, []byte("weather-api-key=secret\n"), 0600); err != nil {
+		if err := os.WriteFile(cfgPath, []byte("weather-api-key=secret\njsn-no-indent=true\n"), 0600); err != nil {
 			t.Fatal(err)
 		}
 
-		newFS := func() (*flag.FlagSet, *string) {
+		newFS := func() (*flag.FlagSet, *string, *bool) {
 			fs := flag.NewFlagSet("wego", flag.ContinueOnError)
 			key := fs.String("weatherapi-api-key", "", "weatherapi api key")
-			return fs, key
+			noIndent := fs.Bool("json-no-indent", false, "json no indent")
+			return fs, key, noIndent
 		}
 
-		fs1, key1 := newFS()
+		fs1, key1, noIndent1 := newFS()
 		var stderr bytes.Buffer
 		if err := parseConfigAndFlags(fs1, cfgPath, nil, &stderr); err != nil {
 			t.Fatalf("first run failed: %v", err)
@@ -349,23 +350,33 @@ func TestParseConfigAndFlags(t *testing.T) {
 		if *key1 != "" {
 			t.Errorf("expected no automatic aliasing to weatherapi-api-key, got %q", *key1)
 		}
+		if *noIndent1 {
+			t.Error("expected no automatic aliasing to json-no-indent")
+		}
 		if !strings.Contains(stderr.String(), `renamed to "weatherapi-api-key" in wego 3.0`) {
-			t.Errorf("expected rename hint in stderr, got %q", stderr.String())
+			t.Errorf("expected weatherapi rename hint in stderr, got %q", stderr.String())
+		}
+		if !strings.Contains(stderr.String(), `renamed to "json-no-indent" in wego 3.0`) {
+			t.Errorf("expected json-no-indent rename hint in stderr, got %q", stderr.String())
 		}
 		firstRaw, err := os.ReadFile(cfgPath)
 		if err != nil {
 			t.Fatal(err)
 		}
-		wantComment := "# renamed to weatherapi-api-key in wego 3.0\nweather-api-key=secret\n"
-		if !strings.Contains(string(firstRaw), wantComment) {
-			t.Errorf("expected rename comment and preserved key in config, got:\n%s", firstRaw)
+		for _, want := range []string{
+			"# renamed to weatherapi-api-key in wego 3.0\nweather-api-key=secret\n",
+			"# renamed to json-no-indent in wego 3.0\njsn-no-indent=true\n",
+		} {
+			if !strings.Contains(string(firstRaw), want) {
+				t.Errorf("expected %q in config, got:\n%s", want, firstRaw)
+			}
 		}
 
 		infoBefore, err := os.Stat(cfgPath)
 		if err != nil {
 			t.Fatal(err)
 		}
-		fs2, _ := newFS()
+		fs2, _, _ := newFS()
 		stderr.Reset()
 		if err := parseConfigAndFlags(fs2, cfgPath, nil, &stderr); err != nil {
 			t.Fatalf("second run failed: %v", err)

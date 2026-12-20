@@ -43,7 +43,7 @@ func (c *mdConfig) formatRain(cond iface.Cond) string {
 func (c *mdConfig) formatCond(cond iface.Cond, current bool) ([]string, string, error) {
 	icon, ok := emojiIcons[cond.Code]
 	if !ok {
-		return nil, "", fmt.Errorf("markdown-frontend: unknown weather code %d", cond.Code)
+		return nil, "", fmt.Errorf("md-frontend: unknown weather code %d", cond.Code)
 	}
 
 	desc := cond.Desc
@@ -144,5 +144,5 @@ func (c *mdConfig) Render(w io.Writer, r iface.Data, unitSystem iface.UnitSystem
 }
 
 func init() {
-	iface.AllFrontends["markdown"] = &mdConfig{}
+	iface.AllFrontends["md"] = &mdConfig{}
 }

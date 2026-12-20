@@ -177,5 +177,5 @@ func (c *aatConfig) Render(w io.Writer, r iface.Data, unitSystem iface.UnitSyste
 }
 
 func init() {
-	iface.AllFrontends["ascii-art-table"] = &aatConfig{}
+	iface.AllFrontends["aat"] = &aatConfig{}
 }

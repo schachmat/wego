@@ -511,7 +511,7 @@ func TestFrontendsRender(t *testing.T) {
 	})
 
 	t.Run("json indented and compact round-trip", func(t *testing.T) {
-		indented := renderToString(t, &jsnConfig{noIndent: false}, data, iface.UnitsMetric)
+		indented := renderToString(t, &jsonConfig{noIndent: false}, data, iface.UnitsMetric)
 		if !strings.HasSuffix(indented, "\n") {
 			t.Errorf("expected trailing newline in indented json output")
 		}
@@ -526,7 +526,7 @@ func TestFrontendsRender(t *testing.T) {
 			t.Errorf("round-trip mismatch: got %+v", roundTrip1)
 		}
 
-		compact := renderToString(t, &jsnConfig{noIndent: true}, data, iface.UnitsMetric)
+		compact := renderToString(t, &jsonConfig{noIndent: true}, data, iface.UnitsMetric)
 		if !strings.HasSuffix(compact, "\n") {
 			t.Errorf("expected trailing newline in compact json output")
 		}
@@ -552,12 +552,15 @@ func TestFrontendFlagsRegistered(t *testing.T) {
 	(&aatConfig{}).Setup()
 	(&emojiConfig{}).Setup()
 	(&mdConfig{}).Setup()
-	(&jsnConfig{}).Setup()
+	(&jsonConfig{}).Setup()
 
-	for _, name := range []string{"monochrome", "lang", "dual-temp", "aat-coords", "aat-compact", "md-coords", "jsn-no-indent"} {
+	for _, name := range []string{"monochrome", "lang", "dual-temp", "aat-coords", "aat-compact", "md-coords", "json-no-indent"} {
 		if flag.Lookup(name) == nil {
 			t.Errorf("expected flag %q to be registered", name)
 		}
+	}
+	if flag.Lookup("jsn-no-indent") != nil {
+		t.Error("expected removed flag jsn-no-indent not to be registered")
 	}
 }
 
@@ -794,7 +797,7 @@ func TestFrontendsRenderErrors(t *testing.T) {
 		{"aat", &aatConfig{}},
 		{"emoji", &emojiConfig{}},
 		{"md", &mdConfig{}},
-		{"json", &jsnConfig{}},
+		{"json", &jsonConfig{}},
 	} {
 		if err := tc.fe.Render(failingWriter{}, data, iface.UnitsMetric); err == nil {
 			t.Errorf("%s: expected write error from failingWriter", tc.name)

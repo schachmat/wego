@@ -209,6 +209,18 @@ func unknownBackendMessage(name string) string {
 	return fmt.Sprintf("Could not find selected backend %q", name)
 }
 
+var renamedFrontends30 = map[string]string{
+	"ascii-art-table": "aat",
+	"markdown":        "md",
+}
+
+func unknownFrontendMessage(name string) string {
+	if renamed, ok := renamedFrontends30[name]; ok {
+		return fmt.Sprintf("Could not find selected frontend %q (renamed to %q in wego 3.0)", name, renamed)
+	}
+	return fmt.Sprintf("Could not find selected frontend %q", name)
+}
+
 func main() {
 	// initialize backends and frontends (flags and default config)
 	frontends.Setup()
@@ -232,8 +244,8 @@ func main() {
 	flag.StringVar(unitSystem, "u", "metric", "`UNITSYSTEM` to use for output. (shorthand)\n    \tChoices are: metric, imperial, si, metric-ms, metric-bft, imperial-bft")
 	selectedBackend := flag.String("backend", "owm", "`BACKEND` to be used")
 	flag.StringVar(selectedBackend, "b", "owm", "`BACKEND` to be used (shorthand)")
-	selectedFrontend := flag.String("frontend", "ascii-art-table", "`FRONTEND` to be used")
-	flag.StringVar(selectedFrontend, "f", "ascii-art-table", "`FRONTEND` to be used (shorthand)")
+	selectedFrontend := flag.String("frontend", "aat", "`FRONTEND` to be used")
+	flag.StringVar(selectedFrontend, "f", "aat", "`FRONTEND` to be used (shorthand)")
 	flag.Bool("man", false, "Generate man page and print to stdout")
 	cacheTTL := flag.Duration("cache-ttl", time.Hour, "`DURATION` to cache weather data on disk (0 to disable)")
 
@@ -321,7 +333,7 @@ func main() {
 	// get selected frontend and render the weather data with it
 	fe, ok := iface.AllFrontends[*selectedFrontend]
 	if !ok {
-		log.Fatalf("Could not find selected frontend \"%s\"", *selectedFrontend)
+		log.Fatal(unknownFrontendMessage(*selectedFrontend))
 	}
 	if err := fe.Render(os.Stdout, r, unit); err != nil {
 		log.Fatalf("Error rendering weather data: %v", err)

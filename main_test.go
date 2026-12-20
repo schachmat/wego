@@ -291,15 +291,30 @@ func TestRegisteredPlugins(t *testing.T) {
 	}
 
 	wantFrontends := []string{
-		"ascii-art-table",
+		"aat",
 		"emoji",
-		"markdown",
+		"md",
 		"json",
+	}
+	if len(iface.AllFrontends) != len(wantFrontends) {
+		t.Errorf("got %d registered frontends, want %d", len(iface.AllFrontends), len(wantFrontends))
 	}
 	for _, name := range wantFrontends {
 		if _, ok := iface.AllFrontends[name]; !ok {
 			t.Errorf("expected frontend %q to be registered", name)
 		}
+	}
+}
+
+func TestUnknownFrontendMessage(t *testing.T) {
+	if got := unknownFrontendMessage("ascii-art-table"); !strings.Contains(got, `renamed to "aat" in wego 3.0`) {
+		t.Errorf("unexpected renamed message: %q", got)
+	}
+	if got := unknownFrontendMessage("markdown"); !strings.Contains(got, `renamed to "md" in wego 3.0`) {
+		t.Errorf("unexpected renamed message: %q", got)
+	}
+	if got := unknownFrontendMessage("nonexistent"); got != `Could not find selected frontend "nonexistent"` {
+		t.Errorf("unexpected unknown message: %q", got)
 	}
 }
 
@@ -325,8 +340,11 @@ func TestWritePluginLists(t *testing.T) {
 	if strings.Contains(out, "openweathermap") || strings.Contains(out, "yr.no") {
 		t.Errorf("did not expect old backend keys in output: %q", out)
 	}
-	if !strings.Contains(out, "Available frontends:") || !strings.Contains(out, "ascii-art-table") || !strings.Contains(out, "markdown") {
+	if !strings.Contains(out, "Available frontends:") || !strings.Contains(out, "aat") || !strings.Contains(out, "md") {
 		t.Errorf("unexpected frontends output: %q", out)
+	}
+	if strings.Contains(out, "ascii-art-table") || strings.Contains(out, "markdown") {
+		t.Errorf("did not expect old frontend keys in output: %q", out)
 	}
 }
 
@@ -511,7 +529,7 @@ func TestMainCLI(t *testing.T) {
 		tmp := t.TempDir()
 		wegorc := filepath.Join(tmp, "wegorc")
 		fixture := writeCLIFixture(t, tmp)
-		stdout, stderr, err := runWegoCLI(t, wegorc, "-a", "home", "-aliases", "home="+fixture, "--backend", "json", "--frontend", "markdown", "--cache-ttl", "0")
+		stdout, stderr, err := runWegoCLI(t, wegorc, "-a", "home", "-aliases", "home="+fixture, "--backend", "json", "--frontend", "md", "--cache-ttl", "0")
 		if err != nil {
 			t.Fatalf("unexpected error: %v (stderr: %s)", err, stderr)
 		}
@@ -576,6 +594,19 @@ func TestMainCLI(t *testing.T) {
 		}
 		if !strings.Contains(stderr, "Could not find selected frontend") {
 			t.Errorf("unexpected stderr: %s", stderr)
+		}
+	})
+
+	t.Run("renamed 3.0 frontend fails with rename hint", func(t *testing.T) {
+		tmp := t.TempDir()
+		wegorc := filepath.Join(tmp, "wegorc")
+		fixture := writeCLIFixture(t, tmp)
+		_, stderr, err := runWegoCLI(t, wegorc, "--backend", "json", "--frontend", "ascii-art-table", "--cache-ttl", "0", "-l", fixture)
+		if err == nil {
+			t.Fatal("expected non-zero exit for renamed frontend")
+		}
+		if !strings.Contains(stderr, `renamed to "aat" in wego 3.0`) {
+			t.Errorf("expected rename hint in stderr, got: %s", stderr)
 		}
 	})
 
