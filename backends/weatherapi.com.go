@@ -162,7 +162,7 @@ func (c *weatherApiConfig) Setup() {
 
 func (c *weatherApiConfig) fetch(apiURL, safeURL string) (*weatherApiResponse, error) {
 	if c.debug {
-		fmt.Printf("Fetching %s\n", safeURL)
+		log.Printf("Fetching %s\n", safeURL)
 	}
 	res, err := httpClient.Get(apiURL)
 	if err != nil {
@@ -179,7 +179,7 @@ func (c *weatherApiConfig) fetch(apiURL, safeURL string) (*weatherApiResponse, e
 	}
 
 	if c.debug {
-		fmt.Printf("Response (%s):\n%s\n", safeURL, string(body))
+		log.Printf("Response (%s):\n%s\n", safeURL, string(body))
 	}
 
 	if res.StatusCode < http.StatusOK || res.StatusCode >= http.StatusMultipleChoices {

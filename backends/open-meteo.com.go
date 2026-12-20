@@ -313,7 +313,7 @@ func (opmeteo *openmeteoConfig) Fetch(location string, numdays int) (iface.Data,
 
 	if opmeteo.debug {
 		log.Println("Weather request:", safeURI)
-		fmt.Println("Weather response:", string(body))
+		log.Println("Weather response:", string(body))
 	}
 
 	var resp openmeteoResponse

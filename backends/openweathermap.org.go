@@ -91,7 +91,7 @@ func (c *openWeatherConfig) fetch(url string) (*openWeatherResponse, error) {
 	safeURL := RedactAPIKey(url, c.apiKey)
 	res, err := httpClient.Get(url)
 	if c.debug {
-		fmt.Printf("Fetching %s\n", safeURL)
+		log.Printf("Fetching %s\n", safeURL)
 	}
 	if err != nil {
 		return nil, fmt.Errorf(" Unable to get (%s) %s", safeURL, RedactAPIKey(err.Error(), c.apiKey))
@@ -104,7 +104,7 @@ func (c *openWeatherConfig) fetch(url string) (*openWeatherResponse, error) {
 	}
 
 	if c.debug {
-		fmt.Printf("Response (%s):\n%s\n", url, string(body))
+		log.Printf("Response (%s):\n%s\n", url, string(body))
 	}
 
 	if res.StatusCode != 200 {
