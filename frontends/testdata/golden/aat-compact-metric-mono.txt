@@ -1,0 +1,28 @@
+Weather for Berlin, DE (52.5°N 13.4°E)
+
+  Partly cloudy
+  21 (21) °C     
+  ↗ 14 – 22 km/h 
+  10 km          
+  0.4 mm/h | 15% 
+
+! [Warning] Storm Warning (https://alerts.example/1)
+! [Advisory] Wind Advisory
+Mon 15. Jun
+┌Morning──────────┬Noon─────────────┬Evening──────────┬Night────────────┐
+│  Sunny          │  Partly cloudy  │  Light showers  │  Heavy rain     │
+│  -6 (-8) °C     │  21 (21) °C     │  18 (18) °C     │  14 (14) °C     │
+│  ↓ 11 km/h      │  ↗ 14 – 22 km/h │  → 18 km/h      │  ↘ 28 – 45 km/h │
+│  10 km          │  10 km          │  8 km           │  4 km           │
+│  0.0 mm/h | 5%  │  0.0 mm/h | 15% │  1.2 mm/h | 60% │  4.5 mm/h | 85% │
+└─────────────────┴─────────────────┴─────────────────┴─────────────────┘
+Sunrise: 04:43  Sunset: 21:31
+Tue 16. Jun
+┌Morning──────────┬Noon─────────────┬Evening──────────┬Night────────────┐
+│  Fog            │  Sun|Cloud      │  Very long over…│  Unknown        │
+│  0 (0) °C       │  ? °C           │  16 (16) °C     │  -18 (-23) °C   │
+│  ↑ 7 km/h       │  ?              │  ↗ 16 km/h      │  ↑ 8 km/h       │
+│  2 km           │                 │  6 km           │  10 km          │
+│  0.0 mm/h | 20% │                 │  2.5 mm/h | 75% │  0.0 mm/h | 0%  │
+└─────────────────┴─────────────────┴─────────────────┴─────────────────┘
+Sunrise: 04:43  Sunset: 21:32

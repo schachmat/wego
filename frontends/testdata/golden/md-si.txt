@@ -1,0 +1,34 @@
+## Weather for Berlin, DE (52.5°N 13.4°E)
+
+ Partly cloudy            
+ ⛅️ 295 (294) K           
+ 🌬️ ↗ 4 – 6 m/s           
+ 👁️ 10 km                 
+ 💧 0.4 mm/h 15%          
+
+> ⚠️ **Storm Warning** *(Warning)* — [Details](https://alerts.example/1)
+> ⚠️ **Wind Advisory** *(Advisory)*
+
+### Forecast for Mon Jun 15
+
+🌅 Sunrise: 04:43 | 🌇 Sunset: 21:31
+
+| Morning                 | Noon                    | Evening                 | Night                   |
+| ----------------------- | ----------------------- | ----------------------- | ----------------------- |
+| Sunny                   | Partly cloudy           | Light showers           | Heavy rain              |
+| ☀️ 268 (265) K          | ⛅️ 295 (294) K          | 🌦 291 (291) K           | 🌧 287 (287) K           |
+| 🌬️ ↓ 3 m/s              | 🌬️ ↗ 4 – 6 m/s          | 🌬️ → 5 m/s              | 🌬️ ↘ 8 – 13 m/s         |
+| 👁️ 10 km                | 👁️ 10 km                | 👁️ 8 km                 | 👁️ 4 km                 |
+| 💦  0.0 mm/h 5%          | 💦  0.0 mm/h 15%         | 💦  1.2 mm/h 60%         | 💦  4.5 mm/h 85%         |
+
+### Forecast for Tue Jun 16
+
+🌅 Sunrise: 04:43 | 🌇 Sunset: 21:32
+
+| Morning                 | Noon                    | Evening                 | Night                   |
+| ----------------------- | ----------------------- | ----------------------- | ----------------------- |
+| Fog                     | Sun\|Cloud              | Very long overcast descr| Unknown                 |
+| 🌫 274 (273) K           | 🌨 ? K                   | 🌩 289 (289) K           | ✨ 255 (251) K          |
+| 🌬️ ↑ 2 m/s              | 🌬️ ?                    | 🌬️ ↗ 4 m/s              | 🌬️ ↑ 2 m/s              |
+| 👁️ 2 km                 | 👁️                      | 👁️ 6 km                 | 👁️ 10 km                |
+| 💦  0.0 mm/h 20%         | 💦                       | 💦  2.5 mm/h 75%         | 💦  0.0 mm/h 0%          |
