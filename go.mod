@@ -7,7 +7,6 @@ require (
 	github.com/mattn/go-runewidth v0.0.33
 	github.com/muesli/mango v0.2.0
 	github.com/muesli/roff v0.1.0
-	github.com/schachmat/ingo v0.0.0-20170403011506-a4bdc0729a3f
 	golang.org/x/sys v0.29.0
 )
 

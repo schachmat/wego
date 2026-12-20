@@ -4,7 +4,7 @@ Guidance for coding agents working in `github.com/schachmat/wego` (a terminal we
 
 ## Project Rules & Constraints
 
-- **No new Go dependencies**: Do not add external Go modules to `go.mod` (`CONTRIBUTING.md` explicitly forbids new dependencies to keep OS distro packaging simple). Stick to the Go standard library and existing dependencies (`go-colorable`, `go-runewidth`, `mango`, `roff`, `ingo`).
+- **No new Go dependencies**: Do not add external Go modules to `go.mod` (`CONTRIBUTING.md` explicitly forbids new dependencies to keep OS distro packaging simple). Stick to the Go standard library and existing dependencies (`go-colorable`, `go-runewidth`, `mango`, `roff`).
 - **New backends require a free tier**: Per `CONTRIBUTING.md`, only add weather backends that offer at least a free tier.
 - **Go version**: `go.mod` targets Go `1.27`. License is ISC.
 
@@ -12,7 +12,8 @@ Guidance for coding agents working in `github.com/schachmat/wego` (a terminal we
 
 `wego` uses a lightweight compile-time plugin registry via `init()` side effects:
 
-- `main.go` — Entry point. Blank-imports `backends` and `frontends`, calls `Setup()` on every registered plugin, defines global flags, handles `--man` man-page generation (`mango`/`roff`), resolves config path, parses config + flags via `schachmat/ingo`, applies positional shortcut args (single-digit integer overrides `-days`, any other positional arg overrides `-location`), resolves location aliases (via `aliases.go`) before cache lookup and fetching, checks/writes disk cache (`os.TempDir()/wego-cache-<sha256>.json`, default `--cache-ttl=1h`, `0` disables), calls `be.Fetch(...)`, maps `--units` to `iface.UnitSystem`, and calls `fe.Render(...)`.
+- `main.go` — Entry point. Blank-imports `backends` and `frontends`, calls `Setup()` on every registered plugin, defines global flags, handles `--man` man-page generation (`mango`/`roff`), resolves config path, parses config + flags natively (via `config.go`), applies positional shortcut args (single-digit integer overrides `-days`, any other positional arg overrides `-location`), resolves location aliases (via `aliases.go`) before cache lookup and fetching, checks/writes disk cache (`os.TempDir()/wego-cache-<sha256>.json`, default `--cache-ttl=1h`, `0` disables), calls `be.Fetch(...)`, maps `--units` to `iface.UnitSystem`, and calls `fe.Render(...)`.
+- `config.go` — Native `wegorc` config and flag parser (`parseFlagsWithConfig`, `parseConfigAndFlags`, `parseConfig`, `writeConfig`). Loads persisted defaults before `fs.Parse` so `flag.Visit` only sees explicit CLI flags, deduplicates shorthand flags, preserves obsolete keys with a warning, and rewrites the file in place only when changed.
 - `aliases.go` — Location alias parsing and resolution (`parseAliases`, `resolveAliasesPath`, `loadAliasesFile`, `lookupAlias`, `resolveLocation`). Supports `-a`/`--alias` (errors if unknown) and `-location-aliases`/`-aliases` flags, plus reading an `aliases` file in the config directory (or `.wego-aliases` for legacy dotfiles like `~/.wegorc`).
 - `iface/iface.go` — Shared domain model (`Data`, `Day`, `Cond`, `Astro`, `LatLon`, `WeatherCode`), unit conversion helpers (`UnitSystem.Temp`, `Speed`, `Distance`), `Backend` / `Frontend` interfaces, and global plugin maps (`iface.AllBackends`, `iface.AllFrontends`).
 - `backends/` — Weather data providers. Each file registers itself in `init()` into `iface.AllBackends["<name>"]` and declares its flags in `Setup()`.
@@ -65,10 +66,10 @@ All backends **must** normalize API responses into `iface.Cond`'s canonical unit
 
 Every `iface.WeatherCode` constant in `iface/iface.go` **must** have an entry in the icon maps of `frontends/ascii-art-table.go`, `frontends/emoji.go`, and `frontends/markdown.go`. An unmapped `WeatherCode` triggers `log.Fatalln` during rendering.
 
-### Flags, Config (`ingo`), & Man Page
+### Flags, Config, & Man Page
 
 - Config file resolution order (`resolveConfigPath` in `main.go`): `$WEGORC` → `os.UserConfigDir()/wego/wegorc` (if exists) → `$HOME/.wegorc` (legacy, if exists) → create `os.UserConfigDir()/wego/wegorc`.
-- `ingo.Parse("wego")` automatically persists and reads **every** registered Go `flag` as a key in `wegorc`, and `--man` walks `flag.VisitAll`.
+- `parseFlagsWithConfig` (in `config.go`) automatically persists and reads **every** registered Go `flag` as a key in `wegorc`, and `--man` walks `flag.VisitAll`.
 - Because `Setup()` runs for *all* backends and frontends on every invocation, always prefix plugin-specific flags (e.g., `<plugin>-api-key`, `<plugin>-api-key-file`, `<plugin>-debug`, `<plugin>-...`) to avoid flag collisions.
 - API-key backends should also register a `<plugin>-api-key-file` flag and resolve keys with `ResolveAPIKey` from `backends/apikey.go`.
 - Redact API keys in debug logging (see `safeURI` in `backends/pirateweather.net.go`).

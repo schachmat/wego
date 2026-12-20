@@ -17,7 +17,6 @@ import (
 	"github.com/muesli/mango"
 	"github.com/muesli/mango/mflag"
 	"github.com/muesli/roff"
-	"github.com/schachmat/ingo"
 	_ "github.com/schachmat/wego/backends"
 	_ "github.com/schachmat/wego/frontends"
 	"github.com/schachmat/wego/iface"
@@ -239,13 +238,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("Error determining config file path: %v", err)
 	}
-	// ingo reads the WEGORC environment variable to determine the config file
-	// path. We set it here so that our resolved path (including XDG/legacy
-	// fallback logic) is used rather than ingo's built-in $HOME/.wegorc default.
-	if err := os.Setenv("WEGORC", configPath); err != nil {
-		log.Fatalf("Error setting WEGORC environment variable: %v", err)
-	}
-	if err := ingo.Parse("wego"); err != nil {
+	if err := parseFlagsWithConfig(configPath); err != nil {
 		log.Fatalf("Error parsing config: %v", err)
 	}
 

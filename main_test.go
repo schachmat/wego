@@ -546,4 +546,72 @@ func TestMainCLI(t *testing.T) {
 			t.Errorf("unexpected stderr: %s", stderr)
 		}
 	})
+
+	t.Run("config file defaults apply and CLI flags override without overwriting", func(t *testing.T) {
+		tmp := t.TempDir()
+		wegorc := filepath.Join(tmp, "wegorc")
+		fixture := writeCLIFixture(t, tmp)
+		cfg := "backend=json\nfrontend=json\ncache-ttl=0\ndays=2\nlocation=" + fixture + "\n"
+		if err := os.WriteFile(wegorc, []byte(cfg), 0600); err != nil {
+			t.Fatal(err)
+		}
+
+		stdout, stderr, err := runWegoCLI(t, wegorc)
+		if err != nil {
+			t.Fatalf("config-driven run failed: %v (stderr: %s)", err, stderr)
+		}
+		var got iface.Data
+		if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+			t.Fatalf("invalid JSON output: %v\n%s", err, stdout)
+		}
+		if len(got.Forecast) != 2 {
+			t.Fatalf("expected 2 forecast days from config, got %d", len(got.Forecast))
+		}
+
+		stdout, stderr, err = runWegoCLI(t, wegorc, "-d", "1")
+		if err != nil {
+			t.Fatalf("override run failed: %v (stderr: %s)", err, stderr)
+		}
+		var overridden iface.Data
+		if err := json.Unmarshal([]byte(stdout), &overridden); err != nil {
+			t.Fatalf("invalid JSON output: %v\n%s", err, stdout)
+		}
+		if len(overridden.Forecast) != 1 {
+			t.Fatalf("expected 1 forecast day from CLI override, got %d", len(overridden.Forecast))
+		}
+
+		raw, err := os.ReadFile(wegorc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(raw), "days=2\n") {
+			t.Errorf("expected days=2 to remain in config after CLI override, got:\n%s", raw)
+		}
+	})
+
+	t.Run("persisted alias is cleared by explicit -l or positional location", func(t *testing.T) {
+		tmp := t.TempDir()
+		wegorc := filepath.Join(tmp, "wegorc")
+		fixture := writeCLIFixture(t, tmp)
+		cfg := "backend=json\nfrontend=json\ncache-ttl=0\nalias=nonexistent\n"
+		if err := os.WriteFile(wegorc, []byte(cfg), 0600); err != nil {
+			t.Fatal(err)
+		}
+
+		stdout, stderr, err := runWegoCLI(t, wegorc, "-l", fixture)
+		if err != nil {
+			t.Fatalf("explicit -l run failed: %v (stderr: %s)", err, stderr)
+		}
+		if !strings.Contains(stdout, "CLI Test City") {
+			t.Errorf("expected fixture output for -l, got:\n%s", stdout)
+		}
+
+		stdout, stderr, err = runWegoCLI(t, wegorc, fixture)
+		if err != nil {
+			t.Fatalf("positional location run failed: %v (stderr: %s)", err, stderr)
+		}
+		if !strings.Contains(stdout, "CLI Test City") {
+			t.Errorf("expected fixture output for positional arg, got:\n%s", stdout)
+		}
+	})
 }
