@@ -257,6 +257,10 @@ func runApp(args []string, stdout, stderr io.Writer) error {
 	if !ok {
 		return fmt.Errorf("could not find selected backend %q", *selectedBackend)
 	}
+	fe, ok := iface.AllFrontends[*selectedFrontend]
+	if !ok {
+		return fmt.Errorf("could not find selected frontend %q", *selectedFrontend)
+	}
 
 	var backendLang string
 	var backendLangFlagSet bool
@@ -307,10 +311,6 @@ func runApp(args []string, stdout, stderr io.Writer) error {
 		}
 	}
 
-	fe, ok := iface.AllFrontends[*selectedFrontend]
-	if !ok {
-		return fmt.Errorf("could not find selected frontend %q", *selectedFrontend)
-	}
 	if err := fe.Render(stdout, r, units); err != nil {
 		return fmt.Errorf("error rendering weather data: %w", err)
 	}
