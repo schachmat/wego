@@ -65,7 +65,7 @@ type weatherApiConfig struct {
 	lang       string
 }
 
-const (
+var (
 	weatherApiURI = "https://api.weatherapi.com/v1/forecast.json?key=%s&q=%s&days=%s&aqi=no&alerts=no&lang=%s"
 )
 

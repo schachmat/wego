@@ -73,7 +73,7 @@ type wwoConfig struct {
 	debug      bool
 }
 
-const (
+var (
 	wwoSuri = "https://api.worldweatheronline.com/premium/v1/search.ashx?"
 	wwoWuri = "https://api.worldweatheronline.com/premium/v1/weather.ashx?"
 )

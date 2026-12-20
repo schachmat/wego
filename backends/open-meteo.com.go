@@ -82,7 +82,7 @@ type openmeteoResponse struct {
 	Daily Daily
 }
 
-const (
+var (
 	openmeteoURI = "https://api.open-meteo.com/v1/forecast?"
 )
 

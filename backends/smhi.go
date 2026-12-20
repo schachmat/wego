@@ -48,7 +48,7 @@ type smhiCondition struct {
 	Description string
 }
 
-const (
+var (
 	// API Spec: https://opendata.smhi.se/metfcst/snow1gv1/parameters
 	smhiWuri = "https://opendata-download-metfcst.smhi.se/api/category/snow1g/version/1/geotype/point/lon/%s/lat/%s/data.json"
 )

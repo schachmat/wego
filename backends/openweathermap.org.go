@@ -67,7 +67,7 @@ func (e openWeatherErrorReponse) Error() string {
 	return fmt.Sprintf("Error Response from openweathermap.org (%v): %s", e.Code, e.Message)
 }
 
-const (
+var (
 	openweatherURI = "https://api.openweathermap.org/data/2.5/forecast?%s&appid=%s&units=metric&lang=%s"
 )
 
