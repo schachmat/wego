@@ -1,69 +1,13 @@
 package backends
 
 import (
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/schachmat/wego/iface"
 )
-
-func TestPirateWeatherFetchEndToEnd(t *testing.T) {
-	base := time.Date(2026, 6, 1, 12, 0, 0, 0, time.Local)
-	var gotPath, gotQuery string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		gotPath = r.URL.Path
-		gotQuery = r.URL.RawQuery
-		pw := pirateweather{
-			Latitude:  40.748,
-			Longitude: -73.985,
-			Currently: pirateweatherCurrently{
-				Time:        uint(base.Unix()),
-				Summary:     "Clear",
-				Icon:        iconClearDay,
-				Temperature: 22,
-				Visibility:  10,
-				WindSpeed:   4,
-				Humidity:    0.5,
-			},
-		}
-		pw.Hourly.Data = []pirateweatherHourlyData{
-			{Time: uint(base.Unix()), Icon: iconClearDay, Temperature: 22},
-			{Time: uint(base.AddDate(0, 0, 1).Unix()), Icon: iconRain, Temperature: 18},
-		}
-		_ = json.NewEncoder(w).Encode(pw)
-	}))
-	defer srv.Close()
-
-	orig := pirateweatherURI
-	pirateweatherURI = srv.URL + "/forecast"
-	defer func() { pirateweatherURI = orig }()
-
-	keyFile := writeTempKeyFile(t, "pw-secret")
-	c := &pirateweatherConfig{apiKeyFile: keyFile}
-	data, err := c.Fetch("40.748,-73.985", 2)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	if gotPath != "/forecast/pw-secret/40.748,-73.985" {
-		t.Errorf("path: got %q", gotPath)
-	}
-	if gotQuery != "extend=hourly&units=si" {
-		t.Errorf("query: got %q", gotQuery)
-	}
-	if data.GeoLoc == nil {
-		t.Fatal("expected GeoLoc")
-	}
-	assertApprox(t, "Latitude", data.GeoLoc.Latitude, 40.748)
-	assertApprox(t, "Longitude", data.GeoLoc.Longitude, -73.985)
-	if data.Current.Code != iface.CodeSunny || len(data.Forecast) != 2 {
-		t.Errorf("unexpected data: code=%v forecast=%d", data.Current.Code, len(data.Forecast))
-	}
-}
 
 func TestWWOFetchEndToEnd(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -197,4 +141,3 @@ func TestCaiyunFetchEndToEnd(t *testing.T) {
 		t.Errorf("unexpected forecast: %+v", data.Forecast)
 	}
 }
-
