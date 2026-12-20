@@ -9,7 +9,7 @@ import (
 // ResolveAPIKey determines the API key to use based on key and keyFile.
 // If key is non-empty, it takes precedence and is returned directly.
 // If key is empty and keyFile is non-empty, the contents of keyFile are read
-// with any trailing whitespace and newlines trimmed.
+// with any leading and trailing whitespace and newlines trimmed.
 // If both key and keyFile are empty, an empty string and nil error are returned.
 func ResolveAPIKey(key, keyFile string) (string, error) {
 	if key != "" {
@@ -22,5 +22,5 @@ func ResolveAPIKey(key, keyFile string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("unable to read api key file %s: %w", keyFile, err)
 	}
-	return strings.TrimRight(string(data), "\r\n \t"), nil
+	return strings.TrimSpace(string(data)), nil
 }

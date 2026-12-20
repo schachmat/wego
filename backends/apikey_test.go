@@ -63,6 +63,11 @@ func TestResolveAPIKey_TrailingWhitespaceAndNewlines(t *testing.T) {
 			content:  "my-secret-key \r\n\n\t  \n",
 			expected: "my-secret-key",
 		},
+		{
+			name:     "leading and trailing whitespace and newlines",
+			content:  "  \n\tmy-secret-key\r\n  ",
+			expected: "my-secret-key",
+		},
 	}
 
 	for _, tc := range testCases {
@@ -134,6 +139,10 @@ func TestResolveAPIKey_BothEmpty(t *testing.T) {
 }
 
 func TestBackendFlagsRegistered(t *testing.T) {
+	origCommandLine := flag.CommandLine
+	flag.CommandLine = flag.NewFlagSet("test-backends", flag.ContinueOnError)
+	defer func() { flag.CommandLine = origCommandLine }()
+
 	// Call Setup on all backend configurations to ensure flags are registered
 	owm := &openWeatherConfig{}
 	owm.Setup()
