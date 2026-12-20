@@ -12,16 +12,27 @@ import (
 	"github.com/schachmat/wego/iface"
 )
 
-func TestIsLatLon(t *testing.T) {
-	for _, valid := range []string{"40.748,-73.985", "52,13", "-33.8688,151.2093", " 59.91,10.75 "} {
+func TestIsLatLonAndParseLatLon(t *testing.T) {
+	for _, valid := range []string{"40.748,-73.985", "52,13", "-33.8688,151.2093", " 59.91,10.75 ", "-90,-180", "90,180"} {
 		if !isLatLon(valid) {
 			t.Errorf("expected isLatLon(%q) == true", valid)
 		}
 	}
-	for _, invalid := range []string{"Paris", "Los Angeles", "", ",", "48.85,", ",2.35", "48.85, 2.35"} {
+	for _, invalid := range []string{
+		"Paris", "Los Angeles", "", ",", "1,", "48.85,", ",2.35", "48.85, 2.35",
+		"91,0", "-91,0", "0,181", "0,-181", "NaN,0", "Inf,0", "0,-Inf", "1e1,20", "1_0,20",
+	} {
 		if isLatLon(invalid) {
 			t.Errorf("expected isLatLon(%q) == false", invalid)
 		}
+	}
+
+	q, err := latLonQuery("48.8566,2.3522", "latitude", "longitude")
+	if err != nil || q != "latitude=48.8566&longitude=2.3522" {
+		t.Errorf("latLonQuery valid: got (%q, %v)", q, err)
+	}
+	if _, err := latLonQuery("bad", "lat", "lon"); err == nil {
+		t.Error("expected error for invalid latLonQuery input")
 	}
 }
 

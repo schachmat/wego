@@ -14,18 +14,6 @@ import (
 	"github.com/schachmat/wego/iface"
 )
 
-const floatTol = 1e-3
-
-func assertApprox(t *testing.T, label string, got, want float32) {
-	t.Helper()
-	if math.Abs(float64(got-want)) > floatTol {
-		t.Errorf("%s: got %v, want %v (tol %v)", label, got, want, floatTol)
-	}
-}
-
-func floatPtr(v float32) *float32 { return &v }
-func intPtr(v int) *int           { return &v }
-
 // --- JSON backend ---
 
 func TestJSONBackendFetch(t *testing.T) {

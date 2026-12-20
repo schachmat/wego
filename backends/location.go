@@ -1,15 +1,15 @@
 package backends
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
-	"io"
-	"net/http"
+	"math"
 	"net/url"
 	"os"
 	"path/filepath"
-	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -17,7 +17,6 @@ import (
 var (
 	geocodeURI      = "https://geocoding-api.open-meteo.com/v1/search?name=%s&count=1&language=en&format=json"
 	geocodeCacheDir = ""
-	latLonRe        = regexp.MustCompile(`^-?[0-9]+(\.[0-9]+)?,-?[0-9]+(\.[0-9]+)?$`)
 )
 
 const geocodeCacheTTL = 30 * 24 * time.Hour
@@ -38,8 +37,49 @@ type geocodeCacheEntry struct {
 	DisplayName string    `json:"display_name"`
 }
 
+func parseCoordPart(s string) (float64, bool) {
+	if s == "" || strings.ContainsAny(s, "eEpP_ \t\r\n") {
+		return 0, false
+	}
+	v, err := strconv.ParseFloat(s, 64)
+	if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+		return 0, false
+	}
+	return v, true
+}
+
+// parseLatLon strictly parses a "lat,lon" coordinate pair, enforcing
+// latitude in [-90, 90] and longitude in [-180, 180].
+func parseLatLon(s string) (lat, lon float64, ok bool) {
+	parts := strings.Split(strings.TrimSpace(s), ",")
+	if len(parts) != 2 {
+		return 0, 0, false
+	}
+	lat, ok = parseCoordPart(parts[0])
+	if !ok || lat < -90 || lat > 90 {
+		return 0, 0, false
+	}
+	lon, ok = parseCoordPart(parts[1])
+	if !ok || lon < -180 || lon > 180 {
+		return 0, 0, false
+	}
+	return lat, lon, true
+}
+
+func latLonQuery(coords, latKey, lonKey string) (string, error) {
+	lat, lon, ok := parseLatLon(coords)
+	if !ok {
+		return "", fmt.Errorf("invalid coordinates %q: expected lat,lon", coords)
+	}
+	return fmt.Sprintf("%s=%s&%s=%s",
+		latKey, strconv.FormatFloat(lat, 'f', -1, 64),
+		lonKey, strconv.FormatFloat(lon, 'f', -1, 64),
+	), nil
+}
+
 func isLatLon(location string) bool {
-	return latLonRe.MatchString(strings.TrimSpace(location))
+	_, _, ok := parseLatLon(location)
+	return ok
 }
 
 func geocodeCachePath(location string) string {
@@ -97,24 +137,9 @@ func GeocodeLocation(location string) (float32, float32, string, error) {
 	}
 
 	reqURL := fmt.Sprintf(geocodeURI, url.QueryEscape(trimmed))
-	res, err := httpClient.Get(reqURL)
-	if err != nil {
-		return 0, 0, "", fmt.Errorf("unable to geocode location %q: %w", trimmed, err)
-	}
-	defer func() { _ = res.Body.Close() }()
-
-	if res.StatusCode != http.StatusOK {
-		return 0, 0, "", fmt.Errorf("unable to geocode location %q: http status %d", trimmed, res.StatusCode)
-	}
-
-	body, err := io.ReadAll(res.Body)
-	if err != nil {
-		return 0, 0, "", fmt.Errorf("unable to read geocode response for %q: %w", trimmed, err)
-	}
-
 	var resp geocodeResponse
-	if err := json.Unmarshal(body, &resp); err != nil {
-		return 0, 0, "", fmt.Errorf("unable to parse geocode response for %q: %w", trimmed, err)
+	if err := fetchJSON(context.Background(), reqURL, "", false, &resp); err != nil {
+		return 0, 0, "", fmt.Errorf("unable to geocode location %q: %w", trimmed, err)
 	}
 	if len(resp.Results) == 0 {
 		return 0, 0, "", fmt.Errorf("could not geocode location %q: no results found", trimmed)

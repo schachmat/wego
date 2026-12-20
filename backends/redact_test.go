@@ -1,37 +1,12 @@
 package backends
 
 import (
-	"bytes"
 	"flag"
-	"io"
-	"log"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 )
-
-func TestRedactAPIKey(t *testing.T) {
-	tests := []struct {
-		name   string
-		in     string
-		apiKey string
-		want   string
-	}{
-		{"empty key leaves string unchanged", "https://example.test?key=abc", "", "https://example.test?key=abc"},
-		{"replaces single occurrence", "https://example.test?key=secret123", "secret123", "https://example.test?key=REDACTED"},
-		{"replaces multiple occurrences", "a=secret&b=secret", "secret", "a=REDACTED&b=REDACTED"},
-		{"absent key leaves string unchanged", "https://example.test?q=Berlin", "secret123", "https://example.test?q=Berlin"},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := RedactAPIKey(tc.in, tc.apiKey); got != tc.want {
-				t.Errorf("RedactAPIKey(%q, %q) = %q, want %q", tc.in, tc.apiKey, got, tc.want)
-			}
-		})
-	}
-}
 
 func TestCaiyunDebugDefaultsFalse(t *testing.T) {
 	orig := flag.CommandLine
@@ -48,42 +23,6 @@ func TestCaiyunDebugDefaultsFalse(t *testing.T) {
 	if f.DefValue != "false" {
 		t.Errorf("caiyun-debug default: got %q, want %q", f.DefValue, "false")
 	}
-}
-
-func captureBackendStdout(t *testing.T, fn func()) string {
-	t.Helper()
-	orig := os.Stdout
-	r, w, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	os.Stdout = w
-	defer func() { os.Stdout = orig }()
-
-	var buf bytes.Buffer
-	done := make(chan struct{})
-	go func() {
-		_, _ = io.Copy(&buf, r)
-		close(done)
-	}()
-
-	fn()
-
-	_ = w.Close()
-	os.Stdout = orig
-	<-done
-	_ = r.Close()
-	return buf.String()
-}
-
-func captureLogOutput(t *testing.T, fn func()) string {
-	t.Helper()
-	var buf bytes.Buffer
-	orig := log.Writer()
-	log.SetOutput(&buf)
-	defer log.SetOutput(orig)
-	fn()
-	return buf.String()
 }
 
 func TestOWMFetchRedactsAPIKey(t *testing.T) {

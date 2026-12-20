@@ -33,3 +33,17 @@ func RedactAPIKey(s, apiKey string) string {
 	}
 	return strings.ReplaceAll(s, apiKey, "REDACTED")
 }
+
+func requireAPIKey(key, keyFile, backend, signupURL string) (string, error) {
+	resolved, err := ResolveAPIKey(key, keyFile)
+	if err != nil {
+		return "", fmt.Errorf("%s: failed to read API key file: %w", backend, err)
+	}
+	if resolved == "" {
+		if signupURL != "" {
+			return "", fmt.Errorf("%s: no API key specified; register at %s", backend, signupURL)
+		}
+		return "", fmt.Errorf("%s: no API key specified", backend)
+	}
+	return resolved, nil
+}
