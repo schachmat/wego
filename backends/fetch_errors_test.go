@@ -18,8 +18,8 @@ func TestFetchMissingAPIKeysAndFiles(t *testing.T) {
 		backend iface.Backend
 		loc     string
 	}{
-		{"owm missing key", &openWeatherConfig{}, "Berlin"},
-		{"owm missing key file", &openWeatherConfig{apiKeyFile: missingFile}, "Berlin"},
+		{"owm missing key", &owmConfig{}, "Berlin"},
+		{"owm missing key file", &owmConfig{apiKeyFile: missingFile}, "Berlin"},
 		{"openmeteo missing key file", &openmeteoConfig{apiKeyFile: missingFile}, "52.52,13.405"},
 		{"caiyun missing key", &CaiyunConfig{}, "39.9,116.4"},
 		{"caiyun missing key file", &CaiyunConfig{apiKeyFile: missingFile}, "39.9,116.4"},
