@@ -6,7 +6,6 @@ import (
 	"flag"
 	"io"
 	"log"
-	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -259,7 +258,7 @@ func (c *wwoConfig) getCoordinatesFromAPI(queryParams []string, res chan *iface.
 	var coordResp wwoCoordinateResp
 	requri := wwoSuri + strings.Join(queryParams, "&")
 	safeURI := RedactAPIKey(requri, c.apiKey)
-	hres, err := http.Get(requri)
+	hres, err := httpClient.Get(requri)
 
 	if c.debug {
 		log.Println("Geo location request:", safeURI)
@@ -335,7 +334,7 @@ func (c *wwoConfig) Fetch(loc string, numdays int) iface.Data {
 	requri := wwoWuri + strings.Join(params, "&")
 	safeURI := RedactAPIKey(requri, c.apiKey)
 
-	res, err := http.Get(requri)
+	res, err := httpClient.Get(requri)
 	if err != nil {
 		log.Fatal("Unable to get weather data: ", RedactAPIKey(err.Error(), c.apiKey))
 	} else if res.StatusCode != 200 {

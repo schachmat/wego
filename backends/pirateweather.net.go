@@ -7,7 +7,6 @@ import (
 	"io"
 	"log"
 	"math"
-	"net/http"
 	"time"
 
 	"github.com/schachmat/wego/iface"
@@ -47,7 +46,7 @@ func (c *pirateweatherConfig) Fetch(location string, numdays int) iface.Data {
 	res := iface.Data{}
 	res.Location = location
 	reqURI := fmt.Sprintf("%s/%s/%s?extend=hourly&units=si", pirateweatherURI, c.apiKey, location)
-	apiRes, err := http.Get(reqURI)
+	apiRes, err := httpClient.Get(reqURI)
 	if err != nil {
 		log.Fatalf("Failed to fetch pirateweather data: %s\n", RedactAPIKey(err.Error(), c.apiKey))
 	}

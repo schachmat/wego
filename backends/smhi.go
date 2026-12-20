@@ -6,7 +6,6 @@ import (
 	"github.com/schachmat/wego/iface"
 	"io"
 	"log"
-	"net/http"
 	"regexp"
 	"strings"
 	"time"
@@ -89,7 +88,7 @@ func (c *smhiConfig) Setup() {
 }
 
 func (c *smhiConfig) fetch(url string) (*smhiResponse, error) {
-	resp, err := http.Get(url)
+	resp, err := httpClient.Get(url)
 	if err != nil {
 		return nil, fmt.Errorf("Unable to get (%s): %v", url, err)
 	} else if resp.StatusCode != 200 {
