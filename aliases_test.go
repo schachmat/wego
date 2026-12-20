@@ -93,16 +93,49 @@ func TestParseAliases(t *testing.T) {
 	}
 }
 
+func TestResolveAliasesPath(t *testing.T) {
+	tests := []struct {
+		name       string
+		configPath string
+		expected   string
+	}{
+		{
+			name:       "XDG config path uses aliases file",
+			configPath: filepath.Join("/home/user", ".config", "wego", "wegorc"),
+			expected:   filepath.Join("/home/user", ".config", "wego", "aliases"),
+		},
+		{
+			name:       "legacy dotfile config uses .wego-aliases",
+			configPath: filepath.Join("/home/user", ".wegorc"),
+			expected:   filepath.Join("/home/user", ".wego-aliases"),
+		},
+		{
+			name:       "custom non-dotfile config uses aliases in same dir",
+			configPath: filepath.Join("/etc", "wego", "config"),
+			expected:   filepath.Join("/etc", "wego", "aliases"),
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := resolveAliasesPath(tc.configPath)
+			if got != tc.expected {
+				t.Errorf("resolveAliasesPath(%q) = %q, expected %q", tc.configPath, got, tc.expected)
+			}
+		})
+	}
+}
+
 func TestLookupAlias(t *testing.T) {
 	aliases := map[string]string{
-		"home":      "27.35,-82.49",
-		"work":      "28.4311,-81.3077",
-		"office":    "work",
-		"headquar":  "office",
-		"loopa":     "loopb",
-		"loopb":     "loopa",
-		"airport":   "kmco",
-		"kmco":      "28.4311,-81.3077",
+		"home":     "27.35,-82.49",
+		"work":     "28.4311,-81.3077",
+		"office":   "work",
+		"headquar": "office",
+		"loopa":    "loopb",
+		"loopb":    "loopa",
+		"airport":  "kmco",
+		"kmco":     "28.4311,-81.3077",
 	}
 
 	tests := []struct {
@@ -262,11 +295,12 @@ func TestResolveLocation(t *testing.T) {
 	}
 
 	tests := []struct {
-		name     string
-		loc      string
-		alias    string
-		aliases  map[string]string
-		expected string
+		name      string
+		loc       string
+		alias     string
+		aliases   map[string]string
+		expected  string
+		expectErr bool
 	}{
 		{
 			name:     "alias flag provided and resolves",
@@ -283,11 +317,18 @@ func TestResolveLocation(t *testing.T) {
 			expected: "27.35,-82.49",
 		},
 		{
-			name:     "alias flag provided but unknown falls back to alias value",
-			loc:      "40.748,-73.985",
-			alias:    "unknown-place",
-			aliases:  aliases,
-			expected: "unknown-place",
+			name:      "alias flag provided but unknown returns error",
+			loc:       "40.748,-73.985",
+			alias:     "unknown-place",
+			aliases:   aliases,
+			expectErr: true,
+		},
+		{
+			name:      "alias flag provided with nil aliases returns error",
+			loc:       "40.748,-73.985",
+			alias:     "home",
+			aliases:   nil,
+			expectErr: true,
 		},
 		{
 			name:     "positional location matches alias and resolves",
@@ -335,7 +376,17 @@ func TestResolveLocation(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got := resolveLocation(tc.loc, tc.alias, tc.aliases)
+			got, err := resolveLocation(tc.loc, tc.alias, tc.aliases)
+			if tc.expectErr {
+				if err == nil {
+					t.Errorf("resolveLocation(%q, %q) expected error, got %q", tc.loc, tc.alias, got)
+				}
+				return
+			}
+			if err != nil {
+				t.Errorf("resolveLocation(%q, %q) unexpected error: %v", tc.loc, tc.alias, err)
+				return
+			}
 			if got != tc.expected {
 				t.Errorf("resolveLocation(%q, %q) = %q, expected %q", tc.loc, tc.alias, got, tc.expected)
 			}

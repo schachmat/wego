@@ -69,13 +69,13 @@ You can configure shortcuts for frequently checked locations or coordinates in y
 ```
 location-aliases=home=27.35,-82.49,work=28.4311,-81.3077
 ```
-Or in an `aliases` file in your wego configuration directory (e.g. `~/.config/wego/aliases`):
+Or in an `aliases` file in your wego configuration directory (e.g. `~/.config/wego/aliases`, or `~/.wego-aliases` when using a legacy `~/.wegorc`):
 ```
 home=27.35,-82.49
 work=28.4311,-81.3077
 ```
 
-Aliases can then be passed with the `-a` / `--alias` flag, or directly as a location shortcut (case-insensitively):
+Aliases can then be passed with the `-a` / `--alias` flag (which returns an error if the alias is not defined), or directly as a location shortcut (case-insensitively):
 ```shell
 wego -a home
 wego home
