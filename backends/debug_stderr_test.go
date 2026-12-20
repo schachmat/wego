@@ -20,10 +20,7 @@ func TestDebugOutputLeavesJSONFrontendStdoutValid(t *testing.T) {
 			name: "openweathermap",
 			body: `{"cod":"200","city":{"name":"Berlin","country":"DE"},"list":[{"dt":1781524800,"main":{"temp":20,"feels_like":19,"humidity":50},"weather":[{"id":800,"description":"clear sky"}],"wind":{"speed":3,"deg":180}}]}`,
 			setup: func(t *testing.T, srvURL string) (iface.Backend, string) {
-				orig := openweatherURI
-				openweatherURI = srvURL + "/data/2.5/forecast?%s&appid=%s&units=metric&lang=%s"
-				t.Cleanup(func() { openweatherURI = orig })
-				return &openWeatherConfig{apiKey: "test-key", lang: "en", debug: true}, "Berlin"
+				return &owmConfig{apiKey: "test-key", lang: "en", debug: true, baseURL: srvURL + "/data/2.5/forecast?%s&appid=%s&units=metric&lang=%s"}, "Berlin"
 			},
 		},
 		{

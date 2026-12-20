@@ -172,7 +172,7 @@ func TestBackendFlagsRegistered(t *testing.T) {
 	defer func() { flag.CommandLine = origCommandLine }()
 
 	// Call Setup on all backend configurations to ensure flags are registered
-	owm := &openWeatherConfig{}
+	owm := &owmConfig{}
 	owm.Setup()
 
 	caiyun := &CaiyunConfig{}

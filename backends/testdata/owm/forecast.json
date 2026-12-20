@@ -1,0 +1,29 @@
+{
+	"cod": "200",
+	"city": {
+		"name": "San Francisco",
+		"country": "US",
+		"coord": {"lat": 37.7749, "lon": -122.4194},
+		"timezone": -28800,
+		"sunrise": 1611415194,
+		"sunset": 1611451383
+	},
+	"list": [
+		{
+			"dt": 1611468000,
+			"main": {"temp": 9.02, "feels_like": 6.94, "humidity": 80},
+			"weather": [{"id": 800, "description": "clear sky"}],
+			"wind": {"speed": 1.59, "gust": 4.0, "deg": 290},
+			"visibility": 10000,
+			"pop": 0.25,
+			"rain": {"3h": 3.0},
+			"snow": {"3h": 1.5}
+		},
+		{
+			"dt": 1611554400,
+			"main": {"temp": 12.0, "feels_like": 11.0, "humidity": 70},
+			"weather": [{"id": 500, "description": "light rain"}],
+			"wind": {"speed": 0.0, "deg": 180}
+		}
+	]
+}
