@@ -31,7 +31,7 @@ func (c *CaiyunConfig) Setup() {
 	flag.StringVar(&c.apiKey, "caiyun-api-key", "", "caiyun backend: the api `KEY` to use")
 	flag.StringVar(&c.apiKeyFile, "caiyun-api-key-file", "", "caiyun backend: the path to a `FILE` containing the api key")
 	flag.StringVar(&c.lang, "caiyun-lang", "en", "caiyun backend: the `LANGUAGE` to request from caiyunapp.com/")
-	flag.BoolVar(&c.debug, "caiyun-debug", true, "caiyun backend: print raw requests and responses")
+	flag.BoolVar(&c.debug, "caiyun-debug", false, "caiyun backend: print raw requests and responses")
 }
 
 var SkyconToIfaceCode map[string]iface.WeatherCode
@@ -93,7 +93,7 @@ func (c *CaiyunConfig) GetWeatherDataFromLocalBegin(lng float64, lat float64, nu
 		url += "fields=temperature"
 		resp, err := http.Get(url)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("%s", RedactAPIKey(err.Error(), c.apiKey))
 		}
 		defer resp.Body.Close()
 		body, err := io.ReadAll(resp.Body)
@@ -101,7 +101,7 @@ func (c *CaiyunConfig) GetWeatherDataFromLocalBegin(lng float64, lat float64, nu
 			return nil, err
 		}
 		if c.debug {
-			log.Printf("caiyun request phase 1 %v \n%v\n", url, string(body))
+			log.Printf("caiyun request phase 1 %v \n%v\n", RedactAPIKey(url, c.apiKey), string(body))
 		}
 		weatherData := &CaiyunWeather{}
 		if err := json.Unmarshal(body, weatherData); err != nil {
@@ -128,7 +128,7 @@ func (c *CaiyunConfig) GetWeatherDataFromLocalBegin(lng float64, lat float64, nu
 	)
 	resp, err := http.Get(url)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%s", RedactAPIKey(err.Error(), c.apiKey))
 	}
 	defer resp.Body.Close()
 	body, err := io.ReadAll(resp.Body)
@@ -136,7 +136,7 @@ func (c *CaiyunConfig) GetWeatherDataFromLocalBegin(lng float64, lat float64, nu
 		return nil, err
 	}
 	if c.debug {
-		log.Printf("caiyun request phase 2 %v \n%v\n", url, string(body))
+		log.Printf("caiyun request phase 2 %v \n%v\n", RedactAPIKey(url, c.apiKey), string(body))
 	}
 	weatherData := &CaiyunWeather{}
 	if err := json.Unmarshal(body, weatherData); err != nil {

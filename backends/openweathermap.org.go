@@ -79,13 +79,15 @@ func (c *openWeatherConfig) Setup() {
 }
 
 func (c *openWeatherConfig) fetch(url string) (*openWeatherResponse, error) {
+	safeURL := RedactAPIKey(url, c.apiKey)
 	res, err := http.Get(url)
 	if c.debug {
-		fmt.Printf("Fetching %s\n", url)
+		fmt.Printf("Fetching %s\n", safeURL)
 	}
 	if err != nil {
-		return nil, fmt.Errorf(" Unable to get (%s) %v", url, err)
+		return nil, fmt.Errorf(" Unable to get (%s) %s", safeURL, RedactAPIKey(err.Error(), c.apiKey))
 	}
+	url = safeURL
 	defer res.Body.Close()
 	body, err := io.ReadAll(res.Body)
 	if err != nil {

@@ -24,3 +24,12 @@ func ResolveAPIKey(key, keyFile string) (string, error) {
 	}
 	return strings.TrimSpace(string(data)), nil
 }
+
+// RedactAPIKey replaces all occurrences of apiKey in s with "REDACTED".
+// If apiKey is empty, s is returned unchanged.
+func RedactAPIKey(s, apiKey string) string {
+	if apiKey == "" {
+		return s
+	}
+	return strings.ReplaceAll(s, apiKey, "REDACTED")
+}
