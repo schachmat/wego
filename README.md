@@ -25,11 +25,12 @@ Run `wego --man` for the built-in manual page, or head to **[schachmat.github.io
 
 ## Architecture
 
-`wego` uses a lightweight compile-time plugin registry powered by `init()` side effects. `main.go` blank-imports `backends` and `frontends`, calls `Setup()` on every registered plugin, parses config and flags via `schachmat/ingo`, resolves location aliases, checks the disk cache, calls `be.Fetch(...)`, and hands the canonical `iface.Data` struct to `fe.Render(...)`.
+`wego` uses a lightweight compile-time plugin registry powered by `init()` side effects. `main.go` blank-imports `backends` and `frontends`, calls `Setup()` on every registered plugin, parses config and flags natively via `config.go`, resolves location aliases, checks the disk cache, calls `be.Fetch(...)`, and hands the canonical `iface.Data` struct to `fe.Render(...)`.
 
 ```text
 wego/
 ├── main.go              # Entry point, flags, config resolution, caching, --man
+├── config.go            # Native wegorc config and flag parser
 ├── aliases.go           # Location alias parsing and chain resolution
 ├── iface/
 │   └── iface.go         # Domain model (Data, Day, Cond, Astro, WeatherCode),
@@ -100,7 +101,7 @@ func init() {
 Backend checklist:
 
 * **Free tier required**: only add providers that offer at least a free tier (see [`CONTRIBUTING.md`](CONTRIBUTING.md)).
-* **Unique flag prefixes**: `Setup()` runs for *all* plugins on every invocation, and `ingo` persists every registered flag into `wegorc`.
+* **Unique flag prefixes**: `Setup()` runs for *all* plugins on every invocation, and every registered flag is persisted into `wegorc`.
 * **API key files**: support both `<name>-api-key` and `<name>-api-key-file` using `ResolveAPIKey` from `backends/apikey.go`, and **redact keys** in debug logs (see `safeURI` in `backends/pirateweather.net.go`).
 * **Canonical `iface.Cond` units**: `TempC` / `FeelsLikeC` in `°C`, `PrecipM` in **meters/hour** (`mm/h / 1000`), `VisibleDistM` in **meters** (`km * 1000`), `WindspeedKmph` / `WindGustKmph` in `km/h`, `WinddirDegree` in `[0, 359]`, and `nil` pointers when a field is unavailable rather than fabricating zeros.
 * **Offline tests**: add unit tests using `net/http/httptest` or JSON fixtures—never call live weather APIs from tests.
