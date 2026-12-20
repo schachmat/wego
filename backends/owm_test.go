@@ -1,6 +1,7 @@
 package backends
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -121,7 +122,7 @@ func TestOWMFetchEndToEndAndFixture(t *testing.T) {
 	keyFile := writeTempKeyFile(t, "owm-secret")
 	c := &owmConfig{apiKeyFile: keyFile, lang: "de", baseURL: srv.URL + "/data/2.5/forecast?%s&appid=%s&units=metric&lang=%s"}
 
-	data, err := c.Fetch("San Francisco", 5)
+	data, err := c.Fetch(context.Background(), "San Francisco", 5)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -147,13 +148,13 @@ func TestOWMFetchEndToEndAndFixture(t *testing.T) {
 		t.Errorf("expected calm wind 0.0 on day 1 slot 0, got %v", data.Forecast[1].Slots[0].WindspeedKmph)
 	}
 
-	if _, err := c.Fetch("10115", 0); err != nil {
+	if _, err := c.Fetch(context.Background(), "10115", 0); err != nil {
 		t.Fatalf("zip fetch error: %v", err)
 	}
-	if _, err := c.Fetch("94040,us", 0); err != nil {
+	if _, err := c.Fetch(context.Background(), "94040,us", 0); err != nil {
 		t.Fatalf("zip+country fetch error: %v", err)
 	}
-	dCoords, err := c.Fetch("52.52,13.405", 0)
+	dCoords, err := c.Fetch(context.Background(), "52.52,13.405", 0)
 	if err != nil {
 		t.Fatalf("coords fetch error: %v", err)
 	}
@@ -181,7 +182,7 @@ func TestOWMFetchErrorsAndRedaction(t *testing.T) {
 		var logOut string
 		stdout := captureBackendStdout(t, func() {
 			logOut = captureLogOutput(t, func() {
-				_, err = c.fetch(rawURL, secret)
+				_, err = c.fetch(context.Background(), rawURL, secret)
 			})
 		})
 		if err == nil || stdout != "" {
@@ -202,7 +203,7 @@ func TestOWMFetchErrorsAndRedaction(t *testing.T) {
 		}))
 		defer srv401.Close()
 
-		if _, err := c.fetch(srv401.URL+"?appid="+secret, secret); err == nil || !strings.Contains(err.Error(), "401") || strings.Contains(err.Error(), secret) {
+		if _, err := c.fetch(context.Background(), srv401.URL+"?appid="+secret, secret); err == nil || !strings.Contains(err.Error(), "401") || strings.Contains(err.Error(), secret) {
 			t.Fatalf("401 unexpected error: %v", err)
 		}
 
@@ -212,7 +213,7 @@ func TestOWMFetchErrorsAndRedaction(t *testing.T) {
 		}))
 		defer srv404.Close()
 
-		if _, err := c.fetch(srv404.URL, secret); err == nil || !strings.Contains(err.Error(), "city not found") {
+		if _, err := c.fetch(context.Background(), srv404.URL, secret); err == nil || !strings.Contains(err.Error(), "city not found") {
 			t.Fatalf("404 unexpected error: %v", err)
 		}
 	})
@@ -222,7 +223,7 @@ func TestOWMFetchErrorsAndRedaction(t *testing.T) {
 			_, _ = w.Write([]byte(`not json`))
 		}))
 		defer srvBad.Close()
-		if _, err := c.fetch(srvBad.URL+"?appid="+secret, secret); err == nil || !strings.Contains(err.Error(), "parse json") || strings.Contains(err.Error(), secret) {
+		if _, err := c.fetch(context.Background(), srvBad.URL+"?appid="+secret, secret); err == nil || !strings.Contains(err.Error(), "parse json") || strings.Contains(err.Error(), secret) {
 			t.Fatalf("invalid JSON unexpected error: %v", err)
 		}
 
@@ -230,7 +231,7 @@ func TestOWMFetchErrorsAndRedaction(t *testing.T) {
 			_, _ = w.Write([]byte(`{"cod":"500","list":[]}`))
 		}))
 		defer srvCod.Close()
-		if _, err := c.fetch(srvCod.URL, secret); err == nil || !strings.Contains(err.Error(), "erroneous response") {
+		if _, err := c.fetch(context.Background(), srvCod.URL, secret); err == nil || !strings.Contains(err.Error(), "erroneous response") {
 			t.Fatalf("bad cod unexpected error: %v", err)
 		}
 	})

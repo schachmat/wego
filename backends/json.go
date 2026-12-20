@@ -1,6 +1,7 @@
 package backends
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -18,7 +19,10 @@ func (c *jsonConfig) Setup() {
 // read it as json content to fill the data. The numdays argument will only work
 // to further limit the amount of days in the output. It obviously cannot
 // produce more data than is available in the file.
-func (c *jsonConfig) Fetch(loc string, numdays int) (iface.Data, error) {
+func (c *jsonConfig) Fetch(ctx context.Context, loc string, numdays int) (iface.Data, error) {
+	if err := ctx.Err(); err != nil {
+		return iface.Data{}, fmt.Errorf("json: %w", err)
+	}
 	var ret iface.Data
 	b, err := os.ReadFile(loc)
 	if err != nil {

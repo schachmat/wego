@@ -212,13 +212,13 @@ func (w *pirateweatherResponse) toForecast(numdays int, loc *time.Location) []if
 	return forecast
 }
 
-func (c *pirateweatherConfig) Fetch(location string, numdays int) (iface.Data, error) {
+func (c *pirateweatherConfig) Fetch(ctx context.Context, location string, numdays int) (iface.Data, error) {
 	apiKey, err := requireAPIKey(c.apiKey, c.apiKeyFile, "pirateweather", "https://pirateweather.net/")
 	if err != nil {
 		return iface.Data{}, err
 	}
 
-	coords, displayName, err := ResolveLatLon(location)
+	coords, displayName, err := ResolveLatLon(ctx, location)
 	if err != nil {
 		return iface.Data{}, fmt.Errorf("pirateweather: %w", err)
 	}
@@ -231,7 +231,7 @@ func (c *pirateweatherConfig) Fetch(location string, numdays int) (iface.Data, e
 	reqURL := fmt.Sprintf("%s/%s/%s?extend=hourly&units=si", base, apiKey, url.PathEscape(coords))
 
 	var resp pirateweatherResponse
-	if err := fetchJSON(context.Background(), reqURL, apiKey, c.debug, &resp); err != nil {
+	if err := fetchJSON(ctx, reqURL, apiKey, c.debug, &resp); err != nil {
 		return iface.Data{}, fmt.Errorf("pirateweather: %w", err)
 	}
 	debugf(c.debug, "hourly datapoints: %d", len(resp.Hourly.Data))

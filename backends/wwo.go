@@ -275,7 +275,7 @@ func (c *wwoConfig) getCoordinatesFromAPI(ctx context.Context, queryParams []str
 	res <- &iface.LatLon{Latitude: *r[0].Latitude, Longitude: *r[0].Longitude}
 }
 
-func (c *wwoConfig) Fetch(loc string, numdays int) (iface.Data, error) {
+func (c *wwoConfig) Fetch(ctx context.Context, loc string, numdays int) (iface.Data, error) {
 	apiKey, err := requireAPIKey(c.apiKey, c.apiKeyFile, "wwo", "")
 	if err != nil {
 		return iface.Data{}, err
@@ -288,12 +288,12 @@ func (c *wwoConfig) Fetch(loc string, numdays int) (iface.Data, error) {
 	}
 	params = append(params, "format=json", "num_of_days="+strconv.Itoa(fetchDays), "tp=3")
 
-	ctx, cancel := context.WithCancel(context.Background())
+	reqCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
 	coordChan := make(chan *iface.LatLon, 1)
 	searchParams := append([]string(nil), params...)
-	go c.getCoordinatesFromAPI(ctx, searchParams, apiKey, coordChan)
+	go c.getCoordinatesFromAPI(reqCtx, searchParams, apiKey, coordChan)
 
 	if c.language != "" {
 		params = append(params, "lang="+url.QueryEscape(c.language))
@@ -304,7 +304,7 @@ func (c *wwoConfig) Fetch(loc string, numdays int) (iface.Data, error) {
 	}
 	requri := base + strings.Join(params, "&")
 
-	body, err := fetchBytes(ctx, requri, apiKey, nil, c.debug)
+	body, err := fetchBytes(reqCtx, requri, apiKey, nil, c.debug)
 	if err != nil {
 		return iface.Data{}, fmt.Errorf("wwo: %w", err)
 	}

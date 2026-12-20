@@ -1,12 +1,15 @@
 package backends
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/schachmat/wego/iface"
 )
@@ -37,7 +40,7 @@ func TestFetchMissingAPIKeysAndFiles(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, err := tc.backend.Fetch(tc.loc, 1); err == nil {
+			if _, err := tc.backend.Fetch(context.Background(), tc.loc, 1); err == nil {
 				t.Errorf("%s: expected error, got nil", tc.name)
 			}
 		})
@@ -81,7 +84,7 @@ func TestFetchInvalidInputs(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, err := tc.backend.Fetch(tc.loc, tc.days); err == nil {
+			if _, err := tc.backend.Fetch(context.Background(), tc.loc, tc.days); err == nil {
 				t.Errorf("%s: expected error, got nil", tc.name)
 			}
 		})
@@ -153,7 +156,7 @@ func TestFetchZeroAndNegativeDays(t *testing.T) {
 
 	for _, tc := range cases {
 		for _, numdays := range []int{0, -1} {
-			got, err := tc.backend.Fetch(tc.loc, numdays)
+			got, err := tc.backend.Fetch(context.Background(), tc.loc, numdays)
 			if err != nil {
 				t.Errorf("%s numdays=%d: unexpected error: %v", tc.name, numdays, err)
 				continue
@@ -163,4 +166,55 @@ func TestFetchZeroAndNegativeDays(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestFetchContextDeadlineAndCancellation(t *testing.T) {
+	slowSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-time.After(2 * time.Second):
+			_, _ = w.Write([]byte(`{}`))
+		case <-r.Context().Done():
+		}
+	}))
+	defer slowSrv.Close()
+
+	t.Run("geocoder respects deadline", func(t *testing.T) {
+		origURI, origCache := geocodeURI, geocodeCacheDir
+		geocodeURI = slowSrv.URL + "?name=%s"
+		geocodeCacheDir = t.TempDir()
+		defer func() {
+			geocodeURI = origURI
+			geocodeCacheDir = origCache
+		}()
+
+		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+		defer cancel()
+
+		om := &openmeteoConfig{baseURL: slowSrv.URL + "?"}
+		_, err := om.Fetch(ctx, "SlowCity", 1)
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("expected context.DeadlineExceeded, got %v", err)
+		}
+	})
+
+	t.Run("weather fetch respects deadline", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+		defer cancel()
+
+		owm := &owmConfig{apiKey: "k", baseURL: slowSrv.URL + "?%s&appid=%s&lang=%s"}
+		_, err := owm.Fetch(ctx, "Berlin", 1)
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("expected context.DeadlineExceeded, got %v", err)
+		}
+	})
+
+	t.Run("json backend respects canceled context", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+
+		_, err := (&jsonConfig{}).Fetch(ctx, filepath.Join("testdata", "json", "sample.json"), 1)
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("expected context.Canceled, got %v", err)
+		}
+	})
 }

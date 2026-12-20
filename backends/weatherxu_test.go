@@ -1,6 +1,7 @@
 package backends
 
 import (
+	"context"
 	"math"
 	"net/http"
 	"net/http/httptest"
@@ -35,14 +36,14 @@ func TestWeatherXuFetchLocations(t *testing.T) {
 	defer srv.Close()
 
 	cfg := &weatherxuConfig{apiKey: "test-key", baseURL: srv.URL + "?%s&units=metric"}
-	if _, err := cfg.Fetch("21.033333,105.849998", 1); err != nil {
+	if _, err := cfg.Fetch(context.Background(), "21.033333,105.849998", 1); err != nil {
 		t.Fatalf("unexpected error for valid coords: %v", err)
 	}
 	if gotQuery != "lat=21.033333&lon=105.849998&units=metric" {
 		t.Errorf("got query %q, want %q", gotQuery, "lat=21.033333&lon=105.849998&units=metric")
 	}
 
-	if _, err := cfg.Fetch("-33,151", 1); err != nil {
+	if _, err := cfg.Fetch(context.Background(), "-33,151", 1); err != nil {
 		t.Fatalf("unexpected error for negative integer coords: %v", err)
 	}
 	if gotQuery != "lat=-33&lon=151&units=metric" {
@@ -50,7 +51,7 @@ func TestWeatherXuFetchLocations(t *testing.T) {
 	}
 
 	for _, bad := range []string{",", "Hanoi", "21.03,"} {
-		if _, err := cfg.Fetch(bad, 1); err == nil {
+		if _, err := cfg.Fetch(context.Background(), bad, 1); err == nil {
 			t.Errorf("expected error for invalid location %q", bad)
 		}
 	}
@@ -179,7 +180,7 @@ func TestWeatherXuFetchAndNumdays(t *testing.T) {
 			apiKeyFile: keyFile,
 			baseURL:    srv.URL + "?%s&units=metric",
 		}
-		data, err := cfg.Fetch("21.03,105.85", tc.numdays)
+		data, err := cfg.Fetch(context.Background(), "21.03,105.85", tc.numdays)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -231,7 +232,7 @@ func TestWeatherXuFetchErrors(t *testing.T) {
 		defer srv.Close()
 
 		cfg := &weatherxuConfig{}
-		_, err := cfg.fetch(srv.URL+"?key="+secret, secret)
+		_, err := cfg.fetch(context.Background(), srv.URL+"?key="+secret, secret)
 		if err == nil {
 			t.Fatal("expected error for 401 status, got nil")
 		}
@@ -251,7 +252,7 @@ func TestWeatherXuFetchErrors(t *testing.T) {
 		defer srv.Close()
 
 		cfg := &weatherxuConfig{}
-		_, err := cfg.fetch(srv.URL, "some-key")
+		_, err := cfg.fetch(context.Background(), srv.URL, "some-key")
 		if err == nil {
 			t.Fatal("expected error for success=false, got nil")
 		}

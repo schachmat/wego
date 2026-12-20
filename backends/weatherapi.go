@@ -154,9 +154,9 @@ func (c *weatherapiConfig) Setup() {
 	flag.BoolVar(&c.debug, "weatherapi-debug", false, "weatherapi backend: print raw requests and responses")
 }
 
-func (c *weatherapiConfig) fetch(apiURL, apiKey string) (*weatherapiResponse, error) {
+func (c *weatherapiConfig) fetch(ctx context.Context, apiURL, apiKey string) (*weatherapiResponse, error) {
 	var resp weatherapiResponse
-	if err := fetchJSON(context.Background(), apiURL, apiKey, c.debug, &resp); err != nil {
+	if err := fetchJSON(ctx, apiURL, apiKey, c.debug, &resp); err != nil {
 		return nil, fmt.Errorf("weatherapi: %w", err)
 	}
 	return &resp, nil
@@ -296,7 +296,7 @@ func parseWeatherAPIAlerts(alerts []weatherapiAlert) []iface.Alert {
 	return out
 }
 
-func (c *weatherapiConfig) Fetch(location string, numdays int) (iface.Data, error) {
+func (c *weatherapiConfig) Fetch(ctx context.Context, location string, numdays int) (iface.Data, error) {
 	apiKey, err := requireAPIKey(c.apiKey, c.apiKeyFile, "weatherapi", "https://weatherapi.com/signup.aspx")
 	if err != nil {
 		return iface.Data{}, err
@@ -311,7 +311,7 @@ func (c *weatherapiConfig) Fetch(location string, numdays int) (iface.Data, erro
 		base = weatherapiDefaultURI
 	}
 	reqURL := fmt.Sprintf(base, apiKey, url.QueryEscape(location), strconv.Itoa(reqDays), url.QueryEscape(c.lang))
-	resp, err := c.fetch(reqURL, apiKey)
+	resp, err := c.fetch(ctx, reqURL, apiKey)
 	if err != nil {
 		return iface.Data{}, err
 	}

@@ -54,7 +54,7 @@ var caiyunCodes = map[string]iface.WeatherCode{
 	"WIND":                iface.CodeUnknown,
 }
 
-func (c *caiyunConfig) getWeatherDataFromLocalBegin(lng float64, lat float64, numdays int, apiKey string) (*caiyunWeather, error) {
+func (c *caiyunConfig) getWeatherDataFromLocalBegin(ctx context.Context, lng float64, lat float64, numdays int, apiKey string) (*caiyunWeather, error) {
 	cyLocation := fmt.Sprintf("%v,%v", lng, lat)
 	fetchDays := max(numdays, 1)
 	dailySteps := strconv.Itoa(fetchDays)
@@ -73,7 +73,7 @@ func (c *caiyunConfig) getWeatherDataFromLocalBegin(lng float64, lat float64, nu
 	) + "&fields=temperature"
 
 	var phase1 caiyunWeather
-	if err := fetchJSON(context.Background(), phase1URL, apiKey, c.debug, &phase1); err != nil {
+	if err := fetchJSON(ctx, phase1URL, apiKey, c.debug, &phase1); err != nil {
 		return nil, fmt.Errorf("caiyun: %w", err)
 	}
 	loc, err := time.LoadLocation(phase1.Timezone)
@@ -90,7 +90,7 @@ func (c *caiyunConfig) getWeatherDataFromLocalBegin(lng float64, lat float64, nu
 		"realtime,minutely,hourly,daily",
 	)
 	var weatherData caiyunWeather
-	if err := fetchJSON(context.Background(), phase2URL, apiKey, c.debug, &weatherData); err != nil {
+	if err := fetchJSON(ctx, phase2URL, apiKey, c.debug, &weatherData); err != nil {
 		return nil, fmt.Errorf("caiyun: %w", err)
 	}
 	return &weatherData, nil
@@ -285,14 +285,14 @@ func parseCaiyunData(weatherData *caiyunWeather, numdays int) (iface.Data, error
 	return res, nil
 }
 
-func (c *caiyunConfig) Fetch(location string, numdays int) (iface.Data, error) {
+func (c *caiyunConfig) Fetch(ctx context.Context, location string, numdays int) (iface.Data, error) {
 	apiKey, err := requireAPIKey(c.apiKey, c.apiKeyFile, "caiyun", "")
 	if err != nil {
 		return iface.Data{}, err
 	}
 
 	debugf(c.debug, "caiyun location %v", location)
-	coords, displayName, err := ResolveLatLon(location)
+	coords, displayName, err := ResolveLatLon(ctx, location)
 	if err != nil {
 		return iface.Data{}, fmt.Errorf("caiyun: %w", err)
 	}
@@ -300,7 +300,7 @@ func (c *caiyunConfig) Fetch(location string, numdays int) (iface.Data, error) {
 	if !ok {
 		return iface.Data{}, fmt.Errorf("caiyun: invalid coordinates %q: expected lat,lon", coords)
 	}
-	weatherData, err := c.getWeatherDataFromLocalBegin(lng, lat, numdays, apiKey)
+	weatherData, err := c.getWeatherDataFromLocalBegin(ctx, lng, lat, numdays, apiKey)
 	if err != nil {
 		return iface.Data{}, err
 	}

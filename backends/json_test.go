@@ -1,6 +1,7 @@
 package backends
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -31,13 +32,13 @@ func TestJSONBackendFetch(t *testing.T) {
 	}
 
 	b := &jsonConfig{}
-	if got, err := b.Fetch(path, 2); err != nil || len(got.Forecast) != 2 || got.Location != "Fixture City" {
+	if got, err := b.Fetch(context.Background(), path, 2); err != nil || len(got.Forecast) != 2 || got.Location != "Fixture City" {
 		t.Errorf("Fetch(path, 2): got location=%q days=%d err=%v, want 2", got.Location, len(got.Forecast), err)
 	}
-	if got, err := b.Fetch(path, 5); err != nil || len(got.Forecast) != 3 {
+	if got, err := b.Fetch(context.Background(), path, 5); err != nil || len(got.Forecast) != 3 {
 		t.Errorf("Fetch(path, 5): got %d days err=%v, want 3", len(got.Forecast), err)
 	}
-	if got, err := b.Fetch(path, 0); err != nil || len(got.Forecast) != 0 {
+	if got, err := b.Fetch(context.Background(), path, 0); err != nil || len(got.Forecast) != 0 {
 		t.Errorf("Fetch(path, 0): got %d days err=%v, want 0", len(got.Forecast), err)
 	}
 }
@@ -55,7 +56,7 @@ func TestJSONBackendSampleFixture(t *testing.T) {
 		{1, 1},
 		{5, 2},
 	} {
-		got, err := b.Fetch(path, tc.numdays)
+		got, err := b.Fetch(context.Background(), path, tc.numdays)
 		if err != nil {
 			t.Fatalf("Fetch(sample.json, %d) unexpected error: %v", tc.numdays, err)
 		}
@@ -76,14 +77,14 @@ func TestJSONBackendSampleFixture(t *testing.T) {
 		}
 	}
 
-	if _, err := b.Fetch(filepath.Join(t.TempDir(), "missing.json"), 1); err == nil || !strings.HasPrefix(err.Error(), "json: read file ") {
+	if _, err := b.Fetch(context.Background(), filepath.Join(t.TempDir(), "missing.json"), 1); err == nil || !strings.HasPrefix(err.Error(), "json: read file ") {
 		t.Errorf("expected prefixed read error, got %v", err)
 	}
 	bad := filepath.Join(t.TempDir(), "bad.json")
 	if err := os.WriteFile(bad, []byte("{bad"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.Fetch(bad, 1); err == nil || !strings.HasPrefix(err.Error(), "json: parse file ") {
+	if _, err := b.Fetch(context.Background(), bad, 1); err == nil || !strings.HasPrefix(err.Error(), "json: parse file ") {
 		t.Errorf("expected prefixed parse error, got %v", err)
 	}
 }
