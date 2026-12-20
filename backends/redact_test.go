@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"flag"
 	"io"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -75,6 +76,16 @@ func captureBackendStdout(t *testing.T, fn func()) string {
 	return buf.String()
 }
 
+func captureLogOutput(t *testing.T, fn func()) string {
+	t.Helper()
+	var buf bytes.Buffer
+	orig := log.Writer()
+	log.SetOutput(&buf)
+	defer log.SetOutput(orig)
+	fn()
+	return buf.String()
+}
+
 func TestOWMFetchRedactsAPIKey(t *testing.T) {
 	const secret = "owm-super-secret-key"
 	c := &openWeatherConfig{apiKey: secret, debug: true}
@@ -85,20 +96,26 @@ func TestOWMFetchRedactsAPIKey(t *testing.T) {
 		srv.Close()
 
 		var err error
-		out := captureBackendStdout(t, func() {
-			_, err = c.fetch(url)
+		var logOut string
+		stdout := captureBackendStdout(t, func() {
+			logOut = captureLogOutput(t, func() {
+				_, err = c.fetch(url)
+			})
 		})
 		if err == nil {
 			t.Fatal("expected error for closed server")
 		}
+		if stdout != "" {
+			t.Errorf("expected no debug output on stdout, got: %q", stdout)
+		}
 		if strings.Contains(err.Error(), secret) {
 			t.Errorf("secret leaked in error: %v", err)
 		}
-		if strings.Contains(out, secret) {
-			t.Errorf("secret leaked in debug stdout: %s", out)
+		if strings.Contains(logOut, secret) {
+			t.Errorf("secret leaked in debug log: %s", logOut)
 		}
-		if !strings.Contains(err.Error(), "REDACTED") || !strings.Contains(out, "REDACTED") {
-			t.Errorf("expected REDACTED in error (%v) and stdout (%s)", err, out)
+		if !strings.Contains(err.Error(), "REDACTED") || !strings.Contains(logOut, "REDACTED") {
+			t.Errorf("expected REDACTED in error (%v) and log (%s)", err, logOut)
 		}
 	})
 
@@ -110,17 +127,23 @@ func TestOWMFetchRedactsAPIKey(t *testing.T) {
 		defer srv.Close()
 
 		var err error
-		out := captureBackendStdout(t, func() {
-			_, err = c.fetch(srv.URL + "?appid=" + secret)
+		var logOut string
+		stdout := captureBackendStdout(t, func() {
+			logOut = captureLogOutput(t, func() {
+				_, err = c.fetch(srv.URL + "?appid=" + secret)
+			})
 		})
 		if err == nil {
 			t.Fatal("expected 401 error")
 		}
+		if stdout != "" {
+			t.Errorf("expected no debug output on stdout, got: %q", stdout)
+		}
 		if strings.Contains(err.Error(), secret) {
 			t.Errorf("secret leaked in error: %v", err)
 		}
-		if strings.Contains(out, secret) {
-			t.Errorf("secret leaked in debug stdout: %s", out)
+		if strings.Contains(logOut, secret) {
+			t.Errorf("secret leaked in debug log: %s", logOut)
 		}
 	})
 
@@ -131,17 +154,23 @@ func TestOWMFetchRedactsAPIKey(t *testing.T) {
 		defer srv.Close()
 
 		var err error
-		out := captureBackendStdout(t, func() {
-			_, err = c.fetch(srv.URL + "?appid=" + secret)
+		var logOut string
+		stdout := captureBackendStdout(t, func() {
+			logOut = captureLogOutput(t, func() {
+				_, err = c.fetch(srv.URL + "?appid=" + secret)
+			})
 		})
 		if err == nil {
 			t.Fatal("expected unmarshal error")
 		}
+		if stdout != "" {
+			t.Errorf("expected no debug output on stdout, got: %q", stdout)
+		}
 		if strings.Contains(err.Error(), secret) {
 			t.Errorf("secret leaked in error: %v", err)
 		}
-		if strings.Contains(out, secret) {
-			t.Errorf("secret leaked in debug stdout: %s", out)
+		if strings.Contains(logOut, secret) {
+			t.Errorf("secret leaked in debug log: %s", logOut)
 		}
 	})
 }

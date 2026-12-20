@@ -223,7 +223,7 @@ func (c *yrNoConfig) fetch(url string) (*yrNoResponse, error) {
 
 	req.Header.Set("User-Agent", c.userAgent)
 	if c.debug {
-		fmt.Printf("Fetching %s\n", url)
+		log.Printf("Fetching %s\n", url)
 	}
 
 	res, err := httpClient.Do(req)
@@ -238,7 +238,7 @@ func (c *yrNoConfig) fetch(url string) (*yrNoResponse, error) {
 	}
 
 	if c.debug {
-		fmt.Printf("Response (%s):\n%s\n", url, string(body))
+		log.Printf("Response (%s):\n%s\n", url, string(body))
 	}
 
 	if res.StatusCode < http.StatusOK || res.StatusCode >= http.StatusMultipleChoices {

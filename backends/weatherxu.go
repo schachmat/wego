@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"regexp"
 	"strings"
@@ -302,7 +303,7 @@ func (c *weatherXuConfig) fetch(url string) (*weatherXuResponse, error) {
 
 	req.Header.Add("X-API-KEY", c.apiKey)
 	if c.debug {
-		fmt.Printf("Fetching %s\n", url)
+		log.Printf("Fetching %s\n", url)
 	}
 
 	res, err := httpClient.Do(req)
@@ -317,7 +318,7 @@ func (c *weatherXuConfig) fetch(url string) (*weatherXuResponse, error) {
 	}
 
 	if c.debug {
-		fmt.Printf("Response (%s):\n%s\n", url, string(body))
+		log.Printf("Response (%s):\n%s\n", url, string(body))
 	}
 
 	if res.StatusCode < http.StatusOK || res.StatusCode >= http.StatusMultipleChoices {
