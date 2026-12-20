@@ -51,7 +51,7 @@ func TestDebugOutputLeavesJSONFrontendStdoutValid(t *testing.T) {
 			name: "yr.no",
 			body: `{"properties":{"timeseries":[{"time":"2026-06-15T12:00:00Z","data":{"instant":{"details":{"air_temperature":18,"relative_humidity":55,"wind_speed":3,"wind_from_direction":180}},"next_1_hours":{"summary":{"symbol_code":"clearsky_day"},"details":{"precipitation_amount":0}}}}]}}`,
 			setup: func(t *testing.T, srvURL string) (iface.Backend, string) {
-				return &yrNoConfig{userAgent: "wego-test/1.0", debug: true, baseURI: srvURL + "?%s"}, "59.91,10.75"
+				return &yrnoConfig{userAgent: "wego-test/1.0", debug: true, baseURL: srvURL + "?%s"}, "59.91,10.75"
 			},
 		},
 	}

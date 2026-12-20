@@ -10,227 +10,130 @@ import (
 	"github.com/schachmat/wego/iface"
 )
 
-func float32Ptr(v float32) *float32 { return &v }
-
-func TestParseYrNoLocation(t *testing.T) {
-	tests := []struct {
-		name      string
-		location  string
-		wantLat   float32
-		wantLon   float32
-		wantQuery string
-		wantErr   bool
-	}{
-		{
-			name:      "valid positive coordinates",
-			location:  "59.91,10.75",
-			wantLat:   59.91,
-			wantLon:   10.75,
-			wantQuery: "lat=59.91&lon=10.75",
-		},
-		{
-			name:      "valid negative integer coordinates",
-			location:  "-33,151",
-			wantLat:   -33,
-			wantLon:   151,
-			wantQuery: "lat=-33&lon=151",
-		},
-		{
-			name:     "empty comma rejected",
-			location: ",",
-			wantErr:  true,
-		},
-		{
-			name:     "city name rejected",
-			location: "Oslo",
-			wantErr:  true,
-		},
-		{
-			name:     "missing longitude rejected",
-			location: "59.91,",
-			wantErr:  true,
-		},
-	}
-
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			lat, lon, query, err := parseYrNoLocation(tc.location)
-			if tc.wantErr {
-				if err == nil {
-					t.Fatalf("expected error for %q, got nil", tc.location)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("unexpected error for %q: %v", tc.location, err)
-			}
-			if lat != tc.wantLat || lon != tc.wantLon || query != tc.wantQuery {
-				t.Fatalf("got (%v, %v, %q), want (%v, %v, %q)", lat, lon, query, tc.wantLat, tc.wantLon, tc.wantQuery)
-			}
-		})
-	}
-}
-
 func TestYrNoParseCond(t *testing.T) {
-	cfg := &yrNoConfig{}
+	cfg := &yrnoConfig{}
 
 	t.Run("next_1_hours preferred", func(t *testing.T) {
-		var entry timeSeriesEntry
+		var entry yrnoEntry
 		entry.Dt = "2026-12-20T12:00:00Z"
-		entry.Data.Instant.Details.TempC = float32Ptr(10)
-		entry.Data.Instant.Details.RelativeHumidity = float32Ptr(80)
-		entry.Data.Instant.Details.WindSpeed = float32Ptr(5)
-		entry.Data.Instant.Details.WindFromDirection = float32Ptr(180)
-		entry.Data.NextOneHour = &yrNoPeriod{}
+		entry.Data.Instant.Details.TempC = floatPtr(10)
+		entry.Data.Instant.Details.RelativeHumidity = floatPtr(80)
+		entry.Data.Instant.Details.WindSpeed = floatPtr(5)
+		entry.Data.Instant.Details.WindFromDirection = floatPtr(180)
+		entry.Data.NextOneHour = &yrnoPeriod{}
 		entry.Data.NextOneHour.Summary.SymbolCode = "rainshowers_day"
-		entry.Data.NextOneHour.Details.Precipitation = float32Ptr(1.2)
-		entry.Data.NextSixHours = &yrNoPeriod{}
+		entry.Data.NextOneHour.Details.Precipitation = floatPtr(1.2)
+		entry.Data.NextSixHours = &yrnoPeriod{}
 		entry.Data.NextSixHours.Summary.SymbolCode = "clearsky_day"
-		entry.Data.NextSixHours.Details.Precipitation = float32Ptr(6.0)
+		entry.Data.NextSixHours.Details.Precipitation = floatPtr(6.0)
 
 		cond, err := cfg.parseCond(entry)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if cond.Code != iface.CodeHeavyShowers {
-			t.Errorf("got code %v, want %v", cond.Code, iface.CodeHeavyShowers)
+		if cond.Code != iface.CodeHeavyShowers || cond.Desc != "Rain showers" {
+			t.Errorf("got (%v, %q)", cond.Code, cond.Desc)
 		}
-		if cond.Desc != "Rain showers" {
-			t.Errorf("got desc %q, want %q", cond.Desc, "Rain showers")
+		assertApprox(t, "TempC", *cond.TempC, 10)
+		if *cond.Humidity != 80 {
+			t.Errorf("Humidity: got %d", *cond.Humidity)
 		}
-		if cond.TempC == nil || *cond.TempC != 10 {
-			t.Errorf("got TempC %v, want 10", cond.TempC)
-		}
-		if cond.Humidity == nil || *cond.Humidity != 80 {
-			t.Errorf("got Humidity %v, want 80", cond.Humidity)
-		}
-		if cond.WindspeedKmph == nil || math.Abs(float64(*cond.WindspeedKmph-18.0)) > 1e-4 {
-			t.Errorf("got WindspeedKmph %v, want 18.0", cond.WindspeedKmph)
-		}
-		if cond.PrecipM == nil || math.Abs(float64(*cond.PrecipM-0.0012)) > 1e-6 {
-			t.Errorf("got PrecipM %v, want 0.0012", cond.PrecipM)
+		assertApprox(t, "WindspeedKmph", *cond.WindspeedKmph, 18.0)
+		if math.Abs(float64(*cond.PrecipM-0.0012)) > 1e-6 {
+			t.Errorf("PrecipM: got %v, want 0.0012", *cond.PrecipM)
 		}
 	})
 
 	t.Run("next_6_hours fallback divides precip by 6 and 1000", func(t *testing.T) {
-		var entry timeSeriesEntry
+		var entry yrnoEntry
 		entry.Dt = "2026-12-23T12:00:00Z"
-		entry.Data.NextSixHours = &yrNoPeriod{}
+		entry.Data.NextSixHours = &yrnoPeriod{}
 		entry.Data.NextSixHours.Summary.SymbolCode = "partlycloudy_day"
-		entry.Data.NextSixHours.Details.Precipitation = float32Ptr(6.0)
+		entry.Data.NextSixHours.Details.Precipitation = floatPtr(6.0)
 
 		cond, err := cfg.parseCond(entry)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if cond.Code != iface.CodePartlyCloudy {
-			t.Errorf("got code %v, want %v", cond.Code, iface.CodePartlyCloudy)
+		if cond.Code != iface.CodePartlyCloudy || cond.Desc != "Partly cloudy" || cond.TempC != nil {
+			t.Errorf("unexpected cond: %+v", cond)
 		}
-		if cond.Desc != "Partly cloudy" {
-			t.Errorf("got desc %q, want %q", cond.Desc, "Partly cloudy")
-		}
-		if cond.PrecipM == nil || math.Abs(float64(*cond.PrecipM-0.001)) > 1e-6 {
-			t.Errorf("got PrecipM %v, want 0.001", cond.PrecipM)
-		}
-		if cond.TempC != nil {
-			t.Errorf("expected nil TempC when missing, got %v", *cond.TempC)
+		if math.Abs(float64(*cond.PrecipM-0.001)) > 1e-6 {
+			t.Errorf("PrecipM: got %v, want 0.001", *cond.PrecipM)
 		}
 	})
 
 	t.Run("next_12_hours symbol fallback leaves PrecipM nil", func(t *testing.T) {
-		var entry timeSeriesEntry
+		var entry yrnoEntry
 		entry.Dt = "2026-12-27T12:00:00Z"
-		entry.Data.NextTwelveHour = &yrNoPeriod{}
+		entry.Data.NextTwelveHour = &yrnoPeriod{}
 		entry.Data.NextTwelveHour.Summary.SymbolCode = "fog"
 
 		cond, err := cfg.parseCond(entry)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if cond.Code != iface.CodeFog {
-			t.Errorf("got code %v, want %v", cond.Code, iface.CodeFog)
-		}
-		if cond.Desc != "Fog" {
-			t.Errorf("got desc %q, want %q", cond.Desc, "Fog")
-		}
-		if cond.PrecipM != nil {
-			t.Errorf("expected nil PrecipM, got %v", *cond.PrecipM)
+		if cond.Code != iface.CodeFog || cond.Desc != "Fog" || cond.PrecipM != nil {
+			t.Errorf("unexpected cond: %+v", cond)
 		}
 	})
 
 	t.Run("invalid RFC3339 timestamp returns error", func(t *testing.T) {
-		var entry timeSeriesEntry
-		entry.Dt = "not-a-timestamp"
-		if _, err := cfg.parseCond(entry); err == nil {
-			t.Fatal("expected error for invalid timestamp, got nil")
+		if _, err := cfg.parseCond(yrnoEntry{Dt: "not-a-timestamp"}); err == nil {
+			t.Fatal("expected error for invalid timestamp")
 		}
 	})
 }
 
 func TestYrNoParseDaily(t *testing.T) {
-	cfg := &yrNoConfig{}
-	entries := []timeSeriesEntry{
+	cfg := &yrnoConfig{}
+	entries := []yrnoEntry{
 		{Dt: "2026-12-20T09:00:00Z"},
 		{Dt: "2026-12-20T15:00:00Z"},
 		{Dt: "2026-12-21T09:00:00Z"},
 		{Dt: "2026-12-22T09:00:00Z"},
 	}
 
-	t.Run("includes final day when numdays exceeds available days", func(t *testing.T) {
-		days := cfg.parseDaily(entries, 5)
-		if len(days) != 3 {
-			t.Fatalf("got %d days, want 3", len(days))
-		}
-		if len(days[0].Slots) != 2 || len(days[1].Slots) != 1 || len(days[2].Slots) != 1 {
-			t.Fatalf("unexpected slot counts: %d, %d, %d", len(days[0].Slots), len(days[1].Slots), len(days[2].Slots))
-		}
-	})
-
-	t.Run("caps output at numdays", func(t *testing.T) {
-		days := cfg.parseDaily(entries, 2)
-		if len(days) != 2 {
-			t.Fatalf("got %d days, want 2", len(days))
-		}
-	})
+	days := cfg.parseDaily(entries, 5)
+	if len(days) != 3 || len(days[0].Slots) != 2 || len(days[1].Slots) != 1 || len(days[2].Slots) != 1 {
+		t.Fatalf("unexpected days: %+v", days)
+	}
+	if capped := cfg.parseDaily(entries, 2); len(capped) != 2 {
+		t.Fatalf("capped: got %d, want 2", len(capped))
+	}
 }
 
-func TestYrNoFetch(t *testing.T) {
-	t.Run("sends User-Agent and decodes response", func(t *testing.T) {
-		var gotUA string
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			gotUA = r.Header.Get("User-Agent")
-			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`{"properties":{"timeseries":[{"time":"2026-12-20T12:00:00Z","data":{"instant":{"details":{"air_temperature":4.5}},"next_1_hours":{"summary":{"symbol_code":"clearsky_day"},"details":{"precipitation_amount":0}}}}]}}`))
-		}))
-		defer srv.Close()
+func TestYrNoFetchEndToEndAndErrors(t *testing.T) {
+	fixture := loadFixture(t, "yrno/forecast.json")
+	var gotUA string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotUA = r.Header.Get("User-Agent")
+		_, _ = w.Write(fixture)
+	}))
+	defer srv.Close()
 
-		cfg := &yrNoConfig{userAgent: "wego-test/1.0 test@example.com"}
-		resp, err := cfg.fetch(srv.URL)
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if gotUA != cfg.userAgent {
-			t.Errorf("got User-Agent %q, want %q", gotUA, cfg.userAgent)
-		}
-		if len(resp.Properties.Timeseries) != 1 {
-			t.Fatalf("got %d timeseries entries, want 1", len(resp.Properties.Timeseries))
-		}
-	})
+	c := &yrnoConfig{userAgent: "wego-test/1.0", baseURL: srv.URL + "?%s"}
+	d0, err := c.Fetch("59.91,10.75", 0)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if gotUA != "wego-test/1.0" || d0.GeoLoc == nil || d0.Current.Code != iface.CodeSunny || len(d0.Forecast) != 0 {
+		t.Errorf("unexpected d0: ua=%q geoloc=%v code=%v forecast=%d", gotUA, d0.GeoLoc, d0.Current.Code, len(d0.Forecast))
+	}
+	d2, err := c.Fetch("59.91,10.75", 2)
+	if err != nil || len(d2.Forecast) != 2 {
+		t.Fatalf("d2: len=%d err=%v", len(d2.Forecast), err)
+	}
 
 	t.Run("returns error on non-2xx status", func(t *testing.T) {
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		errSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusForbidden)
 			_, _ = w.Write([]byte("403 Forbidden: missing user agent"))
 		}))
-		defer srv.Close()
+		defer errSrv.Close()
 
-		cfg := &yrNoConfig{}
-		_, err := cfg.fetch(srv.URL)
-		if err == nil {
-			t.Fatal("expected error for 403 status, got nil")
-		}
-		if !strings.Contains(err.Error(), "403") {
-			t.Errorf("expected status code in error, got %q", err.Error())
+		if _, err := (&yrnoConfig{}).fetch(errSrv.URL); err == nil || !strings.Contains(err.Error(), "403") {
+			t.Fatalf("expected 403 error, got %v", err)
 		}
 	})
 }

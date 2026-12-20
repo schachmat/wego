@@ -1,0 +1,20 @@
+{
+	"properties": {
+		"timeseries": [
+			{
+				"time": "2026-06-01T12:00:00Z",
+				"data": {
+					"instant": {"details": {"air_temperature": 17.5, "relative_humidity": 55, "wind_speed": 3.0, "wind_from_direction": 180}},
+					"next_1_hours": {"summary": {"symbol_code": "clearsky_day"}, "details": {"precipitation_amount": 0}}
+				}
+			},
+			{
+				"time": "2026-06-02T12:00:00Z",
+				"data": {
+					"instant": {"details": {"air_temperature": 15.0, "relative_humidity": 65, "wind_speed": 4.0, "wind_from_direction": 200}},
+					"next_1_hours": {"summary": {"symbol_code": "rain"}, "details": {"precipitation_amount": 2.0}}
+				}
+			}
+		]
+	}
+}
