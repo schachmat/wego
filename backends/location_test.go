@@ -145,11 +145,7 @@ func TestGeocodeIntegrationOpenMeteoAndYrNo(t *testing.T) {
 	}))
 	defer omSrv.Close()
 
-	origOM := openmeteoURI
-	openmeteoURI = omSrv.URL + "?"
-	defer func() { openmeteoURI = origOM }()
-
-	omData, err := (&openmeteoConfig{}).Fetch("Paris", 1)
+	omData, err := (&openmeteoConfig{baseURL: omSrv.URL + "?"}).Fetch("Paris", 1)
 	if err != nil {
 		t.Fatalf("openmeteo Fetch(Paris) error: %v", err)
 	}

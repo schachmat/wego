@@ -27,10 +27,7 @@ func TestDebugOutputLeavesJSONFrontendStdoutValid(t *testing.T) {
 			name: "openmeteo",
 			body: `{"current":{"time":1781524800,"temperature_2m":20,"apparent_temperature":19,"weather_code":0,"wind_direction_10m":180},"hourly":{"time":[1781524800],"weather_code":[0],"temperature_2m":[20],"apparent_temperature":[19],"wind_direction_10m":[180]},"daily":{"sunrise":[1781500000],"sunset":[1781550000]}}`,
 			setup: func(t *testing.T, srvURL string) (iface.Backend, string) {
-				orig := openmeteoURI
-				openmeteoURI = srvURL + "/v1/forecast?"
-				t.Cleanup(func() { openmeteoURI = orig })
-				return &openmeteoConfig{debug: true}, "52.52,13.405"
+				return &openmeteoConfig{debug: true, baseURL: srvURL + "/v1/forecast?"}, "52.52,13.405"
 			},
 		},
 		{

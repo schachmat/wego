@@ -1,0 +1,35 @@
+{
+	"latitude": 35.6762,
+	"longitude": 139.6503,
+	"utc_offset_seconds": 32400,
+	"timezone": "Asia/Tokyo",
+	"timezone_abbreviation": "JST",
+	"current": {
+		"time": 1780315200,
+		"temperature_2m": 20.0,
+		"relative_humidity_2m": 55,
+		"precipitation": 1.0,
+		"weather_code": 95,
+		"wind_speed_10m": 10.0,
+		"wind_gusts_10m": 20.0,
+		"wind_direction_10m": 180
+	},
+	"hourly": {
+		"time": [1780315200, 1780401600],
+		"weather_code": [95, 71],
+		"temperature_2m": [20.0, 16.0],
+		"apparent_temperature": [19.0, 15.0],
+		"relative_humidity_2m": [55, 70],
+		"precipitation": [1.0, 4.0],
+		"precipitation_probability": [20, 80],
+		"visibility": [10000, 9500],
+		"wind_speed_10m": [10.0, 12.0],
+		"wind_gusts_10m": [20.0, 22.0],
+		"wind_direction_10m": [180, 270]
+	},
+	"daily": {
+		"time": [1780239600, 1780326000],
+		"sunrise": [1780255800, 1780342200],
+		"sunset": [1780307400, 1780393800]
+	}
+}

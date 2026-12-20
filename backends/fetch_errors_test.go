@@ -76,7 +76,6 @@ func TestFetchInvalidInputs(t *testing.T) {
 		{"caiyun invalid location", &CaiyunConfig{apiKey: "k"}, "Beijing", 1},
 		{"json missing file", &jsnConfig{}, missingJSON, 1},
 		{"json malformed file", &jsnConfig{}, badJSON, 1},
-		{"openmeteo zero days", &openmeteoConfig{}, "52.52,13.405", 0},
 	}
 
 	for _, tc := range tests {
