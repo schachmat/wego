@@ -1,0 +1,107 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - '[0-9]*.[0-9]*'
+      - 'v[0-9]*.[0-9]*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing release tag to build and attach binaries to (e.g. 2.5)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and attach binaries
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          cache-dependency-path: './go.sum'
+          go-version-file: './go.mod'
+
+      - name: Test
+        run: go test -v -race ./...
+
+      - name: Build and package binaries
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+
+          if [[ ! "$TAG" =~ ^v?[0-9]+\.[0-9]+([.-][0-9A-Za-z._-]+)?$ ]]; then
+            echo "Invalid release tag format: $TAG" >&2
+            exit 1
+          fi
+
+          DIST_DIR="$PWD/dist"
+          rm -rf "$DIST_DIR"
+          mkdir -p "$DIST_DIR"
+
+          WORK_DIR="$(mktemp -d)"
+          trap 'rm -rf "$WORK_DIR"' EXIT
+
+          TARGETS=(
+            "linux/amd64"
+            "linux/arm64"
+            "darwin/amd64"
+            "darwin/arm64"
+            "windows/amd64"
+            "windows/arm64"
+            "freebsd/amd64"
+          )
+
+          for target in "${TARGETS[@]}"; do
+            GOOS="${target%/*}"
+            GOARCH="${target#*/}"
+            BIN="wego"
+            if [[ "$GOOS" == "windows" ]]; then
+              BIN="wego.exe"
+            fi
+
+            STAGE="${WORK_DIR}/${GOOS}_${GOARCH}"
+            mkdir -p "$STAGE"
+
+            echo "Building ${GOOS}/${GOARCH}..."
+            CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" \
+              go build -trimpath -ldflags="-s -w" -o "${STAGE}/${BIN}" .
+
+            cp LICENSE README.md "$STAGE/"
+
+            if [[ "$GOOS" == "windows" ]]; then
+              (cd "$STAGE" && zip -q "${DIST_DIR}/wego_${TAG}_${GOOS}_${GOARCH}.zip" "$BIN" LICENSE README.md)
+            else
+              tar -C "$STAGE" -czf "${DIST_DIR}/wego_${TAG}_${GOOS}_${GOARCH}.tar.gz" "$BIN" LICENSE README.md
+            fi
+          done
+
+          (cd "$DIST_DIR" && LC_ALL=C sha256sum wego_* > SHA256SUMS)
+          ls -lh "$DIST_DIR"
+          cat "$DIST_DIR/SHA256SUMS"
+
+      - name: Attach assets to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --title "$TAG" --generate-notes
+          fi
