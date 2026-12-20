@@ -151,6 +151,10 @@ func main() {
 	// initialize global flags and default config
 	location := flag.String("location", "40.748,-73.985", "`LOCATION` to be queried")
 	flag.StringVar(location, "l", "40.748,-73.985", "`LOCATION` to be queried (shorthand)")
+	alias := flag.String("alias", "", "`ALIAS` for location to be queried")
+	flag.StringVar(alias, "a", "", "`ALIAS` for location to be queried (shorthand)")
+	locationAliases := flag.String("location-aliases", "", "comma or semicolon-separated list of `ALIAS=LOCATION` pairs")
+	flag.StringVar(locationAliases, "aliases", "", "comma or semicolon-separated list of `ALIAS=LOCATION` pairs (shorthand)")
 	numdays := flag.Int("days", 3, "`NUMBER` of days of weather forecast to be displayed")
 	flag.IntVar(numdays, "d", 3, "`NUMBER` of days of weather forecast to be displayed (shorthand)")
 	unitSystem := flag.String("units", "metric", "`UNITSYSTEM` to use for output.\n    \tChoices are: metric, imperial, si, metric-ms")
@@ -208,13 +212,40 @@ func main() {
 		log.Fatalf("Error parsing config: %v", err)
 	}
 
+	// Track flags explicitly passed on the CLI so a persisted alias= in wegorc
+	// does not override an explicit -l/--location or positional location argument.
+	var aliasFlagSet, locationFlagSet bool
+	flag.Visit(func(f *flag.Flag) {
+		switch f.Name {
+		case "a", "alias":
+			aliasFlagSet = true
+		case "l", "location":
+			locationFlagSet = true
+		}
+	})
+
 	// non-flag shortcut arguments overwrite possible flag arguments
+	positionalLocation := false
 	for _, arg := range flag.Args() {
 		if v, err := strconv.Atoi(arg); err == nil && len(arg) == 1 {
 			*numdays = v
 		} else {
 			*location = arg
+			positionalLocation = true
 		}
+	}
+	if (positionalLocation || locationFlagSet) && !aliasFlagSet {
+		*alias = ""
+	}
+
+	// resolve location aliases (from alias file and config/flags)
+	aliases := loadAliasesFile(resolveAliasesPath(configPath))
+	for k, v := range parseAliases(*locationAliases) {
+		aliases[k] = v
+	}
+	*location, err = resolveLocation(*location, *alias, aliases)
+	if err != nil {
+		log.Fatalf("Error: %v", err)
 	}
 
 	// get selected backend and fetch the weather data from it
