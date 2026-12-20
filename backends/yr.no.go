@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 type yrNoConfig struct {
 	userAgent string
 	debug     bool
+	baseURI   string
 }
 
 type yrNoResponse struct {
@@ -25,26 +27,30 @@ type yrNoResponse struct {
 	} `json:"properties"`
 }
 
+type yrNoPeriod struct {
+	Summary struct {
+		SymbolCode string `json:"symbol_code"`
+	} `json:"summary"`
+	Details struct {
+		Precipitation *float32 `json:"precipitation_amount"`
+	} `json:"details"`
+}
+
 type timeSeriesEntry struct {
 	Dt   string `json:"time"`
 	Data struct {
 		Instant struct {
 			Details struct {
-				AirPressure       float32 `json:"air_pressure_at_sea_level"`
-				TempC             float32 `json:"air_temperature"`
-				RelativeHumidity  float32 `json:"relative_humidity"`
-				WindSpeed         float32 `json:"wind_speed"`
-				WindFromDirection float32 `json:"wind_from_direction"`
+				AirPressure       *float32 `json:"air_pressure_at_sea_level"`
+				TempC             *float32 `json:"air_temperature"`
+				RelativeHumidity  *float32 `json:"relative_humidity"`
+				WindSpeed         *float32 `json:"wind_speed"`
+				WindFromDirection *float32 `json:"wind_from_direction"`
 			} `json:"details"`
 		} `json:"instant"`
-		NextOneHour struct {
-			Summary struct {
-				SymbolCode string `json:"symbol_code"`
-			} `json:"summary"`
-			Details struct {
-				Precipitation float32 `json:"precipitation_amount"`
-			} `json:"details"`
-		} `json:"next_1_hours"`
+		NextOneHour    *yrNoPeriod `json:"next_1_hours"`
+		NextSixHours   *yrNoPeriod `json:"next_6_hours"`
+		NextTwelveHour *yrNoPeriod `json:"next_12_hours"`
 	} `json:"data"`
 }
 
@@ -52,80 +58,11 @@ const (
 	yrNoURI = "https://api.met.no/weatherapi/locationforecast/2.0/compact?%s"
 )
 
-func (c *yrNoConfig) Setup() {
-	flag.StringVar(&c.userAgent, "yrno-user-agent", "", "yr.no backend: the user agent to use. See https://docs.api.met.no/doc/TermsOfService.html for details")
-	flag.BoolVar(&c.debug, "yrno-debug", false, "yr.no backend: print raw requests and responses")
-}
+var (
+	yrNoLocationRegex = regexp.MustCompile(`^-?[0-9]+(\.[0-9]+)?,-?[0-9]+(\.[0-9]+)?$`)
 
-func (c *yrNoConfig) fetch(url string) (*yrNoResponse, error) {
-	client := &http.Client{}
-
-	req, err := http.NewRequest("GET", url, nil)
-	if err != nil {
-		log.Fatalln(err)
-	}
-
-	req.Header.Set("User-Agent", c.userAgent)
-
-	res, err := client.Do(req)
-	if c.debug {
-		fmt.Printf("Fetching %s\n", url)
-	}
-	if err != nil {
-		return nil, fmt.Errorf(" Unable to get (%s) %v", url, err)
-	}
-	defer res.Body.Close()
-	body, err := io.ReadAll(res.Body)
-	if err != nil {
-		return nil, fmt.Errorf("unable to read response body (%s): %v", url, err)
-	}
-
-	if c.debug {
-		fmt.Printf("Response (%s):\n%s\n", url, string(body))
-	}
-
-	var resp yrNoResponse
-	if err = json.Unmarshal(body, &resp); err != nil {
-		return nil, fmt.Errorf("unable to unmarshal response (%s): %v\nThe json body is: %s", url, err, string(body))
-	}
-	return &resp, nil
-}
-
-func (c *yrNoConfig) parseDaily(entries []timeSeriesEntry, numdays int) []iface.Day {
-	var forecast []iface.Day
-	var day *iface.Day
-
-	for _, data := range entries {
-		slot, err := c.parseCond(data)
-		if err != nil {
-			log.Println("Error parsing hourly weather condition:", err)
-			continue
-		}
-		if day == nil {
-			day = new(iface.Day)
-			day.Date = slot.Time
-		}
-		if day.Date.Day() == slot.Time.Day() {
-			day.Slots = append(day.Slots, slot)
-		}
-		if day.Date.Day() != slot.Time.Day() {
-			forecast = append(forecast, *day)
-			if len(forecast) >= numdays {
-				break
-			}
-			day = new(iface.Day)
-			day.Date = slot.Time
-			day.Slots = append(day.Slots, slot)
-		}
-
-	}
-	return forecast
-}
-
-func (c *yrNoConfig) parseCond(entry timeSeriesEntry) (iface.Cond, error) {
-	var ret iface.Cond
 	// descriptions from https://github.com/metno/weathericons/blob/main/weather/legend.csv
-	descriptionMap := map[string]string{
+	yrNoDescriptionMap = map[string]string{
 		"clearsky":                     "Clear sky",
 		"fair":                         "Fair",
 		"partlycloudy":                 "Partly cloudy",
@@ -170,7 +107,7 @@ func (c *yrNoConfig) parseCond(entry timeSeriesEntry) (iface.Cond, error) {
 	}
 
 	// codes from https://api.met.no/weatherapi/locationforecast/2.0/swagger
-	codemap := map[string]iface.WeatherCode{
+	yrNoCodeMap = map[string]iface.WeatherCode{
 		"clearsky_day":                               iface.CodeSunny,
 		"clearsky_night":                             iface.CodeSunny,
 		"clearsky_polartwilight":                     iface.CodeSunny,
@@ -255,57 +192,197 @@ func (c *yrNoConfig) parseCond(entry timeSeriesEntry) (iface.Cond, error) {
 		"heavysnowshowers_night":                     iface.CodeHeavySnowShowers,
 		"heavysnowshowers_polartwilight":             iface.CodeHeavySnowShowers,
 	}
+)
 
+func (c *yrNoConfig) Setup() {
+	flag.StringVar(&c.userAgent, "yrno-user-agent", "", "yr.no backend: the user agent to use. See https://docs.api.met.no/doc/TermsOfService.html for details")
+	flag.BoolVar(&c.debug, "yrno-debug", false, "yr.no backend: print raw requests and responses")
+}
+
+func parseYrNoLocation(location string) (float32, float32, string, error) {
+	if !yrNoLocationRegex.MatchString(location) {
+		return 0, 0, "", fmt.Errorf("the yr.no backend only supports latitude,longitude coordinates (got %q)", location)
+	}
+	parts := strings.SplitN(location, ",", 2)
+	lat, err := strconv.ParseFloat(parts[0], 32)
+	if err != nil {
+		return 0, 0, "", fmt.Errorf("invalid latitude in %q: %w", location, err)
+	}
+	lon, err := strconv.ParseFloat(parts[1], 32)
+	if err != nil {
+		return 0, 0, "", fmt.Errorf("invalid longitude in %q: %w", location, err)
+	}
+	return float32(lat), float32(lon), fmt.Sprintf("lat=%s&lon=%s", parts[0], parts[1]), nil
+}
+
+func (c *yrNoConfig) fetch(url string) (*yrNoResponse, error) {
+	client := &http.Client{}
+
+	req, err := http.NewRequest("GET", url, nil)
+	if err != nil {
+		return nil, fmt.Errorf("unable to create request (%s): %w", url, err)
+	}
+
+	req.Header.Set("User-Agent", c.userAgent)
+	if c.debug {
+		fmt.Printf("Fetching %s\n", url)
+	}
+
+	res, err := client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("unable to get (%s): %w", url, err)
+	}
+	defer func() { _ = res.Body.Close() }()
+
+	body, err := io.ReadAll(res.Body)
+	if err != nil {
+		return nil, fmt.Errorf("unable to read response body (%s): %w", url, err)
+	}
+
+	if c.debug {
+		fmt.Printf("Response (%s):\n%s\n", url, string(body))
+	}
+
+	if res.StatusCode < http.StatusOK || res.StatusCode >= http.StatusMultipleChoices {
+		bodySnippet := strings.TrimSpace(string(body))
+		if len(bodySnippet) > 512 {
+			bodySnippet = bodySnippet[:512] + "..."
+		}
+		return nil, fmt.Errorf("unexpected response status for %s: %s; body: %s", url, res.Status, bodySnippet)
+	}
+
+	var resp yrNoResponse
+	if err = json.Unmarshal(body, &resp); err != nil {
+		return nil, fmt.Errorf("unable to unmarshal response (%s): %w\nThe json body is: %s", url, err, string(body))
+	}
+	return &resp, nil
+}
+
+func (c *yrNoConfig) parseDaily(entries []timeSeriesEntry, numdays int) []iface.Day {
+	var forecast []iface.Day
+	var day *iface.Day
+
+	for _, data := range entries {
+		slot, err := c.parseCond(data)
+		if err != nil {
+			log.Println("Error parsing hourly weather condition:", err)
+			continue
+		}
+		if day == nil {
+			day = new(iface.Day)
+			day.Date = slot.Time
+		}
+		if day.Date.Year() == slot.Time.Year() && day.Date.YearDay() == slot.Time.YearDay() {
+			day.Slots = append(day.Slots, slot)
+			continue
+		}
+		forecast = append(forecast, *day)
+		if len(forecast) >= numdays {
+			day = nil
+			break
+		}
+		day = new(iface.Day)
+		day.Date = slot.Time
+		day.Slots = append(day.Slots, slot)
+	}
+	if day != nil && len(forecast) < numdays {
+		forecast = append(forecast, *day)
+	}
+	return forecast
+}
+
+func (c *yrNoConfig) parseCond(entry timeSeriesEntry) (iface.Cond, error) {
+	var ret iface.Cond
+
+	parsedTime, err := time.Parse(time.RFC3339, entry.Dt)
+	if err != nil {
+		return ret, fmt.Errorf("invalid timestamp %q: %w", entry.Dt, err)
+	}
+	ret.Time = parsedTime
 	ret.Code = iface.CodeUnknown
-	ret.Desc = entry.Data.NextOneHour.Summary.SymbolCode
-	relHum := int(entry.Data.Instant.Details.RelativeHumidity)
-	ret.Humidity = &(relHum)
-	ret.TempC = &entry.Data.Instant.Details.TempC
-	dir := int(entry.Data.Instant.Details.WindFromDirection)
-	ret.WinddirDegree = &(dir)
-	windSpeed := entry.Data.Instant.Details.WindSpeed * 3.6
-	ret.WindspeedKmph = &(windSpeed)
 
-	if val, ok := codemap[entry.Data.NextOneHour.Summary.SymbolCode]; ok {
-		ret.Code = val
+	details := entry.Data.Instant.Details
+	if details.RelativeHumidity != nil {
+		relHum := int(*details.RelativeHumidity)
+		ret.Humidity = &relHum
 	}
-	codeWithoutSuffix := entry.Data.NextOneHour.Summary.SymbolCode
-	codeWithoutSuffix = strings.ReplaceAll(codeWithoutSuffix, "_day", "")
-	codeWithoutSuffix = strings.ReplaceAll(codeWithoutSuffix, "_night", "")
-	codeWithoutSuffix = strings.ReplaceAll(codeWithoutSuffix, "_polartwilight", "")
-	if val, ok := descriptionMap[codeWithoutSuffix]; ok {
-		ret.Desc = val
+	if details.TempC != nil {
+		tempC := *details.TempC
+		ret.TempC = &tempC
 	}
-	precipM := entry.Data.NextOneHour.Details.Precipitation / 1000.
-	ret.PrecipM = &precipM
-	ret.Time, _ = time.Parse(time.RFC3339, entry.Dt)
+	if details.WindFromDirection != nil {
+		dir := int(*details.WindFromDirection)
+		ret.WinddirDegree = &dir
+	}
+	if details.WindSpeed != nil {
+		windSpeed := *details.WindSpeed * 3.6
+		ret.WindspeedKmph = &windSpeed
+	}
+
+	var symbolCode string
+	for _, p := range []*yrNoPeriod{entry.Data.NextOneHour, entry.Data.NextSixHours, entry.Data.NextTwelveHour} {
+		if p != nil && p.Summary.SymbolCode != "" {
+			symbolCode = p.Summary.SymbolCode
+			break
+		}
+	}
+
+	if symbolCode != "" {
+		ret.Desc = symbolCode
+		if val, ok := yrNoCodeMap[symbolCode]; ok {
+			ret.Code = val
+		}
+		codeWithoutSuffix := strings.ReplaceAll(symbolCode, "_day", "")
+		codeWithoutSuffix = strings.ReplaceAll(codeWithoutSuffix, "_night", "")
+		codeWithoutSuffix = strings.ReplaceAll(codeWithoutSuffix, "_polartwilight", "")
+		if val, ok := yrNoDescriptionMap[codeWithoutSuffix]; ok {
+			ret.Desc = val
+		}
+	}
+
+	if entry.Data.NextOneHour != nil && entry.Data.NextOneHour.Details.Precipitation != nil {
+		precipM := *entry.Data.NextOneHour.Details.Precipitation / 1000.0
+		ret.PrecipM = &precipM
+	} else if entry.Data.NextSixHours != nil && entry.Data.NextSixHours.Details.Precipitation != nil {
+		precipM := *entry.Data.NextSixHours.Details.Precipitation / 6.0 / 1000.0
+		ret.PrecipM = &precipM
+	}
+
 	return ret, nil
 }
 
 func (c *yrNoConfig) Fetch(location string, numdays int) iface.Data {
 	var ret iface.Data
-	loc := ""
 
 	if len(c.userAgent) == 0 {
 		log.Fatal("yr.no: No user agent specified.\n")
 	}
-	if matched, err := regexp.MatchString(`^-?[0-9]*(\.[0-9]+)?,-?[0-9]*(\.[0-9]+)?$`, location); matched && err == nil {
-		s := strings.Split(location, ",")
-		loc = fmt.Sprintf("lat=%s&lon=%s", s[0], s[1])
-		ret.Location = location
-	}
 
-	resp, err := c.fetch(fmt.Sprintf(yrNoURI, loc))
+	lat, lon, loc, err := parseYrNoLocation(location)
+	if err != nil {
+		log.Fatalf("yr.no: %v\n", err)
+	}
+	ret.Location = location
+	ret.GeoLoc = &iface.LatLon{Latitude: lat, Longitude: lon}
+
+	uri := c.baseURI
+	if uri == "" {
+		uri = yrNoURI
+	}
+	resp, err := c.fetch(fmt.Sprintf(uri, loc))
 	if err != nil {
 		log.Fatalf("Failed to fetch weather data: %v\n", err)
 	}
+	if len(resp.Properties.Timeseries) == 0 {
+		log.Fatal("yr.no: no timeseries data in response")
+	}
+
 	ret.Current, err = c.parseCond(resp.Properties.Timeseries[0])
-
 	if err != nil {
-		log.Fatalf("Failed to fetch weather data: %v\n", err)
+		log.Fatalf("Failed to parse weather data: %v\n", err)
 	}
 
-	if numdays == 0 {
+	if numdays <= 0 {
 		return ret
 	}
 	ret.Forecast = c.parseDaily(resp.Properties.Timeseries, numdays)
