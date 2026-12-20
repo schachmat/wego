@@ -20,7 +20,7 @@ var (
 	latLonRe        = regexp.MustCompile(`^-?[0-9]+(\.[0-9]+)?,-?[0-9]+(\.[0-9]+)?$`)
 )
 
-const geocodeCacheTTL = 7 * 24 * time.Hour
+const geocodeCacheTTL = 30 * 24 * time.Hour
 
 type geocodeResponse struct {
 	Results []struct {
@@ -76,7 +76,7 @@ func saveGeocodeCache(path string, entry geocodeCacheEntry) {
 
 // GeocodeLocation resolves a free-text location name (e.g. "Los Angeles") to
 // latitude, longitude, and a canonical display name using the keyless
-// Open-Meteo Geocoding API, caching results on disk for 7 days.
+// Open-Meteo Geocoding API, caching results on disk for 30 days.
 func GeocodeLocation(location string) (float32, float32, string, error) {
 	trimmed := strings.TrimSpace(location)
 	if trimmed == "" {
