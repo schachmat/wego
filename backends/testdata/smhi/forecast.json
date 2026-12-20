@@ -1,0 +1,21 @@
+{
+	"geometry": {"coordinates": [18.068, 59.329]},
+	"timeSeries": [
+		{
+			"time": "2026-06-01T22:00:00Z",
+			"data": {"air_temperature": 14, "symbol_code": 1, "wind_speed": 3, "visibility_in_air": 10}
+		},
+		{
+			"time": "2026-06-01T23:00:00Z",
+			"data": {"air_temperature": 13, "symbol_code": 1, "wind_speed": 3, "visibility_in_air": 10}
+		},
+		{
+			"time": "2026-06-02T00:00:00Z",
+			"data": {"air_temperature": 16, "symbol_code": 3, "wind_speed": 4, "visibility_in_air": 12}
+		},
+		{
+			"time": "2026-06-03T00:00:00Z",
+			"data": {"air_temperature": 12, "symbol_code": 18, "wind_speed": 5, "visibility_in_air": 8}
+		}
+	]
+}
