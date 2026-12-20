@@ -4,23 +4,12 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/schachmat/wego/iface"
 )
-
-func writeTempKeyFile(t *testing.T, key string) string {
-	t.Helper()
-	p := filepath.Join(t.TempDir(), "api.key")
-	if err := os.WriteFile(p, []byte(key+"\n"), 0600); err != nil {
-		t.Fatalf("failed to write key file: %v", err)
-	}
-	return p
-}
 
 func TestOWMFetchEndToEnd(t *testing.T) {
 	base := time.Date(2026, 6, 1, 12, 0, 0, 0, time.Local)

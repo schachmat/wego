@@ -4,6 +4,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -214,5 +215,42 @@ func TestBackendFlagsRegistered(t *testing.T) {
 		if f == nil {
 			t.Errorf("expected flag %s to be registered, but was nil", flagName)
 		}
+	}
+}
+
+func TestRedactAPIKey(t *testing.T) {
+	tests := []struct {
+		name   string
+		in     string
+		apiKey string
+		want   string
+	}{
+		{"empty key leaves string unchanged", "https://example.test?key=abc", "", "https://example.test?key=abc"},
+		{"replaces single occurrence", "https://example.test?key=secret123", "secret123", "https://example.test?key=REDACTED"},
+		{"replaces multiple occurrences", "a=secret&b=secret", "secret", "a=REDACTED&b=REDACTED"},
+		{"absent key leaves string unchanged", "https://example.test?q=Berlin", "secret123", "https://example.test?q=Berlin"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := RedactAPIKey(tc.in, tc.apiKey); got != tc.want {
+				t.Errorf("RedactAPIKey(%q, %q) = %q, want %q", tc.in, tc.apiKey, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestRequireAPIKey(t *testing.T) {
+	keyFile := writeTempKeyFile(t, "file-secret")
+	if got, err := requireAPIKey("", keyFile, "demo", "https://example.test/signup"); err != nil || got != "file-secret" {
+		t.Errorf("requireAPIKey file: got (%q, %v)", got, err)
+	}
+	if _, err := requireAPIKey("", "", "demo", "https://example.test/signup"); err == nil || !strings.Contains(err.Error(), "https://example.test/signup") {
+		t.Errorf("expected signup URL in error, got %v", err)
+	}
+	if _, err := requireAPIKey("", "", "demo", ""); err == nil || !strings.Contains(err.Error(), "demo: no API key specified") {
+		t.Errorf("expected bare missing key error, got %v", err)
+	}
+	if _, err := requireAPIKey("", filepath.Join(t.TempDir(), "missing"), "demo", ""); err == nil || !strings.Contains(err.Error(), "demo: failed to read API key file") {
+		t.Errorf("expected prefixed file error, got %v", err)
 	}
 }
