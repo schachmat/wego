@@ -32,7 +32,7 @@ type jsonConfig struct {
 func (c *jsonConfig) Setup() {
 }
 
-func (c *jsonConfig) Render(w io.Writer, r iface.Data, unitSystem iface.UnitSystem) error {
+func (c *jsonConfig) Render(w io.Writer, r iface.Data, units iface.Units) error {
 	return nil
 }
 
@@ -51,11 +51,11 @@ type Backend interface {
 
 type Frontend interface {
 	Setup()
-	Render(w io.Writer, weather Data, unitSystem UnitSystem) error
+	Render(w io.Writer, weather Data, units Units) error
 }
 ```
 
-A frontend has to implement `Setup()` and `Render(w io.Writer, weather Data, unitSystem UnitSystem) error`, and register itself in `init()` via `iface.AllFrontends["<name>"]` to be usable.
+A frontend has to implement `Setup()` and `Render(w io.Writer, weather Data, units Units) error`, and register itself in `init()` via `iface.AllFrontends["<name>"]` to be usable.
 
 ## Setup()
 
@@ -75,12 +75,12 @@ You can also add other initialization here, but you will probably only need to s
 
 ## Render()
 
-In this function it is our job to render the data we get in `r`. We ignore the `unitSystem` parameter for this interface, but it should be used to convert the values to the user desired scales with functions like `unitSystem.Temp(temperatureC)` defined in `iface/iface.go`.
+In this function it is our job to render the data we get in `r`. We ignore the `units` parameter for this interface, but it should be used to convert the values to the user desired scales with functions like `units.Temp(temperatureC)` defined in `iface/units.go`.
 
 We fill the function with our json marshalling:
 
 ```go
-func (c *jsonConfig) Render(w io.Writer, r iface.Data, unitSystem iface.UnitSystem) error {
+func (c *jsonConfig) Render(w io.Writer, r iface.Data, units iface.Units) error {
 	var b []byte
 	var err error
 	if c.noIndent {
@@ -125,7 +125,7 @@ func (c *jsonConfig) Setup() {
 	flag.BoolVar(&c.noIndent, "json-no-indent", false, "json frontend: do not indent the output")
 }
 
-func (c *jsonConfig) Render(w io.Writer, r iface.Data, unitSystem iface.UnitSystem) error {
+func (c *jsonConfig) Render(w io.Writer, r iface.Data, units iface.Units) error {
 	var b []byte
 	var err error
 	if c.noIndent {
