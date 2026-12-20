@@ -320,8 +320,16 @@ func TestBuildManPage(t *testing.T) {
 	defer func() { flag.CommandLine = orig }()
 
 	page := buildManPage()
-	for _, want := range []string{"wego", "Configuration", "location"} {
-		if !strings.Contains(page, want) {
+	unescaped := strings.ReplaceAll(page, `\&`, "")
+	for _, want := range []string{
+		"wego",
+		"Configuration",
+		"location",
+		"SEE ALSO",
+		"https://schachmat.github.io/wego/",
+		"https://github.com/schachmat/wego",
+	} {
+		if !strings.Contains(unescaped, want) {
 			t.Errorf("expected man page to contain %q", want)
 		}
 	}

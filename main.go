@@ -158,6 +158,8 @@ func buildManPage() string {
 			"The config file is created on the first run with default values. "+
 			"Each flag listed below corresponds to a config file key. "+
 			"Command-line flags take precedence over config file values.").
+		WithSection("See Also", "User guide and documentation: https://schachmat.github.io/wego/\n"+
+			"Source code and issue tracker: https://github.com/schachmat/wego").
 		WithSection("Copyright", "(C) The wego contributors.\nReleased under ISC license.")
 	flag.VisitAll(mflag.FlagVisitor(manPage))
 	return manPage.Build(roff.NewDocument())
