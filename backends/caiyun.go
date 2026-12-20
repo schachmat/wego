@@ -145,25 +145,8 @@ func (c *CaiyunConfig) GetWeatherDataFromLocalBegin(lng float64, lat float64, nu
 	return weatherData, nil
 }
 
-func (c *CaiyunConfig) Fetch(location string, numdays int) iface.Data {
-	apiKey, err := ResolveAPIKey(c.apiKey, c.apiKeyFile)
-	if err != nil {
-		log.Fatalf("Failed to read caiyun API key file: %v\n", err)
-	}
-	c.apiKey = apiKey
-
-	if c.debug {
-		log.Printf("caiyun location %v", location)
-	}
+func parseCaiyunData(weatherData *CaiyunWeather, numdays int) iface.Data {
 	res := iface.Data{}
-	lat, lng, err := ParseCoordinates(location)
-	if err != nil {
-		panic(err)
-	}
-	weatherData, err := c.GetWeatherDataFromLocalBegin(lng, lat, numdays)
-	if err != nil {
-		panic(err)
-	}
 	res.Current.Desc = weatherData.Result.Minutely.Description + "\t" + weatherData.Result.Hourly.Description
 
 	res.Current.TempC = func() *float32 {
@@ -205,12 +188,13 @@ func (c *CaiyunConfig) Fetch(location string, numdays int) iface.Data {
 		x := int(weatherData.Result.Realtime.Humidity * 100)
 		return &x
 	}()
-	res.Current.ChanceOfRainPercent = func() *int {
+	if len(weatherData.Result.Minutely.Probability) > 0 {
 		x := int(weatherData.Result.Minutely.Probability[0] * 100)
-		return &x
-	}()
+		res.Current.ChanceOfRainPercent = &x
+	}
+	// Caiyun unit=metric:v2 returns visibility in km; convert to meters.
 	res.Current.VisibleDistM = func() *float32 {
-		x := float32(weatherData.Result.Realtime.Visibility)
+		x := float32(weatherData.Result.Realtime.Visibility) * 1000
 		return &x
 	}()
 	res.Current.Time = func() time.Time {
@@ -237,7 +221,7 @@ func (c *CaiyunConfig) Fetch(location string, numdays int) iface.Data {
 
 		dailyData.Astronomy = iface.Astro{
 			Sunrise: func() time.Time {
-				s := strings.Split(weatherDailyData.Astro[i].Sunset.Time, ":")
+				s := strings.Split(weatherDailyData.Astro[i].Sunrise.Time, ":")
 				hourStr := s[0]
 				minuteStr := s[1]
 				hour, err := strconv.Atoi(hourStr)
@@ -282,11 +266,11 @@ func (c *CaiyunConfig) Fetch(location string, numdays int) iface.Data {
 					return &x
 				}(),
 				VisibleDistM: func() *float32 {
-					x := float32(weatherHourlyData.Visibility[index].Value)
+					x := float32(weatherHourlyData.Visibility[index].Value) * 1000
 					return &x
 				}(),
 				Humidity: func() *int {
-					x := int(weatherHourlyData.Humidity[index].Value)
+					x := int(weatherHourlyData.Humidity[index].Value * 100)
 					return &x
 				}(),
 				WindspeedKmph: func() *float32 {
@@ -326,11 +310,34 @@ func (c *CaiyunConfig) Fetch(location string, numdays int) iface.Data {
 	}
 	res.Forecast = dailyDataSlice
 
-	res.GeoLoc = &iface.LatLon{
-		Latitude:  float32(weatherData.Location[0]),
-		Longitude: float32(weatherData.Location[1]),
+	if len(weatherData.Location) >= 2 {
+		res.GeoLoc = &iface.LatLon{
+			Latitude:  float32(weatherData.Location[0]),
+			Longitude: float32(weatherData.Location[1]),
+		}
 	}
 	return res
+}
+
+func (c *CaiyunConfig) Fetch(location string, numdays int) iface.Data {
+	apiKey, err := ResolveAPIKey(c.apiKey, c.apiKeyFile)
+	if err != nil {
+		log.Fatalf("Failed to read caiyun API key file: %v\n", err)
+	}
+	c.apiKey = apiKey
+
+	if c.debug {
+		log.Printf("caiyun location %v", location)
+	}
+	lat, lng, err := ParseCoordinates(location)
+	if err != nil {
+		panic(err)
+	}
+	weatherData, err := c.GetWeatherDataFromLocalBegin(lng, lat, numdays)
+	if err != nil {
+		panic(err)
+	}
+	return parseCaiyunData(weatherData, numdays)
 }
 
 func init() {
