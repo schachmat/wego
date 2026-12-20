@@ -154,7 +154,7 @@ func buildManPage() string {
 			"2. $XDG_CONFIG_HOME/wego/wegorc (or the OS equivalent via os.UserConfigDir). "+
 			"3. $HOME/.wegorc (legacy location, for backward compatibility). "+
 			"If no config file is found, a new one is created at $XDG_CONFIG_HOME/wego/wegorc. "+
-			"The config file is created on the first run with default values. "+
+			"The config file is created on the first run with default values and 0600 (owner read/write only) permissions. "+
 			"Each flag listed below corresponds to a config file key. "+
 			"Command-line flags take precedence over config file values.").
 		WithSection("See Also", "User guide and documentation: https://schachmat.github.io/wego/\n"+

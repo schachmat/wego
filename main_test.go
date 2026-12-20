@@ -324,6 +324,7 @@ func TestBuildManPage(t *testing.T) {
 	for _, want := range []string{
 		"wego",
 		"Configuration",
+		"0600",
 		"location",
 		"SEE ALSO",
 		"https://schachmat.github.io/wego/",
