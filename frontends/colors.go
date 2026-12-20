@@ -13,8 +13,11 @@ import (
 
 var monochrome bool
 
-func init() {
+// Setup registers global flags shared across frontends.
+func Setup() {
 	flag.BoolVar(&monochrome, "monochrome", false, "Monochrome output")
+	flag.StringVar(&uiLang, "lang", "", "UI language (e.g. en, de, es, fr, it, pt, pt_br, nl, pl, sv, ru, zh, ja); defaults to backend *-lang or en")
+	flag.BoolVar(&dualTemp, "dual-temp", false, "Display temperatures in both °C and °F")
 }
 
 // isMonochrome returns true if color output should be disabled, either because

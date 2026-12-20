@@ -24,9 +24,12 @@ Guidance for coding agents working in `github.com/schachmat/wego` (a terminal we
   - `backends/convert.go` — Shared unit/pointer conversion helpers (`ptr`, `mmToM`, `msToKmh`, `kmToM`, `fracToPct`).
   - `backends/location.go` — Strict `lat,lon` parser (`parseLatLon`, `latLonQuery`, `isLatLon`) and keyless Open-Meteo geocoder (`GeocodeLocation`, `ResolveLatLon`) with a 30-day disk cache under `os.UserCacheDir()/wego` for `lat,lon`-only backends.
 - `frontends/` — Output renderers. Each file registers itself in `init()` into `iface.AllFrontends["<name>"]` and declares its flags in `Setup()`.
-  - `frontends/colors.go` — Shared terminal color utilities: registers `--monochrome` in `init()`, honors `NO_COLOR` (`isMonochrome()`), and inspects `COLORFGBG` for dark vs. light terminal palette contrast (`darkBackground()`).
-  - `frontends/i18n.go` — Global `--lang` flag and localized UI strings for headers, dates, and astronomy.
-  - `frontends/units.go` — Global `--dual-temp` flag for displaying temperatures in both `°C` and `°F`.
+  - `frontends/colors.go` — Shared terminal color utilities, `frontends.Setup()` (registering global `--monochrome`, `--lang`, `--dual-temp`), `renderWriter` / `newErrWriter` (honoring `isMonochrome()` / `NO_COLOR` and preserving write errors even through `colorable.NewNonColorable`), and `darkBackground()` (`COLORFGBG`).
+  - `frontends/format.go` — Shared value formatters (`fmtTempColored`, `fmtTempPlain`, `fmtWind`, `windArrow`, `tempColor`, `windColor`, `fmtVisibility`, `fmtRain`, `fmtGeo`).
+  - `frontends/layout.go` — Shared ANSI regexp (`ansiEscapeRe`), `selectSlots`, `padWidth`, `padPlain`, `renderRow`, and `boxDay`.
+  - `frontends/icons.go` — Package-level `aatIcons` and `emojiIcons` maps.
+  - `frontends/i18n.go` — Localized UI strings for headers, dates, and astronomy.
+  - `frontends/units.go` — Rounding helpers (`roundInt`, `roundTenths`) and `dualTemp` state.
   - `frontends/astro.go`, `frontends/alerts.go` — Shared sunrise/sunset and weather alert formatting helpers.
   - `frontends/termwidth*.go` — Terminal width detection for narrow-terminal cell stacking.
 
@@ -74,7 +77,7 @@ All backends **must** normalize API responses into `iface.Cond`'s canonical unit
 
 ### `WeatherCode` Exhaustiveness
 
-Every `iface.WeatherCode` constant in `iface/iface.go` **must** have an entry in the icon maps of `frontends/ascii-art-table.go`, `frontends/emoji.go`, and `frontends/markdown.go`. An unmapped `WeatherCode` triggers `log.Fatalln` during rendering.
+Every `iface.WeatherCode` constant in `iface.AllWeatherCodes()` (`iface/iface.go`) **must** have an entry in `aatIcons` and `emojiIcons` (`frontends/icons.go`). An unmapped `WeatherCode` returns an error from `Frontend.Render(w io.Writer, weather Data, unitSystem UnitSystem) error` (verified by `TestAllWeatherCodesSupported`).
 
 ### Flags, Config, & Man Page
 

@@ -18,7 +18,7 @@ import (
 	"github.com/muesli/mango/mflag"
 	"github.com/muesli/roff"
 	_ "github.com/schachmat/wego/backends"
-	_ "github.com/schachmat/wego/frontends"
+	"github.com/schachmat/wego/frontends"
 	"github.com/schachmat/wego/iface"
 )
 
@@ -211,6 +211,7 @@ func unknownBackendMessage(name string) string {
 
 func main() {
 	// initialize backends and frontends (flags and default config)
+	frontends.Setup()
 	for _, be := range iface.AllBackends {
 		be.Setup()
 	}

@@ -6,7 +6,6 @@ import (
 	"errors"
 	"flag"
 	"os"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -138,9 +137,7 @@ func TestAllWeatherCodesSupported(t *testing.T) {
 	}
 }
 
-func TestAatPad(t *testing.T) {
-	ansiEsc := regexp.MustCompile("\033.*?m")
-
+func TestPadWidth(t *testing.T) {
 	tests := []struct {
 		name    string
 		in      string
@@ -149,6 +146,7 @@ func TestAatPad(t *testing.T) {
 		{"shorter plain", "hi", 10},
 		{"exact plain", "hello", 5},
 		{"longer plain", "hello world", 5},
+		{"wide CJK truncation odd width", "天气预报测试", 5},
 		{"shorter with ANSI", "\033[38;5;046m20\033[0m °C", 15},
 		{"exact with ANSI", "\033[1mabcde\033[0m", 5},
 		{"longer with ANSI", "\033[38;5;196m12\033[0m (\033[38;5;202m34\033[0m) °C", 8},
@@ -156,8 +154,8 @@ func TestAatPad(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got := aatPad(tc.in, tc.mustLen)
-			visible := ansiEsc.ReplaceAllLiteralString(got, "")
+			got := padWidth(tc.in, tc.mustLen)
+			visible := ansiEscapeRe.ReplaceAllLiteralString(got, "")
 			if w := runewidth.StringWidth(visible); w != tc.mustLen {
 				t.Errorf("visible width of %q (from %q) = %d, want %d", visible, got, w, tc.mustLen)
 			}
@@ -165,7 +163,7 @@ func TestAatPad(t *testing.T) {
 	}
 }
 
-func TestMdPad(t *testing.T) {
+func TestPadPlain(t *testing.T) {
 	tests := []struct {
 		name    string
 		in      string
@@ -179,9 +177,9 @@ func TestMdPad(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got := mdPad(tc.in, tc.mustLen)
+			got := padPlain(tc.in, tc.mustLen)
 			if got != tc.want {
-				t.Errorf("mdPad(%q, %d) = %q, want %q", tc.in, tc.mustLen, got, tc.want)
+				t.Errorf("padPlain(%q, %d) = %q, want %q", tc.in, tc.mustLen, got, tc.want)
 			}
 			if w := runewidth.StringWidth(got); w != tc.mustLen {
 				t.Errorf("width = %d, want %d", w, tc.mustLen)
@@ -196,7 +194,6 @@ func TestFormattersNilSafetyAndValues(t *testing.T) {
 	md := &mdConfig{unit: iface.UnitsMetric}
 
 	t.Run("all optional fields nil", func(t *testing.T) {
-		ansiEsc := regexp.MustCompile("\033.*?m")
 		empty := iface.Cond{}
 		if got := aat.formatTemp(empty); !strings.Contains(got, "? °C") {
 			t.Errorf("aat.formatTemp(empty) = %q", got)
@@ -213,13 +210,13 @@ func TestFormattersNilSafetyAndValues(t *testing.T) {
 		if got := md.formatWind(empty); got != "?" {
 			t.Errorf("md.formatWind(empty) = %q, want %q", got, "?")
 		}
-		if got := strings.TrimSpace(ansiEsc.ReplaceAllLiteralString(aat.formatVisibility(empty), "")); got != "" {
+		if got := strings.TrimSpace(ansiEscapeRe.ReplaceAllLiteralString(aat.formatVisibility(empty), "")); got != "" {
 			t.Errorf("aat.formatVisibility(empty) = %q", got)
 		}
 		if got := md.formatVisibility(empty); got != "" {
 			t.Errorf("md.formatVisibility(empty) = %q", got)
 		}
-		if got := strings.TrimSpace(ansiEsc.ReplaceAllLiteralString(aat.formatRain(empty), "")); got != "" {
+		if got := strings.TrimSpace(ansiEscapeRe.ReplaceAllLiteralString(aat.formatRain(empty), "")); got != "" {
 			t.Errorf("aat.formatRain(empty) = %q", got)
 		}
 		if got := md.formatRain(empty); got != "" {
@@ -343,35 +340,17 @@ func TestFormatGeo(t *testing.T) {
 	ne := &iface.LatLon{Latitude: 40.7, Longitude: 74.0}
 	sw := &iface.LatLon{Latitude: -40.7, Longitude: -74.0}
 
-	aatOff := &aatConfig{coords: false}
-	aatOn := &aatConfig{coords: true}
-	mdOff := &mdConfig{coords: false}
-	mdOn := &mdConfig{coords: true}
-
-	if got := aatOff.formatGeo(ne); got != "" {
-		t.Errorf("aatOff.formatGeo = %q, want empty", got)
+	if got := fmtGeo(ne, false); got != "" {
+		t.Errorf("fmtGeo(ne, false) = %q, want empty", got)
 	}
-	if got := aatOn.formatGeo(nil); got != "" {
-		t.Errorf("aatOn.formatGeo(nil) = %q, want empty", got)
+	if got := fmtGeo(nil, true); got != "" {
+		t.Errorf("fmtGeo(nil, true) = %q, want empty", got)
 	}
-	if got := aatOn.formatGeo(ne); got != " (40.7°N 74.0°E)" {
-		t.Errorf("aatOn.formatGeo(ne) = %q, want %q", got, " (40.7°N 74.0°E)")
+	if got := fmtGeo(ne, true); got != " (40.7°N 74.0°E)" {
+		t.Errorf("fmtGeo(ne, true) = %q, want %q", got, " (40.7°N 74.0°E)")
 	}
-	if got := aatOn.formatGeo(sw); got != " (40.7°S 74.0°W)" {
-		t.Errorf("aatOn.formatGeo(sw) = %q, want %q", got, " (40.7°S 74.0°W)")
-	}
-
-	if got := mdOff.formatGeo(ne); got != "" {
-		t.Errorf("mdOff.formatGeo = %q, want empty", got)
-	}
-	if got := mdOn.formatGeo(nil); got != "" {
-		t.Errorf("mdOn.formatGeo(nil) = %q, want empty", got)
-	}
-	if got := mdOn.formatGeo(ne); got != " (40.7°N 74.0°E)" {
-		t.Errorf("mdOn.formatGeo(ne) = %q, want %q", got, " (40.7°N 74.0°E)")
-	}
-	if got := mdOn.formatGeo(sw); got != " (40.7°S 74.0°W)" {
-		t.Errorf("mdOn.formatGeo(sw) = %q, want %q", got, " (40.7°S 74.0°W)")
+	if got := fmtGeo(sw, true); got != " (40.7°S 74.0°W)" {
+		t.Errorf("fmtGeo(sw, true) = %q, want %q", got, " (40.7°S 74.0°W)")
 	}
 }
 
@@ -569,12 +548,13 @@ func TestFrontendFlagsRegistered(t *testing.T) {
 	flag.CommandLine = flag.NewFlagSet("test-frontends", flag.ContinueOnError)
 	defer func() { flag.CommandLine = origCommandLine }()
 
+	Setup()
 	(&aatConfig{}).Setup()
 	(&emojiConfig{}).Setup()
 	(&mdConfig{}).Setup()
 	(&jsnConfig{}).Setup()
 
-	for _, name := range []string{"aat-coords", "aat-compact", "md-coords", "jsn-no-indent"} {
+	for _, name := range []string{"monochrome", "lang", "dual-temp", "aat-coords", "aat-compact", "md-coords", "jsn-no-indent"} {
 		if flag.Lookup(name) == nil {
 			t.Errorf("expected flag %q to be registered", name)
 		}
