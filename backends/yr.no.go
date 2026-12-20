@@ -356,11 +356,15 @@ func (c *yrNoConfig) Fetch(location string, numdays int) (iface.Data, error) {
 		return iface.Data{}, fmt.Errorf("yr.no: no user agent specified")
 	}
 
-	lat, lon, loc, err := parseYrNoLocation(location)
+	coords, displayName, err := ResolveLatLon(location)
 	if err != nil {
 		return iface.Data{}, fmt.Errorf("yr.no: %w", err)
 	}
-	ret.Location = location
+	lat, lon, loc, err := parseYrNoLocation(coords)
+	if err != nil {
+		return iface.Data{}, fmt.Errorf("yr.no: %w", err)
+	}
+	ret.Location = displayName
 	ret.GeoLoc = &iface.LatLon{Latitude: lat, Longitude: lon}
 
 	uri := c.baseURI
