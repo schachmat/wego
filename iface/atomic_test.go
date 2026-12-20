@@ -54,4 +54,22 @@ func TestWriteFileAtomic(t *testing.T) {
 	if err := WriteFileAtomic(missing, []byte("x"), 0600); err == nil {
 		t.Error("expected error when parent directory does not exist")
 	}
+
+	// Renaming a file onto an existing directory fails and cleans up the temp file.
+	targetDir := filepath.Join(dir, "target-dir")
+	if err := os.Mkdir(targetDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteFileAtomic(targetDir, []byte("x"), 0600); err == nil {
+		t.Error("expected error when renaming onto an existing directory")
+	}
+	entries, err = os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), ".wego-tmp-") {
+			t.Errorf("leftover temp file after rename failure: %q", e.Name())
+		}
+	}
 }
