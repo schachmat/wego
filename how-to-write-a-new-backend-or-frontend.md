@@ -6,13 +6,14 @@ wego supports a flexible plugin system. There are two types of plugins: Backends
 
 ## Naming
 
-First you have to choose two names for the frontend. One long version, which is used as the name of the frontend itself and one short name, which is used as a unique prefix among all the frontends to ensure the namespaces don't overlap.
+Choose a single short, dot-free, lowercase registry key for the plugin (digits and dashes are allowed if needed, though simple lowercase names are preferred). That same key is used for:
 
-The long name must be used as an index to the `iface.AllFrontends` map and also as the filename with the usual `.go` extension.
+- the map key in `iface.AllFrontends` or `iface.AllBackends`,
+- the source filename (`frontends/<key>.go` or `backends/<key>.go`),
+- the flag prefix (`<key>-...`), and
+- package-level declarations (`<key>Config`, `<key>Codes`, etc.) to avoid collisions across the package.
 
-The short name must be used for any declarations (structs, variables, consts, functions) which are visible in the whole package. Object methods, local variables and struct members are exceptions, because they are only visible with a given context other than the package.
-
-Both names must only consist of lower case letters and the long name may use dashes `-` to separate words. The long name may also contain dots `.` as domain separators for backends. In our case we will choose `json` for the long name and `jsn` for the short prefix.
+In this example we use `json`.
 
 ## Basic file structure
 
@@ -25,18 +26,18 @@ import (
 	"github.com/schachmat/wego/iface"
 )
 
-type jsnConfig struct {
+type jsonConfig struct {
 }
 
-func (c *jsnConfig) Setup() {
+func (c *jsonConfig) Setup() {
 }
 
-func (c *jsnConfig) Render(w io.Writer, r iface.Data, unitSystem iface.UnitSystem) error {
+func (c *jsonConfig) Render(w io.Writer, r iface.Data, unitSystem iface.UnitSystem) error {
 	return nil
 }
 
 func init() {
-	iface.AllFrontends["json"] = &jsnConfig{}
+	iface.AllFrontends["json"] = &jsonConfig{}
 }
 ```
 
@@ -58,15 +59,15 @@ A frontend has to implement `Setup()` and `Render(w io.Writer, weather Data, uni
 
 ## Setup()
 
-In this function we have to setup all our flags and they must begin with the short prefix and a `-`, so in our case `jsn-`. For the example frontend we only need one flag to decide if we want to indent the json output or not. We add a variable to the config struct and bind the flag to it in the `Setup()` function:
+In this function we have to setup all our flags and they must begin with the plugin key and a `-`, so in our case `json-`. For the example frontend we only need one flag to decide if we want to indent the json output or not. We add a variable to the config struct and bind the flag to it in the `Setup()` function:
 
 ```go
-type jsnConfig struct {
+type jsonConfig struct {
 	noIndent bool
 }
 
-func (c *jsnConfig) Setup() {
-	flag.BoolVar(&c.noIndent, "jsn-no-indent", false, "json frontend: do not indent the output")
+func (c *jsonConfig) Setup() {
+	flag.BoolVar(&c.noIndent, "json-no-indent", false, "json frontend: do not indent the output")
 }
 ```
 
@@ -79,7 +80,7 @@ In this function it is our job to render the data we get in `r`. We ignore the `
 We fill the function with our json marshalling:
 
 ```go
-func (c *jsnConfig) Render(w io.Writer, r iface.Data, unitSystem iface.UnitSystem) error {
+func (c *jsonConfig) Render(w io.Writer, r iface.Data, unitSystem iface.UnitSystem) error {
 	var b []byte
 	var err error
 	if c.noIndent {
@@ -116,15 +117,15 @@ import (
 	"github.com/schachmat/wego/iface"
 )
 
-type jsnConfig struct {
+type jsonConfig struct {
 	noIndent bool
 }
 
-func (c *jsnConfig) Setup() {
-	flag.BoolVar(&c.noIndent, "jsn-no-indent", false, "json frontend: do not indent the output")
+func (c *jsonConfig) Setup() {
+	flag.BoolVar(&c.noIndent, "json-no-indent", false, "json frontend: do not indent the output")
 }
 
-func (c *jsnConfig) Render(w io.Writer, r iface.Data, unitSystem iface.UnitSystem) error {
+func (c *jsonConfig) Render(w io.Writer, r iface.Data, unitSystem iface.UnitSystem) error {
 	var b []byte
 	var err error
 	if c.noIndent {
@@ -143,7 +144,7 @@ func (c *jsnConfig) Render(w io.Writer, r iface.Data, unitSystem iface.UnitSyste
 }
 
 func init() {
-	iface.AllFrontends["json"] = &jsnConfig{}
+	iface.AllFrontends["json"] = &jsonConfig{}
 }
 ```
 
