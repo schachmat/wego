@@ -104,19 +104,20 @@ func (c *emojiConfig) formatCond(cur []string, cond iface.Cond, current bool) (r
 }
 
 func (c *emojiConfig) printAstro(astro iface.Astro) {
-        // print sun astronomy data if present
+	tr := currentTranslations()
+	// print sun astronomy data if present
 	if astro.Sunrise != astro.Sunset {
-	    // half the distance between sunrise and sunset
-	    noon_distance := time.Duration(int64(float32(astro.Sunset.UnixNano() - astro.Sunrise.UnixNano()) * 0.5))
-	    // time for solar noon
-	    noon := astro.Sunrise.Add(noon_distance)
+		// half the distance between sunrise and sunset
+		noon_distance := time.Duration(int64(float32(astro.Sunset.UnixNano()-astro.Sunrise.UnixNano()) * 0.5))
+		// time for solar noon
+		noon := astro.Sunrise.Add(noon_distance)
 
-	    // the actual print statement
-	    fmt.Printf("🌞 rise↗ %s noon↑ %s set↘ %s\n", astro.Sunrise.Format(time.Kitchen), noon.Format(time.Kitchen), astro.Sunset.Format(time.Kitchen))
+		// the actual print statement
+		fmt.Printf("🌞 %s↗ %s %s↑ %s %s↘ %s\n", tr.Rise, astro.Sunrise.Format(time.Kitchen), tr.SolarNoon, noon.Format(time.Kitchen), tr.Set, astro.Sunset.Format(time.Kitchen))
 	}
-        // print moon astronomy data if present
+	// print moon astronomy data if present
 	if astro.Moonrise != astro.Moonset {
-	    fmt.Printf("🌚 rise↗ %s set↘ %s\n", astro.Moonrise.Format(time.Kitchen), astro.Moonset.Format(time.Kitchen))
+		fmt.Printf("🌚 %s↗ %s %s↘ %s\n", tr.Rise, astro.Moonrise.Format(time.Kitchen), tr.Set, astro.Moonset.Format(time.Kitchen))
 	}
 }
 
@@ -160,14 +161,15 @@ func (c *emojiConfig) printDay(day iface.Day) (ret []string) {
 	termWidth, _ := getTerminalWidth()
 	perRow := colsPerRow(15, termWidth)
 
-	dayName := day.Date.Format("Mon")
-	dateFmt := "┤  " + dayName + "  ├"
+	tr := currentTranslations()
+	dayName := formatDateShortDay(day.Date, tr)
+	dateFmt := "┤" + centerText(dayName, 7) + "├"
 	switch perRow {
 	case 4:
 		ret = append([]string{
 			"                            ┌───────┐ ",
 			"┌───────────────┬───────────" + dateFmt + "───────────┬───────────────┐",
-			"│    Morning    │    Noon   └───┬───┘ Evening   │     Night     │",
+			"│" + centerText(tr.Morning, 15) + "│" + centerText(tr.Noon, 11) + "└───┬───┘" + centerText(tr.Evening, 11) + "│" + centerText(tr.Night, 15) + "│",
 			"├───────────────┼───────────────┼───────────────┼───────────────┤"},
 			c.renderRow(cols)...)
 		ret = append(ret,
@@ -177,12 +179,12 @@ func (c *emojiConfig) printDay(day iface.Day) (ret []string) {
 		ret = append([]string{
 			"            ┌───────┐",
 			"┌───────────" + dateFmt + "───────────┐",
-			"│  Morning  └───┬───┘   Noon    │",
+			"│" + centerText(tr.Morning, 11) + "└───┬───┘" + centerText(tr.Noon, 11) + "│",
 			"├───────────────┼───────────────┤"},
 			c.renderRow(cols[0:2])...)
 		ret = append(ret,
 			"├───────────────┼───────────────┤",
-			"│    Evening    │     Night     │",
+			"│"+centerText(tr.Evening, 15)+"│"+centerText(tr.Night, 15)+"│",
 			"├───────────────┼───────────────┤")
 		ret = append(ret, c.renderRow(cols[2:4])...)
 		ret = append(ret,
@@ -190,14 +192,14 @@ func (c *emojiConfig) printDay(day iface.Day) (ret []string) {
 			" ")
 	default:
 		headers := []string{
-			"│    Morning    │",
-			"│     Noon      │",
-			"│    Evening    │",
-			"│     Night     │",
+			"│" + centerText(tr.Morning, 15) + "│",
+			"│" + centerText(tr.Noon, 15) + "│",
+			"│" + centerText(tr.Evening, 15) + "│",
+			"│" + centerText(tr.Night, 15) + "│",
 		}
 		ret = []string{
 			"┌───────────────┐",
-			"│      " + dayName + "      │",
+			"│" + centerText(dayName, 15) + "│",
 		}
 		for i, h := range headers {
 			ret = append(ret,
@@ -219,7 +221,8 @@ func (c *emojiConfig) Setup() {
 func (c *emojiConfig) Render(r iface.Data, unitSystem iface.UnitSystem) {
 	c.unit = unitSystem
 
-	fmt.Printf("Weather for %s\n\n", r.Location)
+	tr := currentTranslations()
+	fmt.Printf("%s %s\n\n", tr.WeatherFor, r.Location)
 	stdout := colorable.NewColorableStdout()
 	if isMonochrome() {
 		stdout = colorable.NewNonColorable(os.Stdout)
