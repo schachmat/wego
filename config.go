@@ -36,13 +36,6 @@ var renamedConfigKeys30 = map[string]string{
 	"jsn-no-indent":        "json-no-indent",
 }
 
-// parseFlagsWithConfig loads persisted defaults from configPath, rewrites the
-// config file only when it differs from the canonical format, and then parses
-// os.Args[1:] into flag.CommandLine.
-func parseFlagsWithConfig(configPath string) error {
-	return parseConfigAndFlags(flag.CommandLine, configPath, os.Args[1:], os.Stderr)
-}
-
 func parseConfigAndFlags(fs *flag.FlagSet, configPath string, args []string, stderr io.Writer) error {
 	if fs.Parsed() {
 		return fmt.Errorf("flags have been parsed already")
