@@ -8,79 +8,70 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/schachmat/wego/iface"
 )
 
-func TestParseWeatherXuLocation(t *testing.T) {
-	tests := []struct {
-		name     string
-		location string
-		want     string
-		wantErr  bool
-	}{
-		{
-			name:     "valid positive coordinates",
-			location: "21.033333,105.849998",
-			want:     "lat=21.033333&lon=105.849998",
-		},
-		{
-			name:     "valid negative integer coordinates",
-			location: "-33,151",
-			want:     "lat=-33&lon=151",
-		},
-		{
-			name:     "empty comma rejected",
-			location: ",",
-			wantErr:  true,
-		},
-		{
-			name:     "city name rejected",
-			location: "Hanoi",
-			wantErr:  true,
-		},
-		{
-			name:     "missing longitude rejected",
-			location: "21.03,",
-			wantErr:  true,
-		},
+func TestWeatherXuFetchLocations(t *testing.T) {
+	geoSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"results":[]}`))
+	}))
+	defer geoSrv.Close()
+
+	origGeoURI, origCache := geocodeURI, geocodeCacheDir
+	geocodeURI = geoSrv.URL + "?name=%s"
+	geocodeCacheDir = t.TempDir()
+	defer func() {
+		geocodeURI = origGeoURI
+		geocodeCacheDir = origCache
+	}()
+
+	var gotQuery string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotQuery = r.URL.RawQuery
+		_, _ = w.Write([]byte(`{"success":true,"data":{"dt":1700000000,"latitude":21.033333,"longitude":105.849998,"currently":{"icon":"clear"},"daily":{"data":[]},"hourly":{"data":[]}}}`))
+	}))
+	defer srv.Close()
+
+	cfg := &weatherxuConfig{apiKey: "test-key", baseURL: srv.URL + "?%s&units=metric"}
+	if _, err := cfg.Fetch("21.033333,105.849998", 1); err != nil {
+		t.Fatalf("unexpected error for valid coords: %v", err)
+	}
+	if gotQuery != "lat=21.033333&lon=105.849998&units=metric" {
+		t.Errorf("got query %q, want %q", gotQuery, "lat=21.033333&lon=105.849998&units=metric")
 	}
 
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			got, err := parseWeatherXuLocation(tc.location)
-			if tc.wantErr {
-				if err == nil {
-					t.Fatalf("expected error for %q, got %q", tc.location, got)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("unexpected error for %q: %v", tc.location, err)
-			}
-			if got != tc.want {
-				t.Fatalf("got %q, want %q", got, tc.want)
-			}
-		})
+	if _, err := cfg.Fetch("-33,151", 1); err != nil {
+		t.Fatalf("unexpected error for negative integer coords: %v", err)
+	}
+	if gotQuery != "lat=-33&lon=151&units=metric" {
+		t.Errorf("got query %q, want %q", gotQuery, "lat=-33&lon=151&units=metric")
+	}
+
+	for _, bad := range []string{",", "Hanoi", "21.03,"} {
+		if _, err := cfg.Fetch(bad, 1); err == nil {
+			t.Errorf("expected error for invalid location %q", bad)
+		}
 	}
 }
 
 func TestWeatherXuUnitConversions(t *testing.T) {
-	cfg := &weatherXuConfig{}
+	cfg := &weatherxuConfig{}
 
 	t.Run("current conditions", func(t *testing.T) {
-		cur := weatherXuCurrent{
-			Temperature:         22.5,
-			ApparentTemperature: 21.0,
-			Humidity:            0.65,
-			Visibility:          10000,
-			WindSpeed:           5.0,  // m/s -> 18.0 km/h
-			WindGust:            10.0, // m/s -> 36.0 km/h
-			WindDirection:       180,
-			PrecipIntensity:     2.5, // mm/h -> 0.0025 m/h
+		cur := weatherxuCurrent{
+			Temperature:         float64Ptr(22.5),
+			ApparentTemperature: float64Ptr(21.0),
+			Humidity:            float64Ptr(0.65),
+			Visibility:          float64Ptr(10000),
+			WindSpeed:           float64Ptr(5.0),  // m/s -> 18.0 km/h
+			WindGust:            float64Ptr(10.0), // m/s -> 36.0 km/h
+			WindDirection:       float64Ptr(180),
+			PrecipIntensity:     float64Ptr(2.5), // mm/h -> 0.0025 m/h
 			Icon:                "partly_cloudy",
 		}
-		cond := cfg.parseCurCond(1700000000, cur)
+		cond := cfg.parseCurCond(1700000000, cur, time.UTC)
 		if cond.Code != iface.CodePartlyCloudy {
 			t.Errorf("got code %v, want %v", cond.Code, iface.CodePartlyCloudy)
 		}
@@ -111,20 +102,20 @@ func TestWeatherXuUnitConversions(t *testing.T) {
 	})
 
 	t.Run("hourly conditions", func(t *testing.T) {
-		hr := weatherXuHourlyData{
+		hr := weatherxuHourlyData{
 			ForecastStart:       1700003600,
-			Temperature:         18.0,
-			ApparentTemperature: 17.5,
-			Humidity:            0.80,
-			Visibility:          8500,
-			WindSpeed:           4.0, // m/s -> 14.4 km/h
-			WindGust:            8.0, // m/s -> 28.8 km/h
-			WindDirection:       270,
-			PrecipIntensity:     1.5, // mm/h -> 0.0015 m/h
-			PrecipProbability:   0.45,
+			Temperature:         float64Ptr(18.0),
+			ApparentTemperature: float64Ptr(17.5),
+			Humidity:            float64Ptr(0.80),
+			Visibility:          float64Ptr(8500),
+			WindSpeed:           float64Ptr(4.0), // m/s -> 14.4 km/h
+			WindGust:            float64Ptr(8.0), // m/s -> 28.8 km/h
+			WindDirection:       float64Ptr(270),
+			PrecipIntensity:     float64Ptr(1.5), // mm/h -> 0.0015 m/h
+			PrecipProbability:   float64Ptr(0.45),
 			Icon:                "light_rain",
 		}
-		cond := cfg.parseCurCondHourly(hr)
+		cond := cfg.parseCurCondHourly(hr, time.UTC)
 		if cond.Code != iface.CodeLightShowers {
 			t.Errorf("got code %v, want %v", cond.Code, iface.CodeLightShowers)
 		}
@@ -141,35 +132,32 @@ func TestWeatherXuUnitConversions(t *testing.T) {
 			t.Errorf("got ChanceOfRainPercent %v, want 45", cond.ChanceOfRainPercent)
 		}
 	})
+
+	t.Run("omitted optional fields stay nil", func(t *testing.T) {
+		cur := cfg.parseCurCond(1700000000, weatherxuCurrent{Icon: "clear"}, time.UTC)
+		if cur.TempC != nil || cur.FeelsLikeC != nil || cur.Humidity != nil ||
+			cur.VisibleDistM != nil || cur.WindspeedKmph != nil || cur.WindGustKmph != nil ||
+			cur.WinddirDegree != nil || cur.PrecipM != nil {
+			t.Errorf("expected nil optional fields on current, got %+v", cur)
+		}
+		hr := cfg.parseCurCondHourly(weatherxuHourlyData{ForecastStart: 1700003600, Icon: "clear"}, time.UTC)
+		if hr.TempC != nil || hr.FeelsLikeC != nil || hr.Humidity != nil ||
+			hr.VisibleDistM != nil || hr.WindspeedKmph != nil || hr.WindGustKmph != nil ||
+			hr.WinddirDegree != nil || hr.PrecipM != nil || hr.ChanceOfRainPercent != nil {
+			t.Errorf("expected nil optional fields on hourly, got %+v", hr)
+		}
+	})
 }
 
 func TestWeatherXuFetchAndNumdays(t *testing.T) {
-	payload := `{
-		"success": true,
-		"data": {
-			"dt": 1700000000,
-			"latitude": 21.03,
-			"longitude": 105.85,
-			"currently": {"temperature": 20, "windSpeed": 2, "windGust": 4, "precipIntensity": 1, "humidity": 0.5, "visibility": 10000, "icon": "clear"},
-			"daily": {"data": [
-				{"forecastStart": 1700000000, "forecastEnd": 1700086399},
-				{"forecastStart": 1700086400, "forecastEnd": 1700172799},
-				{"forecastStart": 1700172800, "forecastEnd": 1700259199}
-			]},
-			"hourly": {"data": [
-				{"forecastStart": 1700003600, "temperature": 21, "icon": "clear"},
-				{"forecastStart": 1700090000, "temperature": 22, "icon": "clear"},
-				{"forecastStart": 1700176400, "temperature": 23, "icon": "clear"}
-			]}
-		}
-	}`
+	payload := loadFixture(t, "weatherxu/forecast.json")
 
 	var gotAPIKey, gotQuery string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotAPIKey = r.Header.Get("X-API-KEY")
 		gotQuery = r.URL.RawQuery
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(payload))
+		_, _ = w.Write(payload)
 	}))
 	defer srv.Close()
 
@@ -185,10 +173,11 @@ func TestWeatherXuFetchAndNumdays(t *testing.T) {
 		{numdays: 0, wantLen: 0},
 		{numdays: 1, wantLen: 1},
 		{numdays: 2, wantLen: 2},
+		{numdays: 3, wantLen: 3},
 	} {
-		cfg := &weatherXuConfig{
+		cfg := &weatherxuConfig{
 			apiKeyFile: keyFile,
-			baseURI:    srv.URL + "?%s&units=metric",
+			baseURL:    srv.URL + "?%s&units=metric",
 		}
 		data, err := cfg.Fetch("21.03,105.85", tc.numdays)
 		if err != nil {
@@ -200,27 +189,57 @@ func TestWeatherXuFetchAndNumdays(t *testing.T) {
 		if !strings.Contains(gotQuery, "units=metric") {
 			t.Errorf("expected units=metric in query %q", gotQuery)
 		}
+		if data.Current.Time.Location().String() != "Asia/Ho_Chi_Minh" {
+			t.Errorf("expected Asia/Ho_Chi_Minh timezone, got %s", data.Current.Time.Location())
+		}
 		if len(data.Forecast) != tc.wantLen {
 			t.Errorf("numdays=%d: got %d forecast days, want %d", tc.numdays, len(data.Forecast), tc.wantLen)
 		}
+		if tc.wantLen >= 1 {
+			if !data.Forecast[0].Astronomy.Sunrise.Equal(time.Unix(1700003000, 0)) {
+				t.Errorf("day 0 sunrise mismatch: %v", data.Forecast[0].Astronomy.Sunrise)
+			}
+			if !data.Forecast[0].Astronomy.Sunset.Equal(time.Unix(1700043000, 0)) {
+				t.Errorf("day 0 sunset mismatch: %v", data.Forecast[0].Astronomy.Sunset)
+			}
+		}
+		if tc.wantLen >= 3 {
+			if !data.Forecast[2].Astronomy.Sunrise.IsZero() || !data.Forecast[2].Astronomy.Sunset.IsZero() {
+				t.Errorf("expected zero sunrise/sunset for 0 timestamps, got %+v", data.Forecast[2].Astronomy)
+			}
+		}
+	}
+
+	if loc := weatherxuLocation("", 3600); loc.String() != "" {
+		_, off := time.Unix(0, 0).In(loc).Zone()
+		if off != 3600 {
+			t.Errorf("expected offset 3600, got %d", off)
+		}
+	}
+	if loc := weatherxuLocation("No/SuchZone", 0); loc != time.UTC {
+		t.Errorf("expected UTC fallback, got %v", loc)
 	}
 }
 
 func TestWeatherXuFetchErrors(t *testing.T) {
-	t.Run("non-2xx HTTP status", func(t *testing.T) {
+	t.Run("non-2xx HTTP status redacts API key", func(t *testing.T) {
+		const secret = "bad-key-secret"
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusUnauthorized)
-			_, _ = w.Write([]byte("invalid api key"))
+			_, _ = w.Write([]byte("invalid api key " + secret))
 		}))
 		defer srv.Close()
 
-		cfg := &weatherXuConfig{apiKey: "bad-key"}
-		_, err := cfg.fetch(srv.URL)
+		cfg := &weatherxuConfig{}
+		_, err := cfg.fetch(srv.URL+"?key="+secret, secret)
 		if err == nil {
 			t.Fatal("expected error for 401 status, got nil")
 		}
 		if !strings.Contains(err.Error(), "401") {
 			t.Errorf("expected status code in error, got %q", err.Error())
+		}
+		if strings.Contains(err.Error(), secret) {
+			t.Errorf("secret leaked in error: %q", err.Error())
 		}
 	})
 
@@ -231,8 +250,8 @@ func TestWeatherXuFetchErrors(t *testing.T) {
 		}))
 		defer srv.Close()
 
-		cfg := &weatherXuConfig{apiKey: "some-key"}
-		_, err := cfg.fetch(srv.URL)
+		cfg := &weatherxuConfig{}
+		_, err := cfg.fetch(srv.URL, "some-key")
 		if err == nil {
 			t.Fatal("expected error for success=false, got nil")
 		}
@@ -241,3 +260,5 @@ func TestWeatherXuFetchErrors(t *testing.T) {
 		}
 	})
 }
+
+func float64Ptr(v float64) *float64 { return &v }

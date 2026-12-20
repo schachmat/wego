@@ -41,7 +41,7 @@ func TestDebugOutputLeavesJSONFrontendStdoutValid(t *testing.T) {
 			name: "weatherxu",
 			body: `{"success":true,"data":{"currently":{"icon":"clear","temperature":20,"apparentTemperature":19,"humidity":0.5,"windSpeed":3,"windDirection":180},"hourly":{"data":[]},"daily":{"data":[]}}}`,
 			setup: func(t *testing.T, srvURL string) (iface.Backend, string) {
-				return &weatherXuConfig{apiKey: "test-key", debug: true, baseURI: srvURL + "?%s"}, "21.03,105.85"
+				return &weatherxuConfig{apiKey: "test-key", debug: true, baseURL: srvURL + "?%s"}, "21.03,105.85"
 			},
 		},
 		{

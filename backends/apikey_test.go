@@ -187,7 +187,7 @@ func TestBackendFlagsRegistered(t *testing.T) {
 	weather := &weatherapiConfig{}
 	weather.Setup()
 
-	weatherxu := &weatherXuConfig{}
+	weatherxu := &weatherxuConfig{}
 	weatherxu.Setup()
 
 	wwo := &wwoConfig{}

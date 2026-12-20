@@ -29,8 +29,8 @@ func TestFetchMissingAPIKeysAndFiles(t *testing.T) {
 		{"pirateweather missing key file", &pirateweatherConfig{apiKeyFile: missingFile}, "40.748,-73.985"},
 		{"wwo missing key", &wwoConfig{}, "Berlin"},
 		{"wwo missing key file", &wwoConfig{apiKeyFile: missingFile}, "Berlin"},
-		{"weatherxu missing key", &weatherXuConfig{}, "21.03,105.85"},
-		{"weatherxu missing key file", &weatherXuConfig{apiKeyFile: missingFile}, "21.03,105.85"},
+		{"weatherxu missing key", &weatherxuConfig{}, "21.03,105.85"},
+		{"weatherxu missing key file", &weatherxuConfig{apiKeyFile: missingFile}, "21.03,105.85"},
 		{"yr.no missing user agent", &yrnoConfig{}, "59.91,10.75"},
 	}
 
@@ -72,7 +72,7 @@ func TestFetchInvalidInputs(t *testing.T) {
 		{"openmeteo invalid location", &openmeteoConfig{}, "Paris", 1},
 		{"smhi invalid location", &smhiConfig{}, "Stockholm", 1},
 		{"yr.no invalid location", &yrnoConfig{userAgent: "test/1.0"}, "Oslo", 1},
-		{"weatherxu invalid location", &weatherXuConfig{apiKey: "k"}, "Hanoi", 1},
+		{"weatherxu invalid location", &weatherxuConfig{apiKey: "k"}, "Hanoi", 1},
 		{"caiyun invalid location", &CaiyunConfig{apiKey: "k"}, "Beijing", 1},
 		{"json missing file", &jsnConfig{}, missingJSON, 1},
 		{"json malformed file", &jsnConfig{}, badJSON, 1},
