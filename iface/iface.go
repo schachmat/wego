@@ -101,11 +101,20 @@ type LatLon struct {
 	Longitude float32
 }
 
+type Alert struct {
+	Title       string
+	Severity    string
+	Description string
+	Expires     time.Time
+	URI         string
+}
+
 type Data struct {
 	Current  Cond
 	Forecast []Day
 	Location string
 	GeoLoc   *LatLon
+	Alerts   []Alert `json:"Alerts,omitempty"`
 }
 
 type UnitSystem int

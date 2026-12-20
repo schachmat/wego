@@ -84,6 +84,7 @@ func (c *pirateweatherConfig) Fetch(location string, numdays int) (iface.Data, e
 	latLon.Latitude = weatherData.Latitude
 	latLon.Longitude = weatherData.Longitude
 	res.GeoLoc = latLon
+	res.Alerts = parsePirateweatherAlerts(weatherData.Alerts)
 
 	return res, nil
 }
@@ -190,6 +191,35 @@ const (
 	iconNone              pirateweatherIcon = "none"
 )
 
+type pirateweatherAlert struct {
+	Title       string `json:"title"`
+	Severity    string `json:"severity"`
+	Description string `json:"description"`
+	Expires     int64  `json:"expires"`
+	URI         string `json:"uri"`
+}
+
+func parsePirateweatherAlerts(alerts []pirateweatherAlert) []iface.Alert {
+	if len(alerts) == 0 {
+		return nil
+	}
+	out := make([]iface.Alert, 0, len(alerts))
+	for _, a := range alerts {
+		var expires time.Time
+		if a.Expires > 0 {
+			expires = time.Unix(a.Expires, 0)
+		}
+		out = append(out, iface.Alert{
+			Title:       a.Title,
+			Severity:    a.Severity,
+			Description: a.Description,
+			Expires:     expires,
+			URI:         a.URI,
+		})
+	}
+	return out
+}
+
 type pirateweather struct {
 	// The requested latitude
 	Latitude float32 `json:"latitude"`
@@ -243,6 +273,7 @@ type pirateweather struct {
 		} `json:"sourceIDX"`
 		ProcessTime uint `json:"processTime"`
 	} `json:"flags"`
+	Alerts []pirateweatherAlert `json:"alerts"`
 }
 
 type pirateweatherCurrently struct {

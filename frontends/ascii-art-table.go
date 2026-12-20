@@ -476,6 +476,13 @@ func (c *aatConfig) Render(r iface.Data, unitSystem iface.UnitSystem) {
 		fmt.Fprintln(stdout, val)
 	}
 
+	if len(r.Alerts) > 0 {
+		_, _ = fmt.Fprintln(stdout)
+		for _, a := range r.Alerts {
+			_, _ = fmt.Fprintln(stdout, formatAlertLine(a, !isMonochrome()))
+		}
+	}
+
 	if len(r.Forecast) == 0 {
 		return
 	}
