@@ -1,0 +1,60 @@
+{
+  "success": true,
+  "data": {
+    "dt": 1700000000,
+    "latitude": 21.03,
+    "longitude": 105.85,
+    "timezone": "Asia/Ho_Chi_Minh",
+    "timezone_offset": 25200,
+    "currently": {
+      "temperature": 20,
+      "windSpeed": 2,
+      "windGust": 4,
+      "precipIntensity": 1,
+      "humidity": 0.5,
+      "visibility": 10000,
+      "icon": "clear"
+    },
+    "daily": {
+      "data": [
+        {
+          "forecastStart": 1700000000,
+          "forecastEnd": 1700086399,
+          "sunriseTime": 1700003000,
+          "sunsetTime": 1700043000
+        },
+        {
+          "forecastStart": 1700086400,
+          "forecastEnd": 1700172799,
+          "sunriseTime": 1700089400,
+          "sunsetTime": 1700129400
+        },
+        {
+          "forecastStart": 1700172800,
+          "forecastEnd": 1700259199,
+          "sunriseTime": 0,
+          "sunsetTime": 0
+        }
+      ]
+    },
+    "hourly": {
+      "data": [
+        {
+          "forecastStart": 1700003600,
+          "temperature": 21,
+          "icon": "clear"
+        },
+        {
+          "forecastStart": 1700090000,
+          "temperature": 22,
+          "icon": "clear"
+        },
+        {
+          "forecastStart": 1700176400,
+          "temperature": 23,
+          "icon": "clear"
+        }
+      ]
+    }
+  }
+}

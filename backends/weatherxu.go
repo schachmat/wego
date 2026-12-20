@@ -1,30 +1,24 @@
 package backends
 
 import (
-	"encoding/json"
+	"context"
 	"flag"
 	"fmt"
-	"io"
-	"log"
-	"net/http"
-	"regexp"
-	"strings"
 	"time"
 
 	"github.com/schachmat/wego/iface"
 )
 
-type weatherXuConfig struct {
+type weatherxuConfig struct {
 	apiKey     string
 	apiKeyFile string
 	debug      bool
-	baseURI    string
+	baseURL    string
 }
 
-// weatherXuResponse represents the main response structure.
-type weatherXuResponse struct {
+type weatherxuResponse struct {
 	Success bool               `json:"success"`
-	Error   weatherXuErrorData `json:"error,omitempty"`
+	Error   weatherxuErrorData `json:"error,omitempty"`
 	Data    struct {
 		Dt                   int64            `json:"dt"`
 		Latitude             float64          `json:"latitude"`
@@ -33,66 +27,60 @@ type weatherXuResponse struct {
 		TimezoneAbbreviation string           `json:"timezone_abbreviation"`
 		TimezoneOffset       int              `json:"timezone_offset"`
 		Units                string           `json:"units"`
-		Currently            weatherXuCurrent `json:"currently"`
-		Hourly               weatherXuHourly  `json:"hourly"`
-		Daily                weatherXuDaily   `json:"daily"`
+		Currently            weatherxuCurrent `json:"currently"`
+		Hourly               weatherxuHourly  `json:"hourly"`
+		Daily                weatherxuDaily   `json:"daily"`
 	} `json:"data"`
 }
 
-// weatherXuErrorData represents an error response from the API.
-type weatherXuErrorData struct {
+type weatherxuErrorData struct {
 	StatusCode int    `json:"statusCode"`
 	Message    string `json:"message"`
 }
 
-// weatherXuCurrent represents current weather conditions.
-type weatherXuCurrent struct {
-	ApparentTemperature float64 `json:"apparentTemperature"`
-	CloudCover          float64 `json:"cloudCover"`
-	DewPoint            float64 `json:"dewPoint"`
-	Humidity            float64 `json:"humidity"`
-	Icon                string  `json:"icon"`
-	PrecipIntensity     float64 `json:"precipIntensity"`
-	Pressure            float64 `json:"pressure"`
-	Temperature         float64 `json:"temperature"`
-	UvIndex             int     `json:"uvIndex"`
-	Visibility          float64 `json:"visibility"`
-	WindDirection       float64 `json:"windDirection"`
-	WindGust            float64 `json:"windGust"`
-	WindSpeed           float64 `json:"windSpeed"`
+type weatherxuCurrent struct {
+	ApparentTemperature *float64 `json:"apparentTemperature"`
+	CloudCover          float64  `json:"cloudCover"`
+	DewPoint            float64  `json:"dewPoint"`
+	Humidity            *float64 `json:"humidity"`
+	Icon                string   `json:"icon"`
+	PrecipIntensity     *float64 `json:"precipIntensity"`
+	Pressure            float64  `json:"pressure"`
+	Temperature         *float64 `json:"temperature"`
+	UvIndex             int      `json:"uvIndex"`
+	Visibility          *float64 `json:"visibility"`
+	WindDirection       *float64 `json:"windDirection"`
+	WindGust            *float64 `json:"windGust"`
+	WindSpeed           *float64 `json:"windSpeed"`
 }
 
-// weatherXuHourly represents hourly forecast data.
-type weatherXuHourly struct {
-	Data []weatherXuHourlyData `json:"data"`
+type weatherxuHourly struct {
+	Data []weatherxuHourlyData `json:"data"`
 }
 
-// weatherXuHourlyData represents weather data for a specific hour.
-type weatherXuHourlyData struct {
-	ApparentTemperature float64 `json:"apparentTemperature"`
-	CloudCover          float64 `json:"cloudCover"`
-	DewPoint            float64 `json:"dewPoint"`
-	ForecastStart       int64   `json:"forecastStart"`
-	Humidity            float64 `json:"humidity"`
-	Icon                string  `json:"icon"`
-	PrecipIntensity     float64 `json:"precipIntensity"`
-	PrecipProbability   float64 `json:"precipProbability"`
-	Pressure            float64 `json:"pressure"`
-	Temperature         float64 `json:"temperature"`
-	UvIndex             int     `json:"uvIndex"`
-	Visibility          float64 `json:"visibility"`
-	WindDirection       float64 `json:"windDirection"`
-	WindGust            float64 `json:"windGust"`
-	WindSpeed           float64 `json:"windSpeed"`
+type weatherxuHourlyData struct {
+	ApparentTemperature *float64 `json:"apparentTemperature"`
+	CloudCover          float64  `json:"cloudCover"`
+	DewPoint            float64  `json:"dewPoint"`
+	ForecastStart       int64    `json:"forecastStart"`
+	Humidity            *float64 `json:"humidity"`
+	Icon                string   `json:"icon"`
+	PrecipIntensity     *float64 `json:"precipIntensity"`
+	PrecipProbability   *float64 `json:"precipProbability"`
+	Pressure            float64  `json:"pressure"`
+	Temperature         *float64 `json:"temperature"`
+	UvIndex             int      `json:"uvIndex"`
+	Visibility          *float64 `json:"visibility"`
+	WindDirection       *float64 `json:"windDirection"`
+	WindGust            *float64 `json:"windGust"`
+	WindSpeed           *float64 `json:"windSpeed"`
 }
 
-// weatherXuDaily represents daily forecast data.
-type weatherXuDaily struct {
-	Data []weatherXuDailyData `json:"data"`
+type weatherxuDaily struct {
+	Data []weatherxuDailyData `json:"data"`
 }
 
-// weatherXuDailyData represents weather data for a specific day.
-type weatherXuDailyData struct {
+type weatherxuDailyData struct {
 	ApparentTemperatureAvg float64 `json:"apparentTemperatureAvg"`
 	ApparentTemperatureMax float64 `json:"apparentTemperatureMax"`
 	ApparentTemperatureMin float64 `json:"apparentTemperatureMin"`
@@ -124,73 +112,70 @@ type weatherXuDailyData struct {
 	WindSpeedMin           float64 `json:"windSpeedMin"`
 }
 
-type weatherXuCodeEntry struct {
+type weatherxuCodeEntry struct {
 	Code iface.WeatherCode
 	Desc string
 }
 
-const (
-	weatherXuURI = "https://api.weatherxu.com/v1/weather?%s&units=metric"
-)
+const weatherxuDefaultURI = "https://api.weatherxu.com/v1/weather?%s&units=metric"
 
-var (
-	weatherXuLocationRegex = regexp.MustCompile(`^-?[0-9]+(\.[0-9]+)?,-?[0-9]+(\.[0-9]+)?$`)
+var weatherxuCodes = map[string]weatherxuCodeEntry{
+	"clear":          {iface.CodeSunny, "Clear"},
+	"partly_cloudy":  {iface.CodePartlyCloudy, "Partly Cloudy"},
+	"mostly_cloudy":  {iface.CodeCloudy, "Cloudy"},
+	"cloudy":         {iface.CodeVeryCloudy, "Cloudy"},
+	"light_rain":     {iface.CodeLightShowers, "Light Rain"},
+	"rain":           {iface.CodeHeavyRain, "Rain"},
+	"heavy_rain":     {iface.CodeHeavyRain, "Heavy Rain"},
+	"freezing_rain":  {iface.CodeLightSleet, "Freezing Rain"},
+	"thunderstorm":   {iface.CodeThunderyHeavyRain, "Thunderstorm"},
+	"sleet":          {iface.CodeLightSleet, "Sleet"},
+	"light_snow":     {iface.CodeLightSnow, "Light Snow"},
+	"snow":           {iface.CodeHeavySnow, "Snow"},
+	"heavy_snow":     {iface.CodeHeavySnow, "Heavy Snow"},
+	"hail":           {iface.CodeHeavyShowers, "Hail"},
+	"windy":          {iface.CodeCloudy, "Windy"},
+	"fog":            {iface.CodeFog, "Fog"},
+	"mist":           {iface.CodeFog, "Mist"},
+	"haze":           {iface.CodeFog, "Haze"},
+	"smoke":          {iface.CodeFog, "Smoke"},
+	"tornado":        {iface.CodeThunderyHeavyRain, "Tornado"},
+	"tropical_storm": {iface.CodeThunderyHeavyRain, "Tropical Storm"},
+	"hurricane":      {iface.CodeThunderyHeavyRain, "Hurricane"},
+	"sandstorm":      {iface.CodeVeryCloudy, "Sandstorm"},
+	"blizzard":       {iface.CodeHeavySnowShowers, "Blizzard"},
+}
 
-	weatherXuCodemap = map[string]weatherXuCodeEntry{
-		"clear":          {iface.CodeSunny, "Clear"},
-		"partly_cloudy":  {iface.CodePartlyCloudy, "Partly Cloudy"},
-		"mostly_cloudy":  {iface.CodeCloudy, "Cloudy"},
-		"cloudy":         {iface.CodeVeryCloudy, "Cloudy"},
-		"light_rain":     {iface.CodeLightShowers, "Light Rain"},
-		"rain":           {iface.CodeHeavyRain, "Rain"},
-		"heavy_rain":     {iface.CodeHeavyRain, "Heavy Rain"},
-		"freezing_rain":  {iface.CodeLightSleet, "Freezing Rain"},
-		"thunderstorm":   {iface.CodeThunderyHeavyRain, "Thunderstorm"},
-		"sleet":          {iface.CodeLightSleet, "Sleet"},
-		"light_snow":     {iface.CodeLightSnow, "Light Snow"},
-		"snow":           {iface.CodeHeavySnow, "Snow"},
-		"heavy_snow":     {iface.CodeHeavySnow, "Heavy Snow"},
-		"hail":           {iface.CodeHeavyShowers, "Hail"},
-		"windy":          {iface.CodeCloudy, "Windy"},
-		"fog":            {iface.CodeFog, "Fog"},
-		"mist":           {iface.CodeFog, "Mist"},
-		"haze":           {iface.CodeFog, "Haze"},
-		"smoke":          {iface.CodeFog, "Smoke"},
-		"tornado":        {iface.CodeThunderyHeavyRain, "Tornado"},
-		"tropical_storm": {iface.CodeThunderyHeavyRain, "Tropical Storm"},
-		"hurricane":      {iface.CodeThunderyHeavyRain, "Hurricane"},
-		"sandstorm":      {iface.CodeVeryCloudy, "Sandstorm"},
-		"blizzard":       {iface.CodeHeavySnowShowers, "Blizzard"},
-	}
-)
-
-func (c *weatherXuConfig) Setup() {
+func (c *weatherxuConfig) Setup() {
 	flag.StringVar(&c.apiKey, "weatherxu-api-key", "", "weatherxu backend: the api `KEY` to use")
 	flag.StringVar(&c.apiKeyFile, "weatherxu-api-key-file", "", "weatherxu backend: the path to a `FILE` containing the api key")
 	flag.BoolVar(&c.debug, "weatherxu-debug", false, "weatherxu backend: print raw requests and responses")
 }
 
-func parseWeatherXuLocation(location string) (string, error) {
-	if !weatherXuLocationRegex.MatchString(location) {
-		return "", fmt.Errorf("the weatherxu backend only supports latitude,longitude pairs as location (got %q)", location)
+func weatherxuLocation(tz string, offset int) *time.Location {
+	if tz != "" {
+		if loc, err := time.LoadLocation(tz); err == nil {
+			return loc
+		}
 	}
-	s := strings.SplitN(location, ",", 2)
-	return fmt.Sprintf("lat=%s&lon=%s", s[0], s[1]), nil
+	if offset != 0 {
+		return time.FixedZone("", offset)
+	}
+	return time.UTC
 }
 
-func (c *weatherXuConfig) parseDaily(dailyInfo weatherXuDaily, hourlyInfo weatherXuHourly) []iface.Day {
+func (c *weatherxuConfig) parseDaily(dailyInfo weatherxuDaily, hourlyInfo weatherxuHourly, loc *time.Location) []iface.Day {
 	var forecast []iface.Day
 	var result []iface.Day
 	for _, day := range dailyInfo.Data {
-		forecast = append(forecast, c.parseDay(day))
+		forecast = append(forecast, c.parseDay(day, loc))
 	}
 	for _, hourlyData := range hourlyInfo.Data {
 		dayIndex := findDailyPeriod(hourlyData.ForecastStart, dailyInfo.Data)
 		if dayIndex == -1 {
 			continue
 		}
-
-		forecast[dayIndex].Slots = append(forecast[dayIndex].Slots, c.parseCurCondHourly(hourlyData))
+		forecast[dayIndex].Slots = append(forecast[dayIndex].Slots, c.parseCurCondHourly(hourlyData, loc))
 	}
 	for _, day := range forecast {
 		if len(day.Slots) > 0 {
@@ -200,7 +185,7 @@ func (c *weatherXuConfig) parseDaily(dailyInfo weatherXuDaily, hourlyInfo weathe
 	return result
 }
 
-func findDailyPeriod(hourlyTime int64, dailyData []weatherXuDailyData) int {
+func findDailyPeriod(hourlyTime int64, dailyData []weatherxuDailyData) int {
 	left := 0
 	right := len(dailyData) - 1
 	for left <= right {
@@ -217,173 +202,142 @@ func findDailyPeriod(hourlyTime int64, dailyData []weatherXuDailyData) int {
 	return -1
 }
 
-func (c *weatherXuConfig) parseCurCondHourly(hourlyData weatherXuHourlyData) (ret iface.Cond) {
-	ret.Time = time.Unix(hourlyData.ForecastStart, 0)
+func (c *weatherxuConfig) parseCurCondHourly(hourlyData weatherxuHourlyData, loc *time.Location) (ret iface.Cond) {
+	ret.Time = time.Unix(hourlyData.ForecastStart, 0).In(loc)
 	ret.Code = iface.CodeUnknown
-	if val, ok := weatherXuCodemap[hourlyData.Icon]; ok {
+	if val, ok := weatherxuCodes[hourlyData.Icon]; ok {
 		ret.Code = val.Code
 		ret.Desc = val.Desc
 	}
-	// Temperature values (°C with units=metric)
-	feelsLike := float32(hourlyData.ApparentTemperature)
-	ret.FeelsLikeC = &feelsLike
-	temp := float32(hourlyData.Temperature)
-	ret.TempC = &temp
-
-	// Atmospheric conditions
-	humidity := int(hourlyData.Humidity * 100)
-	ret.Humidity = &humidity
-	visibility := float32(hourlyData.Visibility)
-	ret.VisibleDistM = &visibility
-
-	// Wind values (m/s -> km/h with units=metric)
-	windSpeed := float32(hourlyData.WindSpeed * 3.6)
-	ret.WindspeedKmph = &windSpeed
-	windGust := float32(hourlyData.WindGust * 3.6)
-	ret.WindGustKmph = &windGust
-	windDir := int(hourlyData.WindDirection)
-	ret.WinddirDegree = &windDir
-
-	// Precipitation (mm/h -> m/h)
-	precipM := float32(hourlyData.PrecipIntensity / 1000.0)
-	ret.PrecipM = &precipM
-	precipProb := int(hourlyData.PrecipProbability * 100)
-	ret.ChanceOfRainPercent = &precipProb
-
+	if hourlyData.ApparentTemperature != nil {
+		ret.FeelsLikeC = ptr(float32(*hourlyData.ApparentTemperature))
+	}
+	if hourlyData.Temperature != nil {
+		ret.TempC = ptr(float32(*hourlyData.Temperature))
+	}
+	if hourlyData.Humidity != nil {
+		ret.Humidity = ptr(fracToPct(*hourlyData.Humidity))
+	}
+	if hourlyData.Visibility != nil {
+		ret.VisibleDistM = ptr(float32(*hourlyData.Visibility))
+	}
+	if hourlyData.WindSpeed != nil {
+		ret.WindspeedKmph = ptr(msToKmh(*hourlyData.WindSpeed))
+	}
+	if hourlyData.WindGust != nil {
+		ret.WindGustKmph = ptr(msToKmh(*hourlyData.WindGust))
+	}
+	if hourlyData.WindDirection != nil {
+		ret.WinddirDegree = ptr(int(*hourlyData.WindDirection))
+	}
+	if hourlyData.PrecipIntensity != nil {
+		ret.PrecipM = ptr(mmToM(*hourlyData.PrecipIntensity))
+	}
+	if hourlyData.PrecipProbability != nil {
+		ret.ChanceOfRainPercent = ptr(fracToPct(*hourlyData.PrecipProbability))
+	}
 	return ret
 }
 
-func (c *weatherXuConfig) parseCurCond(dt int64, current weatherXuCurrent) (ret iface.Cond) {
-	ret.Time = time.Unix(dt, 0)
+func (c *weatherxuConfig) parseCurCond(dt int64, current weatherxuCurrent, loc *time.Location) (ret iface.Cond) {
+	ret.Time = time.Unix(dt, 0).In(loc)
 	ret.Code = iface.CodeUnknown
-	if val, ok := weatherXuCodemap[current.Icon]; ok {
+	if val, ok := weatherxuCodes[current.Icon]; ok {
 		ret.Code = val.Code
 		ret.Desc = val.Desc
 	}
-
-	// Temperature values (°C with units=metric)
-	feelsLike := float32(current.ApparentTemperature)
-	ret.FeelsLikeC = &feelsLike
-	temp := float32(current.Temperature)
-	ret.TempC = &temp
-
-	// Atmospheric conditions
-	humidity := int(current.Humidity * 100)
-	ret.Humidity = &humidity
-	visibility := float32(current.Visibility)
-	ret.VisibleDistM = &visibility
-
-	// Wind values (m/s -> km/h with units=metric)
-	windSpeed := float32(current.WindSpeed * 3.6)
-	ret.WindspeedKmph = &windSpeed
-	windGust := float32(current.WindGust * 3.6)
-	ret.WindGustKmph = &windGust
-	windDir := int(current.WindDirection)
-	ret.WinddirDegree = &windDir
-
-	// Precipitation (mm/h -> m/h)
-	precipM := float32(current.PrecipIntensity / 1000.0)
-	ret.PrecipM = &precipM
-
+	if current.ApparentTemperature != nil {
+		ret.FeelsLikeC = ptr(float32(*current.ApparentTemperature))
+	}
+	if current.Temperature != nil {
+		ret.TempC = ptr(float32(*current.Temperature))
+	}
+	if current.Humidity != nil {
+		ret.Humidity = ptr(fracToPct(*current.Humidity))
+	}
+	if current.Visibility != nil {
+		ret.VisibleDistM = ptr(float32(*current.Visibility))
+	}
+	if current.WindSpeed != nil {
+		ret.WindspeedKmph = ptr(msToKmh(*current.WindSpeed))
+	}
+	if current.WindGust != nil {
+		ret.WindGustKmph = ptr(msToKmh(*current.WindGust))
+	}
+	if current.WindDirection != nil {
+		ret.WinddirDegree = ptr(int(*current.WindDirection))
+	}
+	if current.PrecipIntensity != nil {
+		ret.PrecipM = ptr(mmToM(*current.PrecipIntensity))
+	}
 	return ret
 }
 
-func (c *weatherXuConfig) parseDay(dailyData weatherXuDailyData) (ret iface.Day) {
-	ret.Date = time.Unix(dailyData.ForecastStart, 0)
-	ret.Astronomy.Sunrise = time.Unix(dailyData.SunriseTime, 0)
-	ret.Astronomy.Sunset = time.Unix(dailyData.SunsetTime, 0)
+func (c *weatherxuConfig) parseDay(dailyData weatherxuDailyData, loc *time.Location) (ret iface.Day) {
+	ret.Date = time.Unix(dailyData.ForecastStart, 0).In(loc)
+	if dailyData.SunriseTime != 0 {
+		ret.Astronomy.Sunrise = time.Unix(dailyData.SunriseTime, 0).In(loc)
+	}
+	if dailyData.SunsetTime != 0 {
+		ret.Astronomy.Sunset = time.Unix(dailyData.SunsetTime, 0).In(loc)
+	}
 	return ret
 }
 
-func (c *weatherXuConfig) fetch(url string) (*weatherXuResponse, error) {
-	req, err := http.NewRequest("GET", url, nil)
-	if err != nil {
-		return nil, fmt.Errorf("error creating request: %w", err)
-	}
-
-	req.Header.Add("X-API-KEY", c.apiKey)
-	if c.debug {
-		log.Printf("Fetching %s\n", url)
-	}
-
-	res, err := httpClient.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("unable to get (%s): %w", url, err)
-	}
-	defer func() { _ = res.Body.Close() }()
-
-	body, err := io.ReadAll(res.Body)
-	if err != nil {
-		return nil, fmt.Errorf("unable to read response body (%s): %w", url, err)
-	}
-
-	if c.debug {
-		log.Printf("Response (%s):\n%s\n", url, string(body))
-	}
-
-	if res.StatusCode < http.StatusOK || res.StatusCode >= http.StatusMultipleChoices {
-		bodySnippet := strings.TrimSpace(string(body))
-		if len(bodySnippet) > 512 {
-			bodySnippet = bodySnippet[:512] + "..."
-		}
-		return nil, fmt.Errorf("unexpected response status for %s: %s; body: %s", url, res.Status, bodySnippet)
-	}
-
-	var resp weatherXuResponse
-	if err = json.Unmarshal(body, &resp); err != nil {
-		return nil, fmt.Errorf("unable to unmarshal response (%s): %w\nThe json body is: %s", url, err, string(body))
+func (c *weatherxuConfig) fetch(rawURL, apiKey string) (*weatherxuResponse, error) {
+	var resp weatherxuResponse
+	headers := map[string]string{"X-API-KEY": apiKey}
+	if err := fetchJSONWithHeaders(context.Background(), rawURL, apiKey, headers, c.debug, &resp); err != nil {
+		return nil, fmt.Errorf("weatherxu: %w", err)
 	}
 	if !resp.Success {
-		return nil, fmt.Errorf("error: %s", resp.Error.Message)
+		return nil, fmt.Errorf("weatherxu: api error: %s", resp.Error.Message)
 	}
 	return &resp, nil
 }
 
-func (c *weatherXuConfig) Fetch(location string, numdays int) (iface.Data, error) {
-	var ret iface.Data
-
-	apiKey, err := ResolveAPIKey(c.apiKey, c.apiKeyFile)
+func (c *weatherxuConfig) Fetch(location string, numdays int) (iface.Data, error) {
+	apiKey, err := requireAPIKey(c.apiKey, c.apiKeyFile, "weatherxu", "https://weatherxu.com/")
 	if err != nil {
-		return iface.Data{}, fmt.Errorf("failed to read weatherxu.com API key file: %w", err)
+		return iface.Data{}, err
 	}
-	if len(apiKey) == 0 {
-		return iface.Data{}, fmt.Errorf("no weatherxu.com API key specified; register at https://weatherxu.com/")
-	}
-	c.apiKey = apiKey
 
 	coords, displayName, err := ResolveLatLon(location)
 	if err != nil {
-		return iface.Data{}, err
+		return iface.Data{}, fmt.Errorf("weatherxu: %w", err)
 	}
-	loc, err := parseWeatherXuLocation(coords)
+	locParam, err := latLonQuery(coords, "lat", "lon")
+	if err != nil {
+		return iface.Data{}, fmt.Errorf("weatherxu: %w", err)
+	}
+
+	base := c.baseURL
+	if base == "" {
+		base = weatherxuDefaultURI
+	}
+	requestURL := fmt.Sprintf(base, locParam)
+	resp, err := c.fetch(requestURL, apiKey)
 	if err != nil {
 		return iface.Data{}, err
 	}
 
-	uri := c.baseURI
-	if uri == "" {
-		uri = weatherXuURI
+	loc := weatherxuLocation(resp.Data.Timezone, resp.Data.TimezoneOffset)
+	ret := iface.Data{
+		Location: displayName,
+		Current:  c.parseCurCond(resp.Data.Dt, resp.Data.Currently, loc),
+		GeoLoc:   &iface.LatLon{Latitude: float32(resp.Data.Latitude), Longitude: float32(resp.Data.Longitude)},
 	}
-	requestURL := fmt.Sprintf(uri, loc)
-	resp, err := c.fetch(requestURL)
-	if err != nil {
-		return iface.Data{}, fmt.Errorf("failed to fetch weather data: %w", err)
-	}
-
-	ret.Current = c.parseCurCond(resp.Data.Dt, resp.Data.Currently)
 	if numdays > 0 {
-		forecast := c.parseDaily(resp.Data.Daily, resp.Data.Hourly)
+		forecast := c.parseDaily(resp.Data.Daily, resp.Data.Hourly, loc)
 		if len(forecast) > numdays {
 			forecast = forecast[:numdays]
 		}
 		ret.Forecast = forecast
 	}
-	ret.GeoLoc = &iface.LatLon{Latitude: float32(resp.Data.Latitude), Longitude: float32(resp.Data.Longitude)}
-	ret.Location = displayName
 
 	return ret, nil
 }
 
 func init() {
-	iface.AllBackends["weatherxu"] = &weatherXuConfig{}
+	iface.AllBackends["weatherxu"] = &weatherxuConfig{}
 }
