@@ -4,7 +4,7 @@ Guidance for coding agents working in `github.com/schachmat/wego` (a terminal we
 
 ## Project Rules & Constraints
 
-- **No new Go dependencies**: Do not add external Go modules to `go.mod` (`CONTRIBUTING.md` explicitly forbids new dependencies to keep OS distro packaging simple). Stick to the Go standard library and existing dependencies (`go-colorable`, `go-runewidth`, `mango`, `roff`).
+- **No new Go dependencies**: Do not add external Go modules to `go.mod` (`CONTRIBUTING.md` explicitly forbids new dependencies to keep OS distro packaging simple). Stick to the Go standard library and existing dependencies (`go-colorable`, `go-runewidth`, `mango`, `roff`, `golang.org/x/sys`).
 - **New backends require a free tier**: Per `CONTRIBUTING.md`, only add weather backends that offer at least a free tier.
 - **Go version**: `go.mod` targets Go `1.27`. License is ISC.
 
@@ -15,11 +15,17 @@ Guidance for coding agents working in `github.com/schachmat/wego` (a terminal we
 - `main.go` — Entry point. Blank-imports `backends` and `frontends`, calls `Setup()` on every registered plugin, defines global flags, handles `--man` man-page generation (`mango`/`roff`), resolves config path, parses config + flags natively (via `config.go`), applies positional shortcut args (single-digit integer overrides `-days`, any other positional arg overrides `-location`), resolves location aliases (via `aliases.go`) before cache lookup and fetching, checks/writes disk cache (`os.TempDir()/wego-cache-<sha256>.json`, default `--cache-ttl=1h`, `0` disables), calls `be.Fetch(...)`, maps `--units` to `iface.UnitSystem`, and calls `fe.Render(...)`.
 - `config.go` — Native `wegorc` config and flag parser (`parseFlagsWithConfig`, `parseConfigAndFlags`, `parseConfig`, `writeConfig`). Loads persisted defaults before `fs.Parse` so `flag.Visit` only sees explicit CLI flags, deduplicates shorthand flags, preserves obsolete keys with a warning, and rewrites the file in place only when changed.
 - `aliases.go` — Location alias parsing and resolution (`parseAliases`, `resolveAliasesPath`, `loadAliasesFile`, `lookupAlias`, `resolveLocation`). Supports `-a`/`--alias` (errors if unknown) and `-location-aliases`/`-aliases` flags, plus reading an `aliases` file in the config directory (or `.wego-aliases` for legacy dotfiles like `~/.wegorc`).
-- `iface/iface.go` — Shared domain model (`Data`, `Day`, `Cond`, `Astro`, `LatLon`, `WeatherCode`), unit conversion helpers (`UnitSystem.Temp`, `Speed`, `Distance`), `Backend` / `Frontend` interfaces, and global plugin maps (`iface.AllBackends`, `iface.AllFrontends`).
+- `iface/iface.go` — Shared domain model (`Data`, `Day`, `Cond`, `Astro`, `LatLon`, `Alert`, `WeatherCode`), unit conversion helpers (`UnitSystem.Temp`, `Speed`, `Distance`), `Backend` / `Frontend` interfaces, and global plugin maps (`iface.AllBackends`, `iface.AllFrontends`).
 - `backends/` — Weather data providers. Each file registers itself in `init()` into `iface.AllBackends["<name>"]` and declares its flags in `Setup()`.
-  - `backends/apikey.go` — Shared `ResolveAPIKey(key, keyFile)` helper supporting `*-api-key-file` with inline `*-api-key` precedence and leading/trailing whitespace trimming.
+  - `backends/apikey.go` — Shared `ResolveAPIKey(key, keyFile)` helper supporting `*-api-key-file` with inline `*-api-key` precedence and leading/trailing whitespace trimming, plus `RedactAPIKey(s, apiKey)` for redacting API keys in logs and errors.
+  - `backends/httpclient.go` — Shared `httpClient` with a 15-second timeout used across network backends.
+  - `backends/geocode.go` — Keyless Open-Meteo geocoder (`GeocodeLocation`, `ResolveLatLon`) with a 30-day disk cache under `os.UserCacheDir()/wego` for `lat,lon`-only backends.
 - `frontends/` — Output renderers. Each file registers itself in `init()` into `iface.AllFrontends["<name>"]` and declares its flags in `Setup()`.
   - `frontends/colors.go` — Shared terminal color utilities: registers `--monochrome` in `init()`, honors `NO_COLOR` (`isMonochrome()`), and inspects `COLORFGBG` for dark vs. light terminal palette contrast (`darkBackground()`).
+  - `frontends/i18n.go` — Global `--lang` flag and localized UI strings for headers, dates, and astronomy.
+  - `frontends/units.go` — Global `--dual-temp` flag for displaying temperatures in both `°C` and `°F`.
+  - `frontends/astro.go`, `frontends/alerts.go` — Shared sunrise/sunset and weather alert formatting helpers.
+  - `frontends/termwidth*.go` — Terminal width detection for narrow-terminal cell stacking.
 
 ### Registered Backends
 
@@ -28,13 +34,13 @@ Note that several registered keys differ slightly from filenames or README prose
 | Registry key (`--backend`) | File | Auth / Location | Flags |
 |---|---|---|---|
 | `openweathermap` *(default)* | `backends/openweathermap.org.go` | API key; city or `lat,lon` | `-owm-api-key`, `-owm-api-key-file`, `-owm-lang`, `-owm-debug` |
-| `openmeteo` | `backends/open-meteo.com.go` | Keyless (commercial key optional); `lat,lon` | `-openmeteo-api-key`, `-openmeteo-api-key-file`, `-openmeteo-debug` |
-| `smhi` | `backends/smhi.go` | Keyless; `lat,lon` (Nordics only; SNOW v1 API) | *(none)* |
-| `yr.no` | `backends/yr.no.go` | Keyless (custom `User-Agent` required); `lat,lon` | `-yrno-user-agent`, `-yrno-debug` |
+| `openmeteo` | `backends/open-meteo.com.go` | Keyless (commercial key optional); `lat,lon` or city (via geocoder) | `-openmeteo-api-key`, `-openmeteo-api-key-file`, `-openmeteo-debug` |
+| `smhi` | `backends/smhi.go` | Keyless; `lat,lon` or city (via geocoder; Nordics only; SNOW v1 API) | *(none)* |
+| `yr.no` | `backends/yr.no.go` | Keyless (custom `User-Agent` required); `lat,lon` or city (via geocoder) | `-yrno-user-agent`, `-yrno-debug` |
 | `weatherapi` | `backends/weatherapi.com.go` | API key; city or `lat,lon` | `-weather-api-key`, `-weather-api-key-file`, `-weather-api-lang`, `-weather-api-debug` |
-| `pirateweather.net` | `backends/pirateweather.net.go` | API key; `lat,lon` | `-pirateweather-api-key`, `-pirateweather-api-key-file`, `-pirateweather-debug` |
-| `weatherxu` | `backends/weatherxu.go` | API key; `lat,lon` | `-weatherxu-api-key`, `-weatherxu-api-key-file`, `-weatherxu-debug` |
-| `caiyunapp.com` | `backends/caiyun.go` | API key; `lat,lon` (China-focused) | `-caiyun-api-key`, `-caiyun-api-key-file`, `-caiyun-lang`, `-caiyun-debug` *(defaults to `true`)* |
+| `pirateweather.net` | `backends/pirateweather.net.go` | API key; `lat,lon` or city (via geocoder) | `-pirateweather-api-key`, `-pirateweather-api-key-file`, `-pirateweather-debug` |
+| `weatherxu` | `backends/weatherxu.go` | API key; `lat,lon` or city (via geocoder) | `-weatherxu-api-key`, `-weatherxu-api-key-file`, `-weatherxu-debug` |
+| `caiyunapp.com` | `backends/caiyun.go` | API key; `lat,lon` or city (via geocoder; China-focused) | `-caiyun-api-key`, `-caiyun-api-key-file`, `-caiyun-lang`, `-caiyun-debug` |
 | `worldweatheronline` | `backends/worldweatheronline.com.go` | Legacy/paid API key (`wwoConditionCodes.txt` is reference data) | `-wwo-api-key`, `-wwo-api-key-file`, `-wwo-lang`, `-wwo-debug` |
 | `json` | `backends/json.go` | Local file path to serialized `iface.Data` JSON | *(none)* |
 
@@ -72,7 +78,7 @@ Every `iface.WeatherCode` constant in `iface/iface.go` **must** have an entry in
 - `parseFlagsWithConfig` (in `config.go`) automatically persists and reads **every** registered Go `flag` as a key in `wegorc`, and `--man` walks `flag.VisitAll`.
 - Because `Setup()` runs for *all* backends and frontends on every invocation, always prefix plugin-specific flags (e.g., `<plugin>-api-key`, `<plugin>-api-key-file`, `<plugin>-debug`, `<plugin>-...`) to avoid flag collisions.
 - API-key backends should also register a `<plugin>-api-key-file` flag and resolve keys with `ResolveAPIKey` from `backends/apikey.go`.
-- Redact API keys in debug logging (see `safeURI` in `backends/pirateweather.net.go`).
+- Redact API keys in debug logging and errors using `RedactAPIKey` from `backends/apikey.go`, and use the shared `httpClient` from `backends/httpclient.go` for outbound HTTP requests.
 - Color frontends should respect `isMonochrome()` (via `colorable.NewNonColorable(os.Stdout)`) and `darkBackground()` from `frontends/colors.go`, and compute display widths with `mattn/go-runewidth` (stripping ANSI escapes where needed).
 
 ## Build, Lint, & Test
@@ -81,10 +87,10 @@ CI workflows (`.github/workflows/go-build-test.yml`, `.github/workflows/golangci
 
 ```sh
 go build -v ./...
-go test -v ./...
+go test -v -race -cover ./...
 golangci-lint run   # CI uses golangci-lint v2.14 with only-new-issues: true
 ```
 
-- **Current test coverage**: Offline unit tests live in `main_test.go`, `config_test.go`, `aliases_test.go`, `iface/iface_test.go`, `frontends/frontends_test.go`, and `backends/*_test.go`. When adding or modifying logic, add focused unit tests that run completely offline (use `net/http/httptest` or JSON fixtures — never live weather API calls).
+- **Current test coverage**: Offline unit tests live in `main_test.go`, `config_test.go`, `aliases_test.go`, `iface/iface_test.go`, `frontends/*_test.go`, and `backends/*_test.go`. When adding or modifying logic, add focused unit tests that run completely offline (use `net/http/httptest` or JSON fixtures — never live weather API calls).
 - **Offline smoke testing**: Combine `--backend json` with a local `iface.Data` JSON fixture and `--cache-ttl 0` to verify frontends, unit systems, and `--monochrome` / `NO_COLOR` without API keys or network access. Also verify `wego --man` when changing flags.
 - **PRs**: Follow `.github/pull_request_template.md` (Motivation and Context, Description, Steps for Testing, Screenshots for UI/frontend changes).
