@@ -127,7 +127,7 @@ func saveGeocodeCache(path string, entry geocodeCacheEntry) {
 // latitude, longitude, and a canonical display name using the keyless
 // Open-Meteo Geocoding API, caching results under os.UserCacheDir()/wego
 // (falling back to os.TempDir()) for 30 days.
-func GeocodeLocation(location string) (float32, float32, string, error) {
+func GeocodeLocation(ctx context.Context, location string) (float32, float32, string, error) {
 	trimmed := strings.TrimSpace(location)
 	if trimmed == "" {
 		return 0, 0, "", fmt.Errorf("location cannot be empty")
@@ -140,7 +140,7 @@ func GeocodeLocation(location string) (float32, float32, string, error) {
 
 	reqURL := fmt.Sprintf(geocodeURI, url.QueryEscape(trimmed))
 	var resp geocodeResponse
-	if err := fetchJSON(context.Background(), reqURL, "", false, &resp); err != nil {
+	if err := fetchJSON(ctx, reqURL, "", false, &resp); err != nil {
 		return 0, 0, "", fmt.Errorf("unable to geocode location %q: %w", trimmed, err)
 	}
 	if len(resp.Results) == 0 {
@@ -167,12 +167,12 @@ func GeocodeLocation(location string) (float32, float32, string, error) {
 // "lat,lon" pair (making no network requests). Otherwise, it geocodes location
 // via GeocodeLocation and returns formatted "lat,lon" coordinates along with
 // the canonical display name.
-func ResolveLatLon(location string) (string, string, error) {
+func ResolveLatLon(ctx context.Context, location string) (string, string, error) {
 	trimmed := strings.TrimSpace(location)
 	if isLatLon(trimmed) {
 		return trimmed, trimmed, nil
 	}
-	lat, lon, displayName, err := GeocodeLocation(trimmed)
+	lat, lon, displayName, err := GeocodeLocation(ctx, trimmed)
 	if err != nil {
 		return "", "", err
 	}

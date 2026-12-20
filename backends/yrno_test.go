@@ -1,6 +1,7 @@
 package backends
 
 import (
+	"context"
 	"math"
 	"net/http"
 	"net/http/httptest"
@@ -113,14 +114,14 @@ func TestYrNoFetchEndToEndAndErrors(t *testing.T) {
 	defer srv.Close()
 
 	c := &yrnoConfig{userAgent: "wego-test/1.0", baseURL: srv.URL + "?%s"}
-	d0, err := c.Fetch("59.91,10.75", 0)
+	d0, err := c.Fetch(context.Background(), "59.91,10.75", 0)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if gotUA != "wego-test/1.0" || d0.GeoLoc == nil || d0.Current.Code != iface.CodeSunny || len(d0.Forecast) != 0 {
 		t.Errorf("unexpected d0: ua=%q geoloc=%v code=%v forecast=%d", gotUA, d0.GeoLoc, d0.Current.Code, len(d0.Forecast))
 	}
-	d2, err := c.Fetch("59.91,10.75", 2)
+	d2, err := c.Fetch(context.Background(), "59.91,10.75", 2)
 	if err != nil || len(d2.Forecast) != 2 {
 		t.Fatalf("d2: len=%d err=%v", len(d2.Forecast), err)
 	}
@@ -132,7 +133,7 @@ func TestYrNoFetchEndToEndAndErrors(t *testing.T) {
 		}))
 		defer errSrv.Close()
 
-		if _, err := (&yrnoConfig{}).fetch(errSrv.URL); err == nil || !strings.Contains(err.Error(), "403") {
+		if _, err := (&yrnoConfig{}).fetch(context.Background(), errSrv.URL); err == nil || !strings.Contains(err.Error(), "403") {
 			t.Fatalf("expected 403 error, got %v", err)
 		}
 	})

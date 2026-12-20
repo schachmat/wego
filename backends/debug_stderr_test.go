@@ -1,6 +1,7 @@
 package backends
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -73,7 +74,7 @@ func TestDebugOutputLeavesJSONFrontendStdoutValid(t *testing.T) {
 			var logOut string
 			stdout := captureBackendStdout(t, func() {
 				logOut = captureLogOutput(t, func() {
-					data, err = be.Fetch(loc, 1)
+					data, err = be.Fetch(context.Background(), loc, 1)
 					if err == nil {
 						if rerr := jsonFE.Render(os.Stdout, data, iface.UnitsMetric); rerr != nil {
 							err = rerr

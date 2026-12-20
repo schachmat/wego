@@ -1,6 +1,7 @@
 package backends
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -88,7 +89,7 @@ func TestOpenMeteoFetchFixtureTimezoneAndB9SunriseAlignment(t *testing.T) {
 	defer srv.Close()
 
 	c := &openmeteoConfig{apiKey: "om-test-key", baseURL: srv.URL + "/v1/forecast?"}
-	data, err := c.Fetch("35.6762,139.6503", 2)
+	data, err := c.Fetch(context.Background(), "35.6762,139.6503", 2)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -122,7 +123,7 @@ func TestOpenMeteoFetchFixtureTimezoneAndB9SunriseAlignment(t *testing.T) {
 	}
 
 	// numdays <= 0 returns current only with no error.
-	d0, err := c.Fetch("35.6762,139.6503", 0)
+	d0, err := c.Fetch(context.Background(), "35.6762,139.6503", 0)
 	if err != nil || len(d0.Forecast) != 0 {
 		t.Errorf("numdays=0: forecast=%d err=%v", len(d0.Forecast), err)
 	}
@@ -146,7 +147,7 @@ func TestOpenMeteoShortDailySlicesAndOffsetFallback(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	data, err := (&openmeteoConfig{baseURL: srv.URL + "?"}).Fetch("48.8566,2.3522", 2)
+	data, err := (&openmeteoConfig{baseURL: srv.URL + "?"}).Fetch(context.Background(), "48.8566,2.3522", 2)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

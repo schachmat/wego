@@ -1,6 +1,7 @@
 package backends
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -152,7 +153,7 @@ func TestWWOFetchEndToEnd(t *testing.T) {
 		baseURL:       srv.URL + "/weather?",
 		searchBaseURL: srv.URL + "/search?",
 	}
-	data, err := c.Fetch("Berlin", 1)
+	data, err := c.Fetch(context.Background(), "Berlin", 1)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -187,7 +188,7 @@ func TestWWOFetchReturnsJSONParseErrors(t *testing.T) {
 				baseURL:       srv.URL + "/weather?",
 				searchBaseURL: srv.URL + "/search?",
 			}
-			_, err := c.Fetch("Berlin", 1)
+			_, err := c.Fetch(context.Background(), "Berlin", 1)
 			if err == nil || !strings.Contains(err.Error(), "unable to parse weather data") {
 				t.Fatalf("lang=%q: expected parse error, got %v", lang, err)
 			}

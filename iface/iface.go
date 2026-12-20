@@ -1,6 +1,7 @@
 package iface
 
 import (
+	"context"
 	"io"
 	"log"
 	"time"
@@ -241,7 +242,7 @@ func (u UnitSystem) Distance(distM float32) (res float32, unit string) {
 
 type Backend interface {
 	Setup()
-	Fetch(location string, numdays int) (Data, error)
+	Fetch(ctx context.Context, location string, numdays int) (Data, error)
 }
 
 type Frontend interface {

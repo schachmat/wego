@@ -81,9 +81,9 @@ var smhiCodes = map[int]smhiCondition{
 
 func (c *smhiConfig) Setup() {}
 
-func (c *smhiConfig) fetch(rawURL string) (*smhiResponse, error) {
+func (c *smhiConfig) fetch(ctx context.Context, rawURL string) (*smhiResponse, error) {
 	var resp smhiResponse
-	if err := fetchJSON(context.Background(), rawURL, "", false, &resp); err != nil {
+	if err := fetchJSON(ctx, rawURL, "", false, &resp); err != nil {
 		var statusErr *httpStatusError
 		if errors.As(err, &statusErr) && string(statusErr.Body) == "Requested point is out of bounds" {
 			return nil, fmt.Errorf("smhi: %w\nplease note that SMHI only serves the nordic countries", err)
@@ -93,8 +93,8 @@ func (c *smhiConfig) fetch(rawURL string) (*smhiResponse, error) {
 	return &resp, nil
 }
 
-func (c *smhiConfig) Fetch(location string, numDays int) (iface.Data, error) {
-	coords, displayName, err := ResolveLatLon(location)
+func (c *smhiConfig) Fetch(ctx context.Context, location string, numDays int) (iface.Data, error) {
+	coords, displayName, err := ResolveLatLon(ctx, location)
 	if err != nil {
 		return iface.Data{}, fmt.Errorf("smhi: %w", err)
 	}
@@ -111,7 +111,7 @@ func (c *smhiConfig) Fetch(location string, numDays int) (iface.Data, error) {
 		strconv.FormatFloat(lon, 'f', -1, 64),
 		strconv.FormatFloat(lat, 'f', -1, 64),
 	)
-	resp, err := c.fetch(reqURL)
+	resp, err := c.fetch(ctx, reqURL)
 	if err != nil {
 		return iface.Data{}, err
 	}

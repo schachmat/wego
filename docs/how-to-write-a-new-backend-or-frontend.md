@@ -46,7 +46,7 @@ In the `github.com/schachmat/wego/iface` package you can find the current plugin
 ```go
 type Backend interface {
 	Setup()
-	Fetch(location string, numdays int) (Data, error)
+	Fetch(ctx context.Context, location string, numdays int) (Data, error)
 }
 
 type Frontend interface {
@@ -156,6 +156,7 @@ Backends live under `backends/` and register themselves in `init()` via `iface.A
 package backends
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"io"
@@ -174,7 +175,7 @@ func (c *exampleConfig) Setup() {
 	flag.StringVar(&c.apiKeyFile, "example-api-key-file", "", "example backend: the path to a `FILE` containing the api key")
 }
 
-func (c *exampleConfig) Fetch(location string, numdays int) (iface.Data, error) {
+func (c *exampleConfig) Fetch(ctx context.Context, location string, numdays int) (iface.Data, error) {
 	key, err := ResolveAPIKey(c.apiKey, c.apiKeyFile)
 	if err != nil {
 		return iface.Data{}, err
@@ -183,13 +184,17 @@ func (c *exampleConfig) Fetch(location string, numdays int) (iface.Data, error) 
 		return iface.Data{}, fmt.Errorf("example: missing api key")
 	}
 
-	coords, displayName, err := ResolveLatLon(location)
+	coords, displayName, err := ResolveLatLon(ctx, location)
 	if err != nil {
 		return iface.Data{}, fmt.Errorf("example: %w", err)
 	}
 
 	reqURL := fmt.Sprintf("https://api.example.com/weather?loc=%s&key=%s", coords, key)
-	res, err := httpClient.Get(reqURL)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, reqURL, nil)
+	if err != nil {
+		return iface.Data{}, fmt.Errorf("example: create request: %s", RedactAPIKey(err.Error(), key))
+	}
+	res, err := httpClient.Do(req)
 	if err != nil {
 		return iface.Data{}, fmt.Errorf("example: request failed: %s", RedactAPIKey(err.Error(), key))
 	}

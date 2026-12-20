@@ -185,9 +185,9 @@ func owmErrorResponseHandler(body []byte, safeURL string) error {
 	return resp
 }
 
-func (c *owmConfig) fetch(rawURL, apiKey string) (*owmResponse, error) {
+func (c *owmConfig) fetch(ctx context.Context, rawURL, apiKey string) (*owmResponse, error) {
 	var resp owmResponse
-	if err := fetchJSON(context.Background(), rawURL, apiKey, c.debug, &resp); err != nil {
+	if err := fetchJSON(ctx, rawURL, apiKey, c.debug, &resp); err != nil {
 		var statusErr *httpStatusError
 		if errors.As(err, &statusErr) {
 			return nil, owmErrorResponseHandler(statusErr.Body, statusErr.URL)
@@ -245,7 +245,7 @@ func (c *owmConfig) parseCond(b owmDataBlock, loc *time.Location) iface.Cond {
 	return ret
 }
 
-func (c *owmConfig) Fetch(location string, numdays int) (iface.Data, error) {
+func (c *owmConfig) Fetch(ctx context.Context, location string, numdays int) (iface.Data, error) {
 	var ret iface.Data
 	apiKey, err := requireAPIKey(c.apiKey, c.apiKeyFile, "owm", "https://home.openweathermap.org/users/sign_up")
 	if err != nil {
@@ -267,7 +267,7 @@ func (c *owmConfig) Fetch(location string, numdays int) (iface.Data, error) {
 	if base == "" {
 		base = owmDefaultURI
 	}
-	resp, err := c.fetch(fmt.Sprintf(base, locParam, apiKey, url.QueryEscape(c.lang)), apiKey)
+	resp, err := c.fetch(ctx, fmt.Sprintf(base, locParam, apiKey, url.QueryEscape(c.lang)), apiKey)
 	if err != nil {
 		return iface.Data{}, err
 	}

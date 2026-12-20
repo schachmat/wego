@@ -254,13 +254,13 @@ func attachOpenMeteoAstro(forecast []iface.Day, daily openmeteoDaily, loc *time.
 	}
 }
 
-func (c *openmeteoConfig) Fetch(location string, numdays int) (iface.Data, error) {
+func (c *openmeteoConfig) Fetch(ctx context.Context, location string, numdays int) (iface.Data, error) {
 	apiKey, err := ResolveAPIKey(c.apiKey, c.apiKeyFile)
 	if err != nil {
 		return iface.Data{}, fmt.Errorf("openmeteo: failed to read API key file: %w", err)
 	}
 
-	coords, displayName, err := ResolveLatLon(location)
+	coords, displayName, err := ResolveLatLon(ctx, location)
 	if err != nil {
 		return iface.Data{}, fmt.Errorf("openmeteo: %w", err)
 	}
@@ -291,7 +291,7 @@ func (c *openmeteoConfig) Fetch(location string, numdays int) (iface.Data, error
 		base = openmeteoDefaultURI
 	}
 	var resp openmeteoResponse
-	if err := fetchJSON(context.Background(), base+strings.Join(params, "&"), apiKey, c.debug, &resp); err != nil {
+	if err := fetchJSON(ctx, base+strings.Join(params, "&"), apiKey, c.debug, &resp); err != nil {
 		return iface.Data{}, fmt.Errorf("openmeteo: %w", err)
 	}
 

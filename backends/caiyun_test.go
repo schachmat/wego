@@ -1,6 +1,7 @@
 package backends
 
 import (
+	"context"
 	"encoding/json"
 	"flag"
 	"net/http"
@@ -194,7 +195,7 @@ func TestCaiyunFetchEndToEnd(t *testing.T) {
 		lang:       "en",
 		baseURL:    srv.URL + "/v2.6/%s/%s/weather?lang=%s&dailysteps=%s&hourlysteps=%s&alert=true&unit=metric:v2&begin=%s&granu=%s",
 	}
-	data, err := c.Fetch("39.9,116.4", 1)
+	data, err := c.Fetch(context.Background(), "39.9,116.4", 1)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -240,7 +241,7 @@ func TestCaiyunHTTPSAndQueryParams(t *testing.T) {
 		lang:    "en",
 		baseURL: srv.URL + "/v2.6/%s/%s/weather?lang=%s&dailysteps=%s&hourlysteps=%s&alert=true&unit=metric:v2&begin=%s&granu=%s",
 	}
-	got, err := c.Fetch("39.9,116.4", 0)
+	got, err := c.Fetch(context.Background(), "39.9,116.4", 0)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -272,7 +273,7 @@ func TestCaiyunNon2xxRedactsAPIKey(t *testing.T) {
 				lang:    "en",
 				baseURL: srv.URL + "/v2.6/%s/%s/weather?lang=%s&dailysteps=%s&hourlysteps=%s&alert=true&unit=metric:v2&begin=%s&granu=%s",
 			}
-			_, err := c.Fetch("39.9,116.4", 0)
+			_, err := c.Fetch(context.Background(), "39.9,116.4", 0)
 			if err == nil {
 				t.Fatal("expected error for 401 response")
 			}

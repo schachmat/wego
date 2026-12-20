@@ -1,6 +1,7 @@
 package backends
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -53,7 +54,7 @@ func TestWeatherAPIFetchFixtureAlertsAndEscaping(t *testing.T) {
 		baseURL: srv.URL + "/v1/forecast.json?key=%s&q=%s&days=%s&aqi=no&alerts=yes&lang=%s",
 	}
 
-	got, err := c.Fetch("New York&evil=1", 1)
+	got, err := c.Fetch(context.Background(), "New York&evil=1", 1)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -89,7 +90,7 @@ func TestWeatherAPIFetchFixtureAlertsAndEscaping(t *testing.T) {
 		t.Errorf("unexpected alerts: %+v", got.Alerts)
 	}
 
-	d0, err := c.Fetch("New York", 0)
+	d0, err := c.Fetch(context.Background(), "New York", 0)
 	if err != nil || len(d0.Forecast) != 0 {
 		t.Errorf("numdays=0: forecast=%d err=%v", len(d0.Forecast), err)
 	}
@@ -103,7 +104,7 @@ func TestWeatherAPIFetchErrorsRedactSecret(t *testing.T) {
 			_, _ = w.Write([]byte("error for key " + secret))
 		}))
 		c := &weatherapiConfig{apiKey: secret, lang: "en", baseURL: srv.URL + "/v1/forecast.json?key=%s&q=%s&days=%s&aqi=no&alerts=yes&lang=%s"}
-		_, err := c.Fetch("London", 1)
+		_, err := c.Fetch(context.Background(), "London", 1)
 		srv.Close()
 		if err == nil || strings.Contains(err.Error(), secret) {
 			t.Fatalf("status %d unexpected error: %v", status, err)
@@ -115,7 +116,7 @@ func TestWeatherAPIFetchErrorsRedactSecret(t *testing.T) {
 	}))
 	defer badSrv.Close()
 	c := &weatherapiConfig{apiKey: secret, lang: "en", baseURL: badSrv.URL + "/?key=%s&q=%s&days=%s&lang=%s"}
-	if _, err := c.Fetch("London", 1); err == nil || strings.Contains(err.Error(), secret) {
+	if _, err := c.Fetch(context.Background(), "London", 1); err == nil || strings.Contains(err.Error(), secret) {
 		t.Fatalf("malformed JSON unexpected error: %v", err)
 	}
 }

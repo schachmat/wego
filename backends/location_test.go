@@ -1,6 +1,7 @@
 package backends
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -64,7 +65,7 @@ func TestGeocodeLocationAndCache(t *testing.T) {
 	}()
 
 	// First lookup hits HTTP server.
-	lat, lon, name, err := GeocodeLocation("Los Angeles")
+	lat, lon, name, err := GeocodeLocation(context.Background(), "Los Angeles")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -78,7 +79,7 @@ func TestGeocodeLocationAndCache(t *testing.T) {
 	}
 
 	// Second lookup (case-insensitive) hits disk cache.
-	lat2, lon2, name2, err := GeocodeLocation("los angeles")
+	lat2, lon2, name2, err := GeocodeLocation(context.Background(), "los angeles")
 	if err != nil {
 		t.Fatalf("unexpected cached error: %v", err)
 	}
@@ -92,7 +93,7 @@ func TestGeocodeLocationAndCache(t *testing.T) {
 	}
 
 	// Raw coordinates skip HTTP completely.
-	coords, disp, err := ResolveLatLon("40.748,-73.985")
+	coords, disp, err := ResolveLatLon(context.Background(), "40.748,-73.985")
 	if err != nil || coords != "40.748,-73.985" || disp != "40.748,-73.985" {
 		t.Errorf("ResolveLatLon raw coords: got (%q, %q, %v)", coords, disp, err)
 	}
@@ -101,18 +102,18 @@ func TestGeocodeLocationAndCache(t *testing.T) {
 	}
 
 	// Result without country_code uses plain name.
-	if _, _, plainName, err := GeocodeLocation("NoCountry"); err != nil || plainName != "Nowhere" {
+	if _, _, plainName, err := GeocodeLocation(context.Background(), "NoCountry"); err != nil || plainName != "Nowhere" {
 		t.Errorf("NoCountry: got (%q, %v), want (%q, nil)", plainName, err, "Nowhere")
 	}
 
 	// Empty results, non-200 status, and empty input return errors.
-	if _, _, _, err := GeocodeLocation("UnknownCity"); err == nil {
+	if _, _, _, err := GeocodeLocation(context.Background(), "UnknownCity"); err == nil {
 		t.Error("expected error for empty geocode results")
 	}
-	if _, _, _, err := GeocodeLocation("ServerError"); err == nil {
+	if _, _, _, err := GeocodeLocation(context.Background(), "ServerError"); err == nil {
 		t.Error("expected error for non-200 geocode status")
 	}
-	if _, _, _, err := GeocodeLocation("   "); err == nil {
+	if _, _, _, err := GeocodeLocation(context.Background(), "   "); err == nil {
 		t.Error("expected error for empty location")
 	}
 }
@@ -145,7 +146,7 @@ func TestGeocodeIntegrationOpenMeteoAndYrNo(t *testing.T) {
 	}))
 	defer omSrv.Close()
 
-	omData, err := (&openmeteoConfig{baseURL: omSrv.URL + "?"}).Fetch("Paris", 1)
+	omData, err := (&openmeteoConfig{baseURL: omSrv.URL + "?"}).Fetch(context.Background(), "Paris", 1)
 	if err != nil {
 		t.Fatalf("openmeteo Fetch(Paris) error: %v", err)
 	}
@@ -163,7 +164,7 @@ func TestGeocodeIntegrationOpenMeteoAndYrNo(t *testing.T) {
 	}))
 	defer yrSrv.Close()
 
-	yrData, err := (&yrnoConfig{userAgent: "wego-test/1.0", baseURL: yrSrv.URL + "?%s"}).Fetch("Oslo", 1)
+	yrData, err := (&yrnoConfig{userAgent: "wego-test/1.0", baseURL: yrSrv.URL + "?%s"}).Fetch(context.Background(), "Oslo", 1)
 	if err != nil {
 		t.Fatalf("yrno Fetch(Oslo) error: %v", err)
 	}

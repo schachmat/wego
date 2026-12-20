@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -257,13 +258,20 @@ func runApp(args []string, stdout, stderr io.Writer) error {
 		return errors.New(unknownBackendMessage(*selectedBackend))
 	}
 
+	const fetchTimeout = 30 * time.Second
+	fetchWeather := func() (iface.Data, error) {
+		ctx, cancel := context.WithTimeout(context.Background(), fetchTimeout)
+		defer cancel()
+		return be.Fetch(ctx, *location, *numdays)
+	}
+
 	var r iface.Data
 	cachePath := cacheFilePath(*selectedBackend, *location, *numdays)
 	if *cacheTTL > 0 {
 		if cached, hit := loadCache(cachePath); hit {
 			r = cached
 		} else {
-			r, err = be.Fetch(*location, *numdays)
+			r, err = fetchWeather()
 			if err != nil {
 				return fmt.Errorf("error fetching weather data: %w", err)
 			}
@@ -272,7 +280,7 @@ func runApp(args []string, stdout, stderr io.Writer) error {
 			}
 		}
 	} else {
-		r, err = be.Fetch(*location, *numdays)
+		r, err = fetchWeather()
 		if err != nil {
 			return fmt.Errorf("error fetching weather data: %w", err)
 		}

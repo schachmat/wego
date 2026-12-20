@@ -1,6 +1,7 @@
 package backends
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -142,7 +143,7 @@ func TestSMHIFetchEndToEndAndErrors(t *testing.T) {
 	defer srv.Close()
 
 	c := &smhiConfig{baseURL: srv.URL + "/lon/%s/lat/%s/data.json"}
-	data, err := c.Fetch("59.329,18.068", 5)
+	data, err := c.Fetch(context.Background(), "59.329,18.068", 5)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -163,7 +164,7 @@ func TestSMHIFetchEndToEndAndErrors(t *testing.T) {
 		}))
 		defer errSrv.Close()
 
-		if _, err := c.fetch(errSrv.URL); err == nil || !strings.Contains(err.Error(), "nordic countries") {
+		if _, err := c.fetch(context.Background(), errSrv.URL); err == nil || !strings.Contains(err.Error(), "nordic countries") {
 			t.Fatalf("expected nordic countries hint, got %v", err)
 		}
 	})
@@ -180,7 +181,7 @@ func TestSMHIFetchEndToEndAndErrors(t *testing.T) {
 		})
 		defer func() { httpClient.Transport = origTransport }()
 
-		if _, err := c.fetch("https://example.invalid/data.json"); err == nil {
+		if _, err := c.fetch(context.Background(), "https://example.invalid/data.json"); err == nil {
 			t.Fatal("expected error for HTTP 500")
 		}
 		if !body.closed {
@@ -194,7 +195,7 @@ func TestSMHIFetchEndToEndAndErrors(t *testing.T) {
 		}))
 		defer badSrv.Close()
 
-		if _, err := c.fetch(badSrv.URL); err == nil || !strings.Contains(err.Error(), "parse json") {
+		if _, err := c.fetch(context.Background(), badSrv.URL); err == nil || !strings.Contains(err.Error(), "parse json") {
 			t.Fatalf("expected parse json error, got %v", err)
 		}
 	})

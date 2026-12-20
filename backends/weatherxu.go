@@ -284,10 +284,10 @@ func (c *weatherxuConfig) parseDay(dailyData weatherxuDailyData, loc *time.Locat
 	return ret
 }
 
-func (c *weatherxuConfig) fetch(rawURL, apiKey string) (*weatherxuResponse, error) {
+func (c *weatherxuConfig) fetch(ctx context.Context, rawURL, apiKey string) (*weatherxuResponse, error) {
 	var resp weatherxuResponse
 	headers := map[string]string{"X-API-KEY": apiKey}
-	if err := fetchJSONWithHeaders(context.Background(), rawURL, apiKey, headers, c.debug, &resp); err != nil {
+	if err := fetchJSONWithHeaders(ctx, rawURL, apiKey, headers, c.debug, &resp); err != nil {
 		return nil, fmt.Errorf("weatherxu: %w", err)
 	}
 	if !resp.Success {
@@ -296,13 +296,13 @@ func (c *weatherxuConfig) fetch(rawURL, apiKey string) (*weatherxuResponse, erro
 	return &resp, nil
 }
 
-func (c *weatherxuConfig) Fetch(location string, numdays int) (iface.Data, error) {
+func (c *weatherxuConfig) Fetch(ctx context.Context, location string, numdays int) (iface.Data, error) {
 	apiKey, err := requireAPIKey(c.apiKey, c.apiKeyFile, "weatherxu", "https://weatherxu.com/")
 	if err != nil {
 		return iface.Data{}, err
 	}
 
-	coords, displayName, err := ResolveLatLon(location)
+	coords, displayName, err := ResolveLatLon(ctx, location)
 	if err != nil {
 		return iface.Data{}, fmt.Errorf("weatherxu: %w", err)
 	}
@@ -316,7 +316,7 @@ func (c *weatherxuConfig) Fetch(location string, numdays int) (iface.Data, error
 		base = weatherxuDefaultURI
 	}
 	requestURL := fmt.Sprintf(base, locParam)
-	resp, err := c.fetch(requestURL, apiKey)
+	resp, err := c.fetch(ctx, requestURL, apiKey)
 	if err != nil {
 		return iface.Data{}, err
 	}

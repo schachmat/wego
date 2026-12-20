@@ -1,6 +1,7 @@
 package backends
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -82,7 +83,7 @@ func TestPirateWeatherFetchFixtureTimezoneAstroAndAlerts(t *testing.T) {
 	defer srv.Close()
 
 	c := &pirateweatherConfig{apiKey: "pw-secret", baseURL: srv.URL}
-	data, err := c.Fetch("40.748,-73.985", 2)
+	data, err := c.Fetch(context.Background(), "40.748,-73.985", 2)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -110,7 +111,7 @@ func TestPirateWeatherFetchFixtureTimezoneAstroAndAlerts(t *testing.T) {
 		t.Error("expected nil for empty alerts")
 	}
 
-	d0, err := c.Fetch("40.748,-73.985", 0)
+	d0, err := c.Fetch(context.Background(), "40.748,-73.985", 0)
 	if err != nil || len(d0.Forecast) != 0 {
 		t.Errorf("numdays=0: forecast=%d err=%v", len(d0.Forecast), err)
 	}
@@ -124,7 +125,7 @@ func TestPirateWeatherNon2xxRedactsAPIKey(t *testing.T) {
 			_, _ = w.Write([]byte("error for key " + secret))
 		}))
 		c := &pirateweatherConfig{apiKey: secret, baseURL: srv.URL}
-		_, err := c.Fetch("40.748,-73.985", 1)
+		_, err := c.Fetch(context.Background(), "40.748,-73.985", 1)
 		srv.Close()
 		if err == nil || strings.Contains(err.Error(), secret) {
 			t.Fatalf("status %d unexpected error: %v", status, err)

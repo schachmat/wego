@@ -1,6 +1,7 @@
 package backends
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -31,7 +32,7 @@ func TestHTTPClientTimeoutEnforced(t *testing.T) {
 	defer func() { httpClient = orig }()
 
 	start := time.Now()
-	_, err := (&owmConfig{}).fetch(srv.URL, "")
+	_, err := (&owmConfig{}).fetch(context.Background(), srv.URL, "")
 	elapsed := time.Since(start)
 	if err == nil {
 		t.Fatal("expected timeout error from slow server, got nil")

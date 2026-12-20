@@ -191,10 +191,10 @@ func (c *yrnoConfig) Setup() {
 	flag.BoolVar(&c.debug, "yrno-debug", false, "yrno backend: print raw requests and responses")
 }
 
-func (c *yrnoConfig) fetch(rawURL string) (*yrnoResponse, error) {
+func (c *yrnoConfig) fetch(ctx context.Context, rawURL string) (*yrnoResponse, error) {
 	var resp yrnoResponse
 	headers := map[string]string{"User-Agent": c.userAgent}
-	if err := fetchJSONWithHeaders(context.Background(), rawURL, "", headers, c.debug, &resp); err != nil {
+	if err := fetchJSONWithHeaders(ctx, rawURL, "", headers, c.debug, &resp); err != nil {
 		return nil, fmt.Errorf("yrno: %w", err)
 	}
 	return &resp, nil
@@ -267,12 +267,12 @@ func (c *yrnoConfig) parseCond(entry yrnoEntry) (iface.Cond, error) {
 	return ret, nil
 }
 
-func (c *yrnoConfig) Fetch(location string, numdays int) (iface.Data, error) {
+func (c *yrnoConfig) Fetch(ctx context.Context, location string, numdays int) (iface.Data, error) {
 	if c.userAgent == "" {
 		return iface.Data{}, fmt.Errorf("yrno: no user agent specified")
 	}
 
-	coords, displayName, err := ResolveLatLon(location)
+	coords, displayName, err := ResolveLatLon(ctx, location)
 	if err != nil {
 		return iface.Data{}, fmt.Errorf("yrno: %w", err)
 	}
@@ -289,7 +289,7 @@ func (c *yrnoConfig) Fetch(location string, numdays int) (iface.Data, error) {
 	if base == "" {
 		base = yrnoDefaultURI
 	}
-	resp, err := c.fetch(fmt.Sprintf(base, locQuery))
+	resp, err := c.fetch(ctx, fmt.Sprintf(base, locQuery))
 	if err != nil {
 		return iface.Data{}, err
 	}
