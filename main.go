@@ -194,6 +194,21 @@ func parseUnitSystem(name string) iface.UnitSystem {
 	}
 }
 
+var renamedBackends30 = map[string]string{
+	"openweathermap":     "owm",
+	"yr.no":              "yrno",
+	"pirateweather.net":  "pirateweather",
+	"caiyunapp.com":      "caiyun",
+	"worldweatheronline": "wwo",
+}
+
+func unknownBackendMessage(name string) string {
+	if renamed, ok := renamedBackends30[name]; ok {
+		return fmt.Sprintf("Could not find selected backend %q (renamed to %q in wego 3.0)", name, renamed)
+	}
+	return fmt.Sprintf("Could not find selected backend %q", name)
+}
+
 func main() {
 	// initialize backends and frontends (flags and default config)
 	for _, be := range iface.AllBackends {
@@ -214,8 +229,8 @@ func main() {
 	flag.IntVar(numdays, "d", 3, "`NUMBER` of days of weather forecast to be displayed (shorthand)")
 	unitSystem := flag.String("units", "metric", "`UNITSYSTEM` to use for output.\n    \tChoices are: metric, imperial, si, metric-ms, metric-bft, imperial-bft")
 	flag.StringVar(unitSystem, "u", "metric", "`UNITSYSTEM` to use for output. (shorthand)\n    \tChoices are: metric, imperial, si, metric-ms, metric-bft, imperial-bft")
-	selectedBackend := flag.String("backend", "openweathermap", "`BACKEND` to be used")
-	flag.StringVar(selectedBackend, "b", "openweathermap", "`BACKEND` to be used (shorthand)")
+	selectedBackend := flag.String("backend", "owm", "`BACKEND` to be used")
+	flag.StringVar(selectedBackend, "b", "owm", "`BACKEND` to be used (shorthand)")
 	selectedFrontend := flag.String("frontend", "ascii-art-table", "`FRONTEND` to be used")
 	flag.StringVar(selectedFrontend, "f", "ascii-art-table", "`FRONTEND` to be used (shorthand)")
 	flag.Bool("man", false, "Generate man page and print to stdout")
@@ -277,7 +292,7 @@ func main() {
 	// get selected backend and fetch the weather data from it
 	be, ok := iface.AllBackends[*selectedBackend]
 	if !ok {
-		log.Fatalf("Could not find selected backend \"%s\"", *selectedBackend)
+		log.Fatal(unknownBackendMessage(*selectedBackend))
 	}
 
 	var r iface.Data

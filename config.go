@@ -28,6 +28,13 @@ const configHeader = `# wego configuration
 
 const configFilePermissions = 0600
 
+var renamedConfigKeys30 = map[string]string{
+	"weather-api-key":      "weatherapi-api-key",
+	"weather-api-key-file": "weatherapi-api-key-file",
+	"weather-api-lang":     "weatherapi-lang",
+	"weather-api-debug":    "weatherapi-debug",
+}
+
 // parseFlagsWithConfig loads persisted defaults from configPath, rewrites the
 // config file only when it differs from the canonical format, and then parses
 // os.Args[1:] into flag.CommandLine.
@@ -58,6 +65,16 @@ func parseConfigAndFlags(fs *flag.FlagSet, configPath string, args []string, std
 	}
 	if len(obsoleteKeys) > 0 && stderr != nil {
 		_, _ = fmt.Fprintf(stderr, configUpdateWarning, configPath)
+		keys := make([]string, 0, len(obsoleteKeys))
+		for key := range obsoleteKeys {
+			keys = append(keys, key)
+		}
+		sort.Strings(keys)
+		for _, key := range keys {
+			if newKey, ok := renamedConfigKeys30[key]; ok {
+				_, _ = fmt.Fprintf(stderr, "! Note: %q was renamed to %q in wego 3.0\n", key, newKey)
+			}
+		}
 	}
 
 	var newConf bytes.Buffer
@@ -159,6 +176,9 @@ func writeConfig(fs *flag.FlagSet, w io.Writer, obsoleteKeys map[string]string) 
 
 		_, _ = fmt.Fprintln(w, "\n\n# The following options are probably deprecated and not used currently!")
 		for _, key := range keys {
+			if newKey, ok := renamedConfigKeys30[key]; ok {
+				_, _ = fmt.Fprintf(w, "# renamed to %s in wego 3.0\n", newKey)
+			}
 			_, _ = fmt.Fprintf(w, "%s=%s\n", key, obsoleteKeys[key])
 		}
 	}

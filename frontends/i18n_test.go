@@ -56,6 +56,14 @@ func TestNormalizeAndEffectiveLang(t *testing.T) {
 	if got := effectiveLang(); got != "de" {
 		t.Errorf("effectiveLang() explicit -lang: got %q, want %q", got, "de")
 	}
+
+	waFS := flag.NewFlagSet("test-wa-lang", flag.ContinueOnError)
+	waFS.String("weatherapi-lang", "fr", "test backend lang")
+	flag.CommandLine = waFS
+	uiLang = ""
+	if got := effectiveLang(); got != "fr" {
+		t.Errorf("effectiveLang() fallback to weatherapi-lang: got %q, want %q", got, "fr")
+	}
 }
 
 func TestCenterText(t *testing.T) {

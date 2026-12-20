@@ -165,13 +165,13 @@ func TestGeocodeIntegrationOpenMeteoAndYrNo(t *testing.T) {
 
 	yrData, err := (&yrnoConfig{userAgent: "wego-test/1.0", baseURL: yrSrv.URL + "?%s"}).Fetch("Oslo", 1)
 	if err != nil {
-		t.Fatalf("yr.no Fetch(Oslo) error: %v", err)
+		t.Fatalf("yrno Fetch(Oslo) error: %v", err)
 	}
 	if !strings.Contains(yrQuery, "lat=59.9139&lon=10.7522") {
-		t.Errorf("expected geocoded coords in yr.no query, got %q", yrQuery)
+		t.Errorf("expected geocoded coords in yrno query, got %q", yrQuery)
 	}
 	if yrData.Location != "Oslo, NO" || yrData.Current.Code != iface.CodeSunny {
-		t.Errorf("unexpected yr.no data: location=%q code=%v", yrData.Location, yrData.Current.Code)
+		t.Errorf("unexpected yrno data: location=%q code=%v", yrData.Location, yrData.Current.Code)
 	}
 }
 

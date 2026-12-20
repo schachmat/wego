@@ -161,8 +161,8 @@ func TestResolveConfigPath(t *testing.T) {
 }
 
 func TestCacheFilePath(t *testing.T) {
-	p1 := cacheFilePath("openweathermap", "40.748,-73.985", 3)
-	p2 := cacheFilePath("openweathermap", "40.748,-73.985", 3)
+	p1 := cacheFilePath("owm", "40.748,-73.985", 3)
+	p2 := cacheFilePath("owm", "40.748,-73.985", 3)
 
 	if p1 != p2 {
 		t.Fatalf("expected deterministic path, got %q and %q", p1, p2)
@@ -178,10 +178,10 @@ func TestCacheFilePath(t *testing.T) {
 	if cacheFilePath("openmeteo", "40.748,-73.985", 3) == p1 {
 		t.Error("expected different path for different backend")
 	}
-	if cacheFilePath("openweathermap", "52.52,13.405", 3) == p1 {
+	if cacheFilePath("owm", "52.52,13.405", 3) == p1 {
 		t.Error("expected different path for different location")
 	}
-	if cacheFilePath("openweathermap", "40.748,-73.985", 5) == p1 {
+	if cacheFilePath("owm", "40.748,-73.985", 5) == p1 {
 		t.Error("expected different path for different numdays")
 	}
 }
@@ -270,16 +270,19 @@ func TestSaveAndLoadCache(t *testing.T) {
 
 func TestRegisteredPlugins(t *testing.T) {
 	wantBackends := []string{
-		"openweathermap",
+		"owm",
 		"openmeteo",
 		"smhi",
 		"weatherapi",
 		"weatherxu",
-		"pirateweather.net",
-		"caiyunapp.com",
-		"worldweatheronline",
-		"yr.no",
+		"pirateweather",
+		"caiyun",
+		"wwo",
+		"yrno",
 		"json",
+	}
+	if len(iface.AllBackends) != len(wantBackends) {
+		t.Errorf("got %d registered backends, want %d", len(iface.AllBackends), len(wantBackends))
 	}
 	for _, name := range wantBackends {
 		if _, ok := iface.AllBackends[name]; !ok {
@@ -300,12 +303,27 @@ func TestRegisteredPlugins(t *testing.T) {
 	}
 }
 
+func TestUnknownBackendMessage(t *testing.T) {
+	if got := unknownBackendMessage("openweathermap"); !strings.Contains(got, `renamed to "owm" in wego 3.0`) {
+		t.Errorf("unexpected renamed message: %q", got)
+	}
+	if got := unknownBackendMessage("yr.no"); !strings.Contains(got, `renamed to "yrno" in wego 3.0`) {
+		t.Errorf("unexpected renamed message: %q", got)
+	}
+	if got := unknownBackendMessage("nonexistent"); got != `Could not find selected backend "nonexistent"` {
+		t.Errorf("unexpected unknown message: %q", got)
+	}
+}
+
 func TestWritePluginLists(t *testing.T) {
 	var buf bytes.Buffer
 	writePluginLists(&buf)
 	out := buf.String()
-	if !strings.Contains(out, "Available backends:") || !strings.Contains(out, "openweathermap") || !strings.Contains(out, "yr.no") {
+	if !strings.Contains(out, "Available backends:") || !strings.Contains(out, "owm") || !strings.Contains(out, "yrno") {
 		t.Errorf("unexpected backends output: %q", out)
+	}
+	if strings.Contains(out, "openweathermap") || strings.Contains(out, "yr.no") {
+		t.Errorf("did not expect old backend keys in output: %q", out)
 	}
 	if !strings.Contains(out, "Available frontends:") || !strings.Contains(out, "ascii-art-table") || !strings.Contains(out, "markdown") {
 		t.Errorf("unexpected frontends output: %q", out)
@@ -534,6 +552,17 @@ func TestMainCLI(t *testing.T) {
 		}
 		if !strings.Contains(stderr, "Could not find selected backend") {
 			t.Errorf("unexpected stderr: %s", stderr)
+		}
+	})
+
+	t.Run("renamed 3.0 backend fails with rename hint", func(t *testing.T) {
+		wegorc := filepath.Join(t.TempDir(), "wegorc")
+		_, stderr, err := runWegoCLI(t, wegorc, "--backend", "openweathermap", "--cache-ttl", "0")
+		if err == nil {
+			t.Fatal("expected non-zero exit for renamed backend")
+		}
+		if !strings.Contains(stderr, `renamed to "owm" in wego 3.0`) {
+			t.Errorf("expected rename hint in stderr, got: %s", stderr)
 		}
 	})
 

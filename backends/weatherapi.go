@@ -148,10 +148,10 @@ var weatherapiCodes = map[int]iface.WeatherCode{
 }
 
 func (c *weatherapiConfig) Setup() {
-	flag.StringVar(&c.apiKey, "weather-api-key", "", "weatherapi backend: the api `Key` to use")
-	flag.StringVar(&c.apiKeyFile, "weather-api-key-file", "", "weatherapi backend: the path to a `FILE` containing the api key")
-	flag.StringVar(&c.lang, "weather-api-lang", "en", "weatherapi backend: the `LANGUAGE` to request from weatherapi")
-	flag.BoolVar(&c.debug, "weather-api-debug", false, "weatherapi backend: print raw requests and responses")
+	flag.StringVar(&c.apiKey, "weatherapi-api-key", "", "weatherapi backend: the api `KEY` to use")
+	flag.StringVar(&c.apiKeyFile, "weatherapi-api-key-file", "", "weatherapi backend: the path to a `FILE` containing the api key")
+	flag.StringVar(&c.lang, "weatherapi-lang", "en", "weatherapi backend: the `LANGUAGE` to request from weatherapi")
+	flag.BoolVar(&c.debug, "weatherapi-debug", false, "weatherapi backend: print raw requests and responses")
 }
 
 func (c *weatherapiConfig) fetch(apiURL, apiKey string) (*weatherapiResponse, error) {

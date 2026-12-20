@@ -250,5 +250,5 @@ func (c *pirateweatherConfig) Fetch(location string, numdays int) (iface.Data, e
 }
 
 func init() {
-	iface.AllBackends["pirateweather.net"] = &pirateweatherConfig{}
+	iface.AllBackends["pirateweather"] = &pirateweatherConfig{}
 }
