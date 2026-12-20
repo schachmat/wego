@@ -114,33 +114,6 @@ func applyPositionalArgs(args []string, location *string, numdays *int) bool {
 	return positionalLocation
 }
 
-var renamedBackends30 = map[string]string{
-	"openweathermap":     "owm",
-	"yr.no":              "yrno",
-	"pirateweather.net":  "pirateweather",
-	"caiyunapp.com":      "caiyun",
-	"worldweatheronline": "wwo",
-}
-
-func unknownBackendMessage(name string) string {
-	if renamed, ok := renamedBackends30[name]; ok {
-		return fmt.Sprintf("Could not find selected backend %q (renamed to %q in wego 3.0)", name, renamed)
-	}
-	return fmt.Sprintf("Could not find selected backend %q", name)
-}
-
-var renamedFrontends30 = map[string]string{
-	"ascii-art-table": "aat",
-	"markdown":        "md",
-}
-
-func unknownFrontendMessage(name string) string {
-	if renamed, ok := renamedFrontends30[name]; ok {
-		return fmt.Sprintf("Could not find selected frontend %q (renamed to %q in wego 3.0)", name, renamed)
-	}
-	return fmt.Sprintf("Could not find selected frontend %q", name)
-}
-
 func resolveLanguage(globalLang, backendLang string, globalOnCLI, backendOnCLI bool) (uiLang, effBackendLang string) {
 	globalLang = strings.TrimSpace(globalLang)
 	backendLang = strings.TrimSpace(backendLang)
@@ -270,9 +243,18 @@ func runApp(args []string, stdout, stderr io.Writer) error {
 		return fmt.Errorf("error: %w", err)
 	}
 
+	if renamed, ok := renamedBackends30[*selectedBackend]; ok {
+		_, _ = fmt.Fprintf(stderr, "Warning: backend %q was renamed to %q in wego 3.0; please update your invocation\n", *selectedBackend, renamed)
+		*selectedBackend = renamed
+	}
+	if renamed, ok := renamedFrontends30[*selectedFrontend]; ok {
+		_, _ = fmt.Fprintf(stderr, "Warning: frontend %q was renamed to %q in wego 3.0; please update your invocation\n", *selectedFrontend, renamed)
+		*selectedFrontend = renamed
+	}
+
 	be, ok := iface.AllBackends[*selectedBackend]
 	if !ok {
-		return errors.New(unknownBackendMessage(*selectedBackend))
+		return fmt.Errorf("could not find selected backend %q", *selectedBackend)
 	}
 
 	var backendLang string
@@ -326,7 +308,7 @@ func runApp(args []string, stdout, stderr io.Writer) error {
 
 	fe, ok := iface.AllFrontends[*selectedFrontend]
 	if !ok {
-		return errors.New(unknownFrontendMessage(*selectedFrontend))
+		return fmt.Errorf("could not find selected frontend %q", *selectedFrontend)
 	}
 	if err := fe.Render(stdout, r, units); err != nil {
 		return fmt.Errorf("error rendering weather data: %w", err)

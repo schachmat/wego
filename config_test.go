@@ -43,7 +43,7 @@ obsdup=5
 num=not-an-int
 `
 
-	obsKeys, err := parseConfig(fs, strings.NewReader(input))
+	obsKeys, _, err := parseConfig(fs, strings.NewReader(input))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -329,57 +329,81 @@ func TestParseConfigAndFlags(t *testing.T) {
 		}
 	})
 
-	t.Run("renamed 3.0 keys print hint without aliasing and stay idempotent", func(t *testing.T) {
+	t.Run("migrates 2.x renamed keys and plugin values in place and stays idempotent", func(t *testing.T) {
 		cfgPath := filepath.Join(t.TempDir(), "wegorc")
-		if err := os.WriteFile(cfgPath, []byte("weather-api-key=secret\njsn-no-indent=true\n"), 0600); err != nil {
+		oldCfg := strings.Join([]string{
+			"backend=openweathermap",
+			"frontend=ascii-art-table",
+			"weather-api-key=secret",
+			"weather-api-key-file=/tmp/wa.key",
+			"weather-api-lang=de",
+			"weather-api-debug=true",
+			"jsn-no-indent=true",
+		}, "\n") + "\n"
+		if err := os.WriteFile(cfgPath, []byte(oldCfg), 0600); err != nil {
 			t.Fatal(err)
 		}
 
-		newFS := func() (*flag.FlagSet, *string, *bool) {
+		newFS := func() (*flag.FlagSet, *string, *string, *string, *string, *string, *bool, *bool) {
 			fs := flag.NewFlagSet("wego", flag.ContinueOnError)
+			be := fs.String("backend", "owm", "backend")
+			fe := fs.String("frontend", "aat", "frontend")
 			key := fs.String("weatherapi-api-key", "", "weatherapi api key")
+			keyFile := fs.String("weatherapi-api-key-file", "", "weatherapi key file")
+			lang := fs.String("weatherapi-lang", "", "weatherapi lang")
+			debug := fs.Bool("weatherapi-debug", false, "weatherapi debug")
 			noIndent := fs.Bool("json-no-indent", false, "json no indent")
-			return fs, key, noIndent
+			return fs, be, fe, key, keyFile, lang, debug, noIndent
 		}
 
-		fs1, key1, noIndent1 := newFS()
+		fs1, be, fe, key, keyFile, lang, debug, noIndent := newFS()
 		var stderr bytes.Buffer
 		if err := parseConfigAndFlags(fs1, cfgPath, nil, &stderr); err != nil {
 			t.Fatalf("first run failed: %v", err)
 		}
-		if *key1 != "" {
-			t.Errorf("expected no automatic aliasing to weatherapi-api-key, got %q", *key1)
+		if *be != "owm" || *fe != "aat" || *key != "secret" || *keyFile != "/tmp/wa.key" || *lang != "de" || !*debug || !*noIndent {
+			t.Errorf("unexpected migrated values: be=%q fe=%q key=%q keyFile=%q lang=%q debug=%v noIndent=%v", *be, *fe, *key, *keyFile, *lang, *debug, *noIndent)
 		}
-		if *noIndent1 {
-			t.Error("expected no automatic aliasing to json-no-indent")
+		if !strings.Contains(stderr.String(), "Note: migrated wego 3.0 config") {
+			t.Errorf("expected migration note in stderr, got %q", stderr.String())
 		}
-		if !strings.Contains(stderr.String(), `renamed to "weatherapi-api-key" in wego 3.0`) {
-			t.Errorf("expected weatherapi rename hint in stderr, got %q", stderr.String())
+		if strings.Contains(stderr.String(), "WARNING: wego was probably updated") {
+			t.Errorf("did not expect obsolete warning after clean migration, got %q", stderr.String())
 		}
-		if !strings.Contains(stderr.String(), `renamed to "json-no-indent" in wego 3.0`) {
-			t.Errorf("expected json-no-indent rename hint in stderr, got %q", stderr.String())
-		}
-		firstRaw, err := os.ReadFile(cfgPath)
+
+		raw, err := os.ReadFile(cfgPath)
 		if err != nil {
 			t.Fatal(err)
 		}
+		got := string(raw)
 		for _, want := range []string{
-			"# renamed to weatherapi-api-key in wego 3.0\nweather-api-key=secret\n",
-			"# renamed to json-no-indent in wego 3.0\njsn-no-indent=true\n",
+			"backend=owm\n",
+			"frontend=aat\n",
+			"weatherapi-api-key=secret\n",
+			"weatherapi-api-key-file=/tmp/wa.key\n",
+			"weatherapi-lang=de\n",
+			"weatherapi-debug=true\n",
+			"json-no-indent=true\n",
 		} {
-			if !strings.Contains(string(firstRaw), want) {
-				t.Errorf("expected %q in config, got:\n%s", want, firstRaw)
+			if !strings.Contains(got, want) {
+				t.Errorf("expected %q in migrated config, got:\n%s", want, got)
 			}
+		}
+		if strings.Contains(got, "deprecated") || strings.Contains(got, "weather-api-key") || strings.Contains(got, "jsn-no-indent") {
+			t.Errorf("expected old keys and deprecated block removed, got:\n%s", got)
 		}
 
 		infoBefore, err := os.Stat(cfgPath)
 		if err != nil {
 			t.Fatal(err)
 		}
-		fs2, _, _ := newFS()
+		fs2, _, _, _, _, _, _, _ := newFS()
 		stderr.Reset()
 		if err := parseConfigAndFlags(fs2, cfgPath, nil, &stderr); err != nil {
 			t.Fatalf("second run failed: %v", err)
+		}
+		if stderr.Len() != 0 {
+			t.Errorf("expected silent second run, got %q", stderr.String())
 		}
 		infoAfter, err := os.Stat(cfgPath)
 		if err != nil {
@@ -387,6 +411,90 @@ func TestParseConfigAndFlags(t *testing.T) {
 		}
 		if !infoBefore.ModTime().Equal(infoAfter.ModTime()) {
 			t.Errorf("expected unchanged config file not to be rewritten (mtime changed from %v to %v)", infoBefore.ModTime(), infoAfter.ModTime())
+		}
+	})
+
+	t.Run("rescues deprecated old keys when new keys are still at default", func(t *testing.T) {
+		cfgPath := filepath.Join(t.TempDir(), "wegorc")
+		intermediate := strings.Join([]string{
+			"weatherapi-api-key=",
+			"json-no-indent=false",
+			"# The following options are probably deprecated and not used currently!",
+			"weather-api-key=secret",
+			"jsn-no-indent=true",
+		}, "\n") + "\n"
+		if err := os.WriteFile(cfgPath, []byte(intermediate), 0600); err != nil {
+			t.Fatal(err)
+		}
+
+		fs := flag.NewFlagSet("wego", flag.ContinueOnError)
+		key := fs.String("weatherapi-api-key", "", "key")
+		noIndent := fs.Bool("json-no-indent", false, "no indent")
+
+		var stderr bytes.Buffer
+		if err := parseConfigAndFlags(fs, cfgPath, nil, &stderr); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if *key != "secret" || !*noIndent {
+			t.Errorf("expected rescued values secret/true, got %q/%v", *key, *noIndent)
+		}
+		raw, err := os.ReadFile(cfgPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(raw), "deprecated") {
+			t.Errorf("expected deprecated block removed, got:\n%s", raw)
+		}
+	})
+
+	t.Run("preserves explicit non-default new key over old key", func(t *testing.T) {
+		cfgPath := filepath.Join(t.TempDir(), "wegorc")
+		content := "weatherapi-api-key=newkey\nweather-api-key=oldkey\n"
+		if err := os.WriteFile(cfgPath, []byte(content), 0600); err != nil {
+			t.Fatal(err)
+		}
+
+		fs := flag.NewFlagSet("wego", flag.ContinueOnError)
+		key := fs.String("weatherapi-api-key", "", "key")
+
+		var stderr bytes.Buffer
+		if err := parseConfigAndFlags(fs, cfgPath, nil, &stderr); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if *key != "newkey" {
+			t.Errorf("expected newkey preserved, got %q", *key)
+		}
+		if !strings.Contains(stderr.String(), `removed "weather-api-key"`) {
+			t.Errorf("expected removal note in stderr, got %q", stderr.String())
+		}
+	})
+
+	t.Run("invalid old renamed value falls back to deprecated section with hint", func(t *testing.T) {
+		cfgPath := filepath.Join(t.TempDir(), "wegorc")
+		if err := os.WriteFile(cfgPath, []byte("jsn-no-indent=notabool\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+
+		fs := flag.NewFlagSet("wego", flag.ContinueOnError)
+		noIndent := fs.Bool("json-no-indent", false, "no indent")
+
+		var stderr bytes.Buffer
+		if err := parseConfigAndFlags(fs, cfgPath, nil, &stderr); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if *noIndent {
+			t.Error("expected invalid value not to change flag")
+		}
+		if !strings.Contains(stderr.String(), "WARNING: wego was probably updated") ||
+			!strings.Contains(stderr.String(), `renamed to "json-no-indent" in wego 3.0`) {
+			t.Errorf("expected warning and rename hint, got %q", stderr.String())
+		}
+		raw, err := os.ReadFile(cfgPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(raw), "# renamed to json-no-indent in wego 3.0\njsn-no-indent=notabool\n") {
+			t.Errorf("expected invalid key preserved with hint, got:\n%s", raw)
 		}
 	})
 
@@ -434,6 +542,49 @@ func TestParseConfigAndFlags(t *testing.T) {
 		fs := flag.NewFlagSet("wego", flag.ContinueOnError)
 		if err := parseConfigAndFlags(fs, cfgPath, nil, nil); err == nil {
 			t.Fatal("expected error for missing parent directory")
+		}
+	})
+}
+
+func TestMigrateFlagArgs(t *testing.T) {
+	newFS := func() *flag.FlagSet {
+		fs := flag.NewFlagSet("wego", flag.ContinueOnError)
+		fs.Bool("json-no-indent", false, "json no indent")
+		fs.String("weatherapi-api-key", "", "weatherapi key")
+		fs.String("location", "", "location")
+		fs.String("l", "", "location shorthand")
+		return fs
+	}
+
+	t.Run("rewrites bool and value flags with single or double dashes", func(t *testing.T) {
+		var stderr bytes.Buffer
+		in := []string{"-jsn-no-indent", "--jsn-no-indent=true", "-weather-api-key", "abc", "--weather-api-key=def", "Paris"}
+		got := migrateFlagArgs(newFS(), in, &stderr)
+		want := []string{"-json-no-indent", "--json-no-indent=true", "-weatherapi-api-key", "abc", "--weatherapi-api-key=def", "Paris"}
+		if strings.Join(got, "|") != strings.Join(want, "|") {
+			t.Fatalf("got %v, want %v", got, want)
+		}
+		if strings.Count(stderr.String(), "Warning: flag ") != 4 {
+			t.Errorf("expected 4 deprecation warnings, got:\n%s", stderr.String())
+		}
+	})
+
+	t.Run("skips flag values and stops at -- or positional args", func(t *testing.T) {
+		var stderr bytes.Buffer
+		in := []string{"-l", "-jsn-no-indent", "--", "--jsn-no-indent"}
+		got := migrateFlagArgs(newFS(), in, &stderr)
+		if strings.Join(got, "|") != strings.Join(in, "|") {
+			t.Fatalf("expected args unchanged, got %v", got)
+		}
+		if stderr.Len() != 0 {
+			t.Errorf("expected no warnings, got %q", stderr.String())
+		}
+
+		stderr.Reset()
+		inPos := []string{"Berlin", "--jsn-no-indent"}
+		gotPos := migrateFlagArgs(newFS(), inPos, &stderr)
+		if strings.Join(gotPos, "|") != strings.Join(inPos, "|") || stderr.Len() != 0 {
+			t.Errorf("expected stop at positional arg: got=%v stderr=%q", gotPos, stderr.String())
 		}
 	})
 }

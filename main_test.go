@@ -360,30 +360,6 @@ func TestRegisteredPlugins(t *testing.T) {
 	}
 }
 
-func TestUnknownFrontendMessage(t *testing.T) {
-	if got := unknownFrontendMessage("ascii-art-table"); !strings.Contains(got, `renamed to "aat" in wego 3.0`) {
-		t.Errorf("unexpected renamed message: %q", got)
-	}
-	if got := unknownFrontendMessage("markdown"); !strings.Contains(got, `renamed to "md" in wego 3.0`) {
-		t.Errorf("unexpected renamed message: %q", got)
-	}
-	if got := unknownFrontendMessage("nonexistent"); got != `Could not find selected frontend "nonexistent"` {
-		t.Errorf("unexpected unknown message: %q", got)
-	}
-}
-
-func TestUnknownBackendMessage(t *testing.T) {
-	if got := unknownBackendMessage("openweathermap"); !strings.Contains(got, `renamed to "owm" in wego 3.0`) {
-		t.Errorf("unexpected renamed message: %q", got)
-	}
-	if got := unknownBackendMessage("yr.no"); !strings.Contains(got, `renamed to "yrno" in wego 3.0`) {
-		t.Errorf("unexpected renamed message: %q", got)
-	}
-	if got := unknownBackendMessage("nonexistent"); got != `Could not find selected backend "nonexistent"` {
-		t.Errorf("unexpected unknown message: %q", got)
-	}
-}
-
 func TestWritePluginLists(t *testing.T) {
 	var buf bytes.Buffer
 	writePluginLists(&buf)
@@ -655,19 +631,22 @@ func TestMainCLI(t *testing.T) {
 		if code == 0 {
 			t.Fatal("expected non-zero exit for unknown backend")
 		}
-		if !strings.Contains(stderr, "Could not find selected backend") {
+		if !strings.Contains(stderr, "could not find selected backend") {
 			t.Errorf("unexpected stderr: %s", stderr)
 		}
 	})
 
-	t.Run("renamed 3.0 backend fails with rename hint", func(t *testing.T) {
+	t.Run("renamed 3.0 backend normalizes to owm with warning", func(t *testing.T) {
 		wegorc := filepath.Join(t.TempDir(), "wegorc")
 		_, stderr, code := runWegoCLI(t, wegorc, "--backend", "openweathermap", "--cache-ttl", "0")
 		if code == 0 {
-			t.Fatal("expected non-zero exit for renamed backend")
+			t.Fatal("expected non-zero exit for missing OWM API key")
 		}
-		if !strings.Contains(stderr, `renamed to "owm" in wego 3.0`) {
-			t.Errorf("expected rename hint in stderr, got: %s", stderr)
+		if !strings.Contains(stderr, `backend "openweathermap" was renamed to "owm" in wego 3.0`) {
+			t.Errorf("expected rename warning in stderr, got: %s", stderr)
+		}
+		if strings.Contains(stderr, "could not find selected backend") {
+			t.Errorf("expected openweathermap to normalize to owm, got: %s", stderr)
 		}
 	})
 
@@ -679,21 +658,87 @@ func TestMainCLI(t *testing.T) {
 		if code == 0 {
 			t.Fatal("expected non-zero exit for unknown frontend")
 		}
-		if !strings.Contains(stderr, "Could not find selected frontend") {
+		if !strings.Contains(stderr, "could not find selected frontend") {
 			t.Errorf("unexpected stderr: %s", stderr)
 		}
 	})
 
-	t.Run("renamed 3.0 frontend fails with rename hint", func(t *testing.T) {
+	t.Run("renamed 3.0 frontends succeed with warning", func(t *testing.T) {
+		tmp := t.TempDir()
+		fixture := writeCLIFixture(t, tmp)
+		for _, tc := range []struct {
+			oldName, newName, wantOut string
+		}{
+			{"ascii-art-table", "aat", "Weather for CLI Test City"},
+			{"markdown", "md", "## Weather for CLI Test City"},
+		} {
+			wegorc := filepath.Join(t.TempDir(), "wegorc")
+			stdout, stderr, code := runWegoCLI(t, wegorc, "--backend", "json", "--frontend", tc.oldName, "--cache-ttl", "0", "-l", fixture)
+			if code != 0 {
+				t.Fatalf("%s: unexpected exit %d (stderr: %s)", tc.oldName, code, stderr)
+			}
+			if !strings.Contains(stdout, tc.wantOut) {
+				t.Errorf("%s: expected %q in stdout:\n%s", tc.oldName, tc.wantOut, stdout)
+			}
+			wantWarn := `frontend "` + tc.oldName + `" was renamed to "` + tc.newName + `" in wego 3.0`
+			if !strings.Contains(stderr, wantWarn) {
+				t.Errorf("%s: expected warning %q in stderr, got: %s", tc.oldName, wantWarn, stderr)
+			}
+		}
+	})
+
+	t.Run("renamed CLI flag --jsn-no-indent warns on stderr and emits compact JSON", func(t *testing.T) {
 		tmp := t.TempDir()
 		wegorc := filepath.Join(tmp, "wegorc")
 		fixture := writeCLIFixture(t, tmp)
-		_, stderr, code := runWegoCLI(t, wegorc, "--backend", "json", "--frontend", "ascii-art-table", "--cache-ttl", "0", "-l", fixture)
-		if code == 0 {
-			t.Fatal("expected non-zero exit for renamed frontend")
+		stdout, stderr, code := runWegoCLI(t, wegorc, "--backend", "json", "--frontend", "json", "--jsn-no-indent", "--cache-ttl", "0", "-l", fixture)
+		if code != 0 {
+			t.Fatalf("unexpected exit %d (stderr: %s)", code, stderr)
 		}
-		if !strings.Contains(stderr, `renamed to "aat" in wego 3.0`) {
-			t.Errorf("expected rename hint in stderr, got: %s", stderr)
+		if !strings.Contains(stderr, "flag --jsn-no-indent was renamed to --json-no-indent in wego 3.0") {
+			t.Errorf("expected flag rename warning in stderr, got: %s", stderr)
+		}
+		trimmed := strings.TrimSpace(stdout)
+		if strings.Contains(trimmed, "\n") {
+			t.Errorf("expected compact single-line JSON, got:\n%s", stdout)
+		}
+		var got iface.Data
+		if err := json.Unmarshal([]byte(trimmed), &got); err != nil {
+			t.Fatalf("expected valid JSON stdout, got error %v:\n%s", err, stdout)
+		}
+	})
+
+	t.Run("old 2.x wegorc auto-migrates in place and runs silently next time", func(t *testing.T) {
+		tmp := t.TempDir()
+		wegorc := filepath.Join(tmp, "wegorc")
+		fixture := writeCLIFixture(t, tmp)
+		oldCfg := "backend=json\nfrontend=markdown\njsn-no-indent=true\ncache-ttl=0\nlocation=" + fixture + "\n"
+		if err := os.WriteFile(wegorc, []byte(oldCfg), 0600); err != nil {
+			t.Fatal(err)
+		}
+
+		stdout, stderr, code := runWegoCLI(t, wegorc)
+		if code != 0 {
+			t.Fatalf("first run failed exit %d (stderr: %s)", code, stderr)
+		}
+		if !strings.Contains(stdout, "## Weather for CLI Test City") {
+			t.Errorf("expected markdown output, got:\n%s", stdout)
+		}
+		if !strings.Contains(stderr, "Note: migrated wego 3.0 config") {
+			t.Errorf("expected migration note in stderr, got: %s", stderr)
+		}
+		raw, err := os.ReadFile(wegorc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cfgText := string(raw)
+		if !strings.Contains(cfgText, "frontend=md\n") || !strings.Contains(cfgText, "json-no-indent=true\n") || strings.Contains(cfgText, "deprecated") {
+			t.Errorf("unexpected migrated wegorc:\n%s", cfgText)
+		}
+
+		stdout2, stderr2, code2 := runWegoCLI(t, wegorc)
+		if code2 != 0 || stderr2 != "" || !strings.Contains(stdout2, "## Weather for CLI Test City") {
+			t.Errorf("expected silent clean second run: code=%d stderr=%q stdout=%q", code2, stderr2, stdout2)
 		}
 	})
 
