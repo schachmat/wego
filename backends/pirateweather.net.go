@@ -7,6 +7,9 @@ import (
 	"io"
 	"log"
 	"math"
+	"net/http"
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/schachmat/wego/iface"
@@ -50,7 +53,8 @@ func (c *pirateweatherConfig) Fetch(location string, numdays int) (iface.Data, e
 
 	res := iface.Data{}
 	res.Location = displayName
-	reqURI := fmt.Sprintf("%s/%s/%s?extend=hourly&units=si", pirateweatherURI, c.apiKey, coords)
+	escapedCoords := url.PathEscape(coords)
+	reqURI := fmt.Sprintf("%s/%s/%s?extend=hourly&units=si", pirateweatherURI, c.apiKey, escapedCoords)
 	apiRes, err := httpClient.Get(reqURI)
 	if err != nil {
 		return iface.Data{}, fmt.Errorf("failed to fetch pirateweather data: %s", RedactAPIKey(err.Error(), c.apiKey))
@@ -63,10 +67,18 @@ func (c *pirateweatherConfig) Fetch(location string, numdays int) (iface.Data, e
 	}
 
 	if c.debug {
-		safeURI := fmt.Sprintf("%s/REDACTED/%s?extend=hourly&units=si", pirateweatherURI, coords)
+		safeURI := fmt.Sprintf("%s/REDACTED/%s?extend=hourly&units=si", pirateweatherURI, escapedCoords)
 		log.Println("pirateweather request:", safeURI)
 		log.Println("pirateweather status code:", apiRes.StatusCode)
 		log.Println("pirateweather response:", string(body))
+	}
+
+	if apiRes.StatusCode < http.StatusOK || apiRes.StatusCode >= http.StatusMultipleChoices {
+		snippet := strings.TrimSpace(string(body))
+		if len(snippet) > 512 {
+			snippet = snippet[:512] + "..."
+		}
+		return iface.Data{}, fmt.Errorf("pirateweather: unexpected response status: http status %d: %s", apiRes.StatusCode, RedactAPIKey(snippet, c.apiKey))
 	}
 
 	weatherData := &pirateweather{}

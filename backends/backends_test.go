@@ -523,7 +523,6 @@ func TestWeatherAPIParseCondAndDaily(t *testing.T) {
 	cur.Condition.Desc = "Sunny"
 	cur.WindspeedKmph = floatPtr(15)
 	cur.WinddirDegree = 90
-	cur.ChanceOfRainPercent = 10
 
 	gotCur, err := c.parseCurCond(cur)
 	if err != nil {
@@ -531,6 +530,9 @@ func TestWeatherAPIParseCondAndDaily(t *testing.T) {
 	}
 	if gotCur.Code != iface.CodeSunny || gotCur.WindspeedKmph == nil || *gotCur.WindspeedKmph != 15 {
 		t.Errorf("unexpected current cond: %+v", gotCur)
+	}
+	if gotCur.ChanceOfRainPercent != nil {
+		t.Errorf("expected nil ChanceOfRainPercent for current conditions, got %d", *gotCur.ChanceOfRainPercent)
 	}
 
 	var curNilWind currentCond

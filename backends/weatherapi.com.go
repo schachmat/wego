@@ -7,8 +7,10 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/schachmat/wego/iface"
@@ -24,8 +26,11 @@ type weatherApiAlert struct {
 
 type weatherApiResponse struct {
 	Location struct {
-		Name    string `json:"name"`
-		Country string `json:"country"`
+		Name    string   `json:"name"`
+		Country string   `json:"country"`
+		Lat     *float32 `json:"lat"`
+		Lon     *float32 `json:"lon"`
+		TzID    string   `json:"tz_id"`
 	} `json:"location"`
 	Current  currentCond `json:"current"`
 	Forecast struct {
@@ -37,20 +42,32 @@ type weatherApiResponse struct {
 }
 
 type currentCond struct {
-	TempC      float32 `json:"temp_c"`
-	FeelsLikeC float32 `json:"feelslike_c"`
-	Humidity   int     `json:"humidity"`
-	Condition  struct {
+	LastUpdatedEpoch int64   `json:"last_updated_epoch"`
+	TempC            float32 `json:"temp_c"`
+	FeelsLikeC       float32 `json:"feelslike_c"`
+	Humidity         int     `json:"humidity"`
+	Condition        struct {
 		Code int    `json:"code"`
 		Desc string `json:"text"`
 	} `json:"condition"`
-	WindspeedKmph       *float32 `json:"wind_kph"`
-	WinddirDegree       int      `json:"wind_degree"`
-	ChanceOfRainPercent int      `json:"chance_of_rain"`
+	WindspeedKmph *float32 `json:"wind_kph"`
+	WindGustKmph  *float32 `json:"gust_kph"`
+	WinddirDegree int      `json:"wind_degree"`
+	PrecipMM      *float32 `json:"precip_mm"`
+	VisKM         *float32 `json:"vis_km"`
+}
+
+type weatherApiAstro struct {
+	Sunrise  string `json:"sunrise"`
+	Sunset   string `json:"sunset"`
+	Moonrise string `json:"moonrise"`
+	Moonset  string `json:"moonset"`
 }
 
 type forecastBlock struct {
+	Date      string          `json:"date"`
 	DateEpoch int64           `json:"date_epoch"`
+	Astro     weatherApiAstro `json:"astro"`
 	Hour      []hourlyWeather `json:"hour"`
 }
 
@@ -64,8 +81,11 @@ type hourlyWeather struct {
 		Desc string `json:"text"`
 	} `json:"condition"`
 	WindspeedKmph       *float32 `json:"wind_kph"`
+	WindGustKmph        *float32 `json:"gust_kph"`
 	WinddirDegree       int      `json:"wind_degree"`
 	ChanceOfRainPercent int      `json:"chance_of_rain"`
+	PrecipMM            *float32 `json:"precip_mm"`
+	VisKM               *float32 `json:"vis_km"`
 }
 
 type weatherApiConfig struct {
@@ -162,6 +182,14 @@ func (c *weatherApiConfig) fetch(apiURL, safeURL string) (*weatherApiResponse, e
 		fmt.Printf("Response (%s):\n%s\n", safeURL, string(body))
 	}
 
+	if res.StatusCode < http.StatusOK || res.StatusCode >= http.StatusMultipleChoices {
+		snippet := strings.TrimSpace(string(body))
+		if len(snippet) > 512 {
+			snippet = snippet[:512] + "..."
+		}
+		return nil, fmt.Errorf("weatherapi: unexpected response status for %s: http status %d: %s", safeURL, res.StatusCode, RedactAPIKey(snippet, c.apiKey))
+	}
+
 	var resp weatherApiResponse
 	if err := json.Unmarshal(body, &resp); err != nil {
 		return nil, fmt.Errorf("unable to unmarshal response (%s): %w\nThe json body is: %s", safeURL, err, string(body))
@@ -170,7 +198,24 @@ func (c *weatherApiConfig) fetch(apiURL, safeURL string) (*weatherApiResponse, e
 	return &resp, nil
 }
 
+func parseWeatherAPIAstroTime(date time.Time, raw string) time.Time {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return time.Time{}
+	}
+	for _, layout := range []string{"03:04 PM", "3:04 PM"} {
+		if t, err := time.Parse(layout, s); err == nil {
+			return time.Date(date.Year(), date.Month(), date.Day(), t.Hour(), t.Minute(), 0, 0, date.Location())
+		}
+	}
+	return time.Time{}
+}
+
 func (c *weatherApiConfig) parseDaily(dataBlock []forecastBlock, numdays int) []iface.Day {
+	return c.parseDailyInLoc(dataBlock, numdays, time.Local)
+}
+
+func (c *weatherApiConfig) parseDailyInLoc(dataBlock []forecastBlock, numdays int, loc *time.Location) []iface.Day {
 	var ret []iface.Day
 
 	for i, day := range dataBlock {
@@ -178,9 +223,25 @@ func (c *weatherApiConfig) parseDaily(dataBlock []forecastBlock, numdays int) []
 			break
 		}
 		newDay := new(iface.Day)
-		newDay.Date = time.Unix(day.DateEpoch, 0)
+		baseDate := time.Unix(day.DateEpoch, 0).In(loc)
+		if day.Date != "" {
+			if parsed, err := time.ParseInLocation("2006-01-02", day.Date, loc); err == nil {
+				baseDate = parsed
+			}
+		}
+		if day.DateEpoch != 0 {
+			newDay.Date = time.Unix(day.DateEpoch, 0).In(loc)
+		} else {
+			newDay.Date = baseDate
+		}
+		newDay.Astronomy = iface.Astro{
+			Sunrise:  parseWeatherAPIAstroTime(baseDate, day.Astro.Sunrise),
+			Sunset:   parseWeatherAPIAstroTime(baseDate, day.Astro.Sunset),
+			Moonrise: parseWeatherAPIAstroTime(baseDate, day.Astro.Moonrise),
+			Moonset:  parseWeatherAPIAstroTime(baseDate, day.Astro.Moonset),
+		}
 		for _, hour := range day.Hour {
-			slot, err := c.parseCond(hour)
+			slot, err := c.parseCondInLoc(hour, loc)
 			if err != nil {
 				log.Println("Error parsing hourly weather condition:", err)
 				continue
@@ -193,7 +254,7 @@ func (c *weatherApiConfig) parseDaily(dataBlock []forecastBlock, numdays int) []
 	return ret
 }
 
-func (c *weatherApiConfig) parseCond(forecastInfo hourlyWeather) (iface.Cond, error) {
+func (c *weatherApiConfig) parseCondInLoc(forecastInfo hourlyWeather, loc *time.Location) (iface.Cond, error) {
 	var ret iface.Cond
 
 	ret.Code = iface.CodeUnknown
@@ -202,19 +263,32 @@ func (c *weatherApiConfig) parseCond(forecastInfo hourlyWeather) (iface.Cond, er
 	ret.TempC = &forecastInfo.TempC
 	ret.FeelsLikeC = &forecastInfo.FeelsLikeC
 	ret.WindspeedKmph = forecastInfo.WindspeedKmph
+	ret.WindGustKmph = forecastInfo.WindGustKmph
 	ret.WinddirDegree = &forecastInfo.WinddirDegree
 	ret.ChanceOfRainPercent = &forecastInfo.ChanceOfRainPercent
+	if forecastInfo.PrecipMM != nil {
+		p := *forecastInfo.PrecipMM / 1000
+		ret.PrecipM = &p
+	}
+	if forecastInfo.VisKM != nil {
+		v := *forecastInfo.VisKM * 1000
+		ret.VisibleDistM = &v
+	}
 
 	if val, ok := weatherApiCodemapping[forecastInfo.Condition.Code]; ok {
 		ret.Code = val
 	}
 
-	ret.Time = time.Unix(forecastInfo.TimeEpoch, 0)
+	ret.Time = time.Unix(forecastInfo.TimeEpoch, 0).In(loc)
 
 	return ret, nil
 }
 
 func (c *weatherApiConfig) parseCurCond(forecastInfo currentCond) (iface.Cond, error) {
+	return c.parseCurCondInLoc(forecastInfo, time.Local)
+}
+
+func (c *weatherApiConfig) parseCurCondInLoc(forecastInfo currentCond, loc *time.Location) (iface.Cond, error) {
 	var ret iface.Cond
 
 	ret.Code = iface.CodeUnknown
@@ -223,8 +297,19 @@ func (c *weatherApiConfig) parseCurCond(forecastInfo currentCond) (iface.Cond, e
 	ret.TempC = &forecastInfo.TempC
 	ret.FeelsLikeC = &forecastInfo.FeelsLikeC
 	ret.WindspeedKmph = forecastInfo.WindspeedKmph
+	ret.WindGustKmph = forecastInfo.WindGustKmph
 	ret.WinddirDegree = &forecastInfo.WinddirDegree
-	ret.ChanceOfRainPercent = &forecastInfo.ChanceOfRainPercent
+	if forecastInfo.LastUpdatedEpoch > 0 {
+		ret.Time = time.Unix(forecastInfo.LastUpdatedEpoch, 0).In(loc)
+	}
+	if forecastInfo.PrecipMM != nil {
+		p := *forecastInfo.PrecipMM / 1000
+		ret.PrecipM = &p
+	}
+	if forecastInfo.VisKM != nil {
+		v := *forecastInfo.VisKM * 1000
+		ret.VisibleDistM = &v
+	}
 
 	if val, ok := weatherApiCodemapping[forecastInfo.Condition.Code]; ok {
 		ret.Code = val
@@ -275,24 +360,35 @@ func (c *weatherApiConfig) Fetch(location string, numdays int) (iface.Data, erro
 	}
 	c.apiKey = apiKey
 
+	escapedLoc := url.QueryEscape(location)
+	escapedLang := url.QueryEscape(c.lang)
 	resp, err := c.fetch(
-		fmt.Sprintf(weatherApiURI, c.apiKey, location, strconv.Itoa(numdays), c.lang),
-		fmt.Sprintf(weatherApiURI, "REDACTED", location, strconv.Itoa(numdays), c.lang),
+		fmt.Sprintf(weatherApiURI, c.apiKey, escapedLoc, strconv.Itoa(numdays), escapedLang),
+		fmt.Sprintf(weatherApiURI, "REDACTED", escapedLoc, strconv.Itoa(numdays), escapedLang),
 	)
 	if err != nil {
 		return iface.Data{}, fmt.Errorf("failed to fetch weather data: %w", err)
 	}
-	ret.Current, err = c.parseCurCond(resp.Current)
+	loc := time.Local
+	if resp.Location.TzID != "" {
+		if l, err := time.LoadLocation(resp.Location.TzID); err == nil {
+			loc = l
+		}
+	}
+	ret.Current, err = c.parseCurCondInLoc(resp.Current, loc)
 	if err != nil {
 		return iface.Data{}, fmt.Errorf("failed to parse weather data: %w", err)
 	}
 	ret.Location = fmt.Sprintf("%s, %s", resp.Location.Name, resp.Location.Country)
+	if resp.Location.Lat != nil && resp.Location.Lon != nil {
+		ret.GeoLoc = &iface.LatLon{Latitude: *resp.Location.Lat, Longitude: *resp.Location.Lon}
+	}
 	ret.Alerts = parseWeatherAPIAlerts(resp.Alerts.Alert)
 
 	if numdays == 0 {
 		return ret, nil
 	}
-	ret.Forecast = c.parseDaily(resp.Forecast.List, numdays)
+	ret.Forecast = c.parseDailyInLoc(resp.Forecast.List, numdays, loc)
 
 	return ret, nil
 }
