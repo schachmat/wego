@@ -778,18 +778,31 @@ html.js .distro-panel + .distro-panel {
 }
 
 .repology-badge {
-  display: inline-block;
+  display: flex;
+  width: 100%;
   margin-top: 8px;
-  max-width: 100%;
-  background: #ffffff;
-  border-radius: 6px;
-  padding: 6px;
+  padding: 12px;
+  background: var(--bg-elevated);
   border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
+  overflow-x: auto;
+  transition: border-color 0.12s ease;
+}
+
+.repology-badge:hover {
+  border-color: var(--border-strong);
+  text-decoration: none;
+}
+
+.repology-badge picture {
+  display: block;
+  margin: 0 auto;
+  flex-shrink: 0;
 }
 
 .repology-badge img {
   display: block;
-  max-width: 100%;
   height: auto;
 }
 
