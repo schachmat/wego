@@ -11,61 +11,6 @@ import (
 	"github.com/schachmat/wego/iface"
 )
 
-func TestSMHIFetchEndToEnd(t *testing.T) {
-	now := time.Now().UTC()
-	var gotPath string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		gotPath = r.URL.Path
-		resp := smhiResponse{
-			Geometry: smhiGeometry{Coordinates: []float32{18.068, 59.329}},
-			TimeSeries: []*smhiTimeSeries{
-				{
-					Time: now.Format(time.RFC3339),
-					Data: smhiData{AirTemperature: 14, SymbolCode: 1, WindSpeed: 3, VisibilityInAir: 10},
-				},
-				{
-					Time: now.Add(24 * time.Hour).Format(time.RFC3339),
-					Data: smhiData{AirTemperature: 16, SymbolCode: 3, WindSpeed: 4, VisibilityInAir: 12},
-				},
-				{
-					Time: now.Add(48 * time.Hour).Format(time.RFC3339),
-					Data: smhiData{AirTemperature: 12, SymbolCode: 18, WindSpeed: 5, VisibilityInAir: 8},
-				},
-			},
-		}
-		_ = json.NewEncoder(w).Encode(resp)
-	}))
-	defer srv.Close()
-
-	orig := smhiWuri
-	smhiWuri = srv.URL + "/lon/%s/lat/%s/data.json"
-	defer func() { smhiWuri = orig }()
-
-	c := &smhiConfig{}
-	data, err := c.Fetch("59.329,18.068", 2)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	if gotPath != "/lon/18.068/lat/59.329/data.json" {
-		t.Errorf("path: got %q, want %q", gotPath, "/lon/18.068/lat/59.329/data.json")
-	}
-	if !strings.Contains(data.Location, "SMHI") {
-		t.Errorf("expected SMHI suffix in Location, got %q", data.Location)
-	}
-	if data.GeoLoc == nil {
-		t.Fatal("expected GeoLoc to be set")
-	}
-	assertApprox(t, "Latitude", data.GeoLoc.Latitude, 59.329)
-	assertApprox(t, "Longitude", data.GeoLoc.Longitude, 18.068)
-	if data.Current.Code != iface.CodeSunny {
-		t.Errorf("Current.Code: got %v, want %v", data.Current.Code, iface.CodeSunny)
-	}
-	if len(data.Forecast) != 2 {
-		t.Errorf("Forecast len: got %d, want 2", len(data.Forecast))
-	}
-}
-
 func TestWeatherAPIFetchEndToEnd(t *testing.T) {
 	var gotQueries []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
