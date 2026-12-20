@@ -29,6 +29,31 @@ const (
 	CodeVeryCloudy
 )
 
+// AllWeatherCodes returns every defined WeatherCode constant in declaration order.
+func AllWeatherCodes() []WeatherCode {
+	return []WeatherCode{
+		CodeUnknown,
+		CodeCloudy,
+		CodeFog,
+		CodeHeavyRain,
+		CodeHeavyShowers,
+		CodeHeavySnow,
+		CodeHeavySnowShowers,
+		CodeLightRain,
+		CodeLightShowers,
+		CodeLightSleet,
+		CodeLightSleetShowers,
+		CodeLightSnow,
+		CodeLightSnowShowers,
+		CodePartlyCloudy,
+		CodeSunny,
+		CodeThunderyHeavyRain,
+		CodeThunderyShowers,
+		CodeThunderySnowShowers,
+		CodeVeryCloudy,
+	}
+}
+
 type Cond struct {
 	// Time is the time, where this weather condition applies.
 	Time time.Time

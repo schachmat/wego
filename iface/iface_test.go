@@ -181,3 +181,20 @@ func TestBeaufortUnitSystems(t *testing.T) {
 		t.Errorf("UnitsImperialBft.Distance(1609.344) = (%v, %q)", v, u)
 	}
 }
+
+func TestAllWeatherCodes(t *testing.T) {
+	codes := AllWeatherCodes()
+	if len(codes) != 19 {
+		t.Fatalf("AllWeatherCodes() len = %d, want 19", len(codes))
+	}
+	seen := make(map[WeatherCode]bool, len(codes))
+	for _, c := range codes {
+		if seen[c] {
+			t.Errorf("duplicate WeatherCode %d", c)
+		}
+		seen[c] = true
+	}
+	if !seen[CodeUnknown] || !seen[CodeVeryCloudy] {
+		t.Errorf("expected CodeUnknown and CodeVeryCloudy in AllWeatherCodes()")
+	}
+}

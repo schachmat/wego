@@ -133,33 +133,11 @@ func TestDarkBackground(t *testing.T) {
 }
 
 func TestAllWeatherCodesSupported(t *testing.T) {
-	allCodes := []iface.WeatherCode{
-		iface.CodeUnknown,
-		iface.CodeCloudy,
-		iface.CodeFog,
-		iface.CodeHeavyRain,
-		iface.CodeHeavyShowers,
-		iface.CodeHeavySnow,
-		iface.CodeHeavySnowShowers,
-		iface.CodeLightRain,
-		iface.CodeLightShowers,
-		iface.CodeLightSleet,
-		iface.CodeLightSleetShowers,
-		iface.CodeLightSnow,
-		iface.CodeLightSnowShowers,
-		iface.CodePartlyCloudy,
-		iface.CodeSunny,
-		iface.CodeThunderyHeavyRain,
-		iface.CodeThunderyShowers,
-		iface.CodeThunderySnowShowers,
-		iface.CodeVeryCloudy,
-	}
-
 	aat := &aatConfig{unit: iface.UnitsMetric}
 	emoji := &emojiConfig{unit: iface.UnitsMetric}
 	md := &mdConfig{unit: iface.UnitsMetric}
 
-	for _, code := range allCodes {
+	for _, code := range iface.AllWeatherCodes() {
 		cond := iface.Cond{Code: code, Desc: "Test"}
 		if lines := aat.formatCond(make([]string, 5), cond, false); len(lines) != 5 {
 			t.Errorf("aatConfig.formatCond(code=%d): got %d lines, want 5", code, len(lines))
