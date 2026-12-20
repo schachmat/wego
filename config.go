@@ -33,6 +33,7 @@ var renamedConfigKeys30 = map[string]string{
 	"weather-api-key-file": "weatherapi-api-key-file",
 	"weather-api-lang":     "weatherapi-lang",
 	"weather-api-debug":    "weatherapi-debug",
+	"jsn-no-indent":        "json-no-indent",
 }
 
 // parseFlagsWithConfig loads persisted defaults from configPath, rewrites the

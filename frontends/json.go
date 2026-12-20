@@ -9,15 +9,15 @@ import (
 	"github.com/schachmat/wego/iface"
 )
 
-type jsnConfig struct {
+type jsonConfig struct {
 	noIndent bool
 }
 
-func (c *jsnConfig) Setup() {
-	flag.BoolVar(&c.noIndent, "jsn-no-indent", false, "json frontend: do not indent the output")
+func (c *jsonConfig) Setup() {
+	flag.BoolVar(&c.noIndent, "json-no-indent", false, "json frontend: do not indent the output")
 }
 
-func (c *jsnConfig) Render(w io.Writer, r iface.Data, unitSystem iface.UnitSystem) error {
+func (c *jsonConfig) Render(w io.Writer, r iface.Data, unitSystem iface.UnitSystem) error {
 	var b []byte
 	var err error
 	if c.noIndent {
@@ -36,5 +36,5 @@ func (c *jsnConfig) Render(w io.Writer, r iface.Data, unitSystem iface.UnitSyste
 }
 
 func init() {
-	iface.AllFrontends["json"] = &jsnConfig{}
+	iface.AllFrontends["json"] = &jsonConfig{}
 }
