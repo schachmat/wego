@@ -3,13 +3,11 @@ package frontends
 import (
 	"flag"
 	"fmt"
-	"log"
+	"io"
 	"math"
-	"os"
 	"strings"
 	"time"
 
-	colorable "github.com/mattn/go-colorable"
 	runewidth "github.com/mattn/go-runewidth"
 	"github.com/schachmat/wego/iface"
 )
@@ -122,7 +120,7 @@ func (c *mdConfig) formatRain(cond iface.Cond) string {
 	return ""
 }
 
-func (c *mdConfig) formatCond(cond iface.Cond, current bool) (contentStrings []string, icon string) {
+func (c *mdConfig) formatCond(cond iface.Cond, current bool) (contentStrings []string, icon string, err error) {
 	codes := map[iface.WeatherCode]string{
 		iface.CodeUnknown:             "✨",
 		iface.CodeCloudy:              "☁️",
@@ -148,7 +146,7 @@ func (c *mdConfig) formatCond(cond iface.Cond, current bool) (contentStrings []s
 	var ok bool
 	icon, ok = codes[cond.Code]
 	if !ok {
-		log.Fatalln("markdown-frontend: The following weather code has no icon:", cond.Code)
+		return nil, "", fmt.Errorf("markdown-frontend: unknown weather code %d", cond.Code)
 	}
 
 	desc := cond.Desc
@@ -164,7 +162,7 @@ func (c *mdConfig) formatCond(cond iface.Cond, current bool) (contentStrings []s
 	contentStrings[3] = c.formatVisibility(cond)
 	contentStrings[4] = c.formatRain(cond)
 
-	return contentStrings, icon
+	return contentStrings, icon, nil
 }
 
 func (c *mdConfig) formatGeo(coords *iface.LatLon) (ret string) {
@@ -185,7 +183,7 @@ func (c *mdConfig) formatGeo(coords *iface.LatLon) (ret string) {
 	return
 }
 
-func (c *mdConfig) printDay(day iface.Day) (ret []string) {
+func (c *mdConfig) printDay(day iface.Day) (ret []string, err error) {
 	desiredTimesOfDay := []time.Duration{
 		8 * time.Hour,
 		12 * time.Hour,
@@ -211,7 +209,10 @@ func (c *mdConfig) printDay(day iface.Day) (ret []string) {
 
 	for _, s := range cols {
 		// Get 5 unpadded content strings and the icon for the current column
-		contentStrings, icon := c.formatCond(s, false)
+		contentStrings, icon, err := c.formatCond(s, false)
+		if err != nil {
+			return nil, err
+		}
 
 		// Construct and pad each line for this column, then append to rows
 		rows[0] += mdCell(fmt.Sprintf(" %s ", contentStrings[0]), 25) + "|"
@@ -239,47 +240,52 @@ func (c *mdConfig) printDay(day iface.Day) (ret []string) {
 			strings.Repeat("-", 23),
 			strings.Repeat("-", 23)))
 	ret = append(header, rows...)
-	return ret
+	return ret, nil
 }
 
 func (c *mdConfig) Setup() {
 	flag.BoolVar(&c.coords, "md-coords", false, "md-frontend: Show geo coordinates")
 }
 
-func (c *mdConfig) Render(r iface.Data, unitSystem iface.UnitSystem) {
+func (c *mdConfig) Render(w io.Writer, r iface.Data, unitSystem iface.UnitSystem) error {
 	c.unit = unitSystem
 	tr := currentTranslations()
-	_, _ = fmt.Printf("## %s %s%s\n\n", tr.WeatherFor, r.Location, c.formatGeo(r.GeoLoc))
-	stdout := colorable.NewNonColorable(os.Stdout)
+	ew := newErrWriter(w, true)
+	ew.printf("## %s %s%s\n\n", tr.WeatherFor, r.Location, c.formatGeo(r.GeoLoc))
 
 	// Get unpadded content strings and icon for current conditions
-	contentStrings, icon := c.formatCond(r.Current, true)
+	contentStrings, icon, err := c.formatCond(r.Current, true)
+	if err != nil {
+		return err
+	}
 
 	// Print current conditions with icons and leading space
-	_, _ = fmt.Fprintln(stdout, " "+mdPad(contentStrings[0], 25))                             // Description
-	_, _ = fmt.Fprintln(stdout, " "+mdPad(fmt.Sprintf("%s %s", icon, contentStrings[1]), 25)) // Temp
-	_, _ = fmt.Fprintln(stdout, " "+mdPad(fmt.Sprintf("🌬️ %s", contentStrings[2]), 25))       // Wind
-	_, _ = fmt.Fprintln(stdout, " "+mdPad(fmt.Sprintf("👁️ %s", contentStrings[3]), 25))       // Visibility
-	_, _ = fmt.Fprintln(stdout, " "+mdPad(fmt.Sprintf("💧 %s", contentStrings[4]), 25))        // Rain
+	ew.println(" " + mdPad(contentStrings[0], 25))                             // Description
+	ew.println(" " + mdPad(fmt.Sprintf("%s %s", icon, contentStrings[1]), 25)) // Temp
+	ew.println(" " + mdPad(fmt.Sprintf("🌬️ %s", contentStrings[2]), 25))       // Wind
+	ew.println(" " + mdPad(fmt.Sprintf("👁️ %s", contentStrings[3]), 25))       // Visibility
+	ew.println(" " + mdPad(fmt.Sprintf("💧 %s", contentStrings[4]), 25))        // Rain
 
 	if len(r.Alerts) > 0 {
-		_, _ = fmt.Fprintln(stdout)
+		ew.println()
 		for _, a := range r.Alerts {
-			_, _ = fmt.Fprintln(stdout, formatAlertMarkdown(a))
+			ew.println(formatAlertMarkdown(a))
 		}
 	}
 
 	if len(r.Forecast) == 0 {
-		return
-	}
-	if r.Forecast == nil {
-		log.Fatal("No detailed weather forecast available.")
+		return ew.Err()
 	}
 	for _, d := range r.Forecast {
-		for _, val := range c.printDay(d) {
-			_, _ = fmt.Fprintln(stdout, val)
+		lines, err := c.printDay(d)
+		if err != nil {
+			return err
+		}
+		for _, val := range lines {
+			ew.println(val)
 		}
 	}
+	return ew.Err()
 }
 
 func init() {

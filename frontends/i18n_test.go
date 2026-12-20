@@ -124,7 +124,7 @@ func TestI18nFrontendsRenderAndBorders(t *testing.T) {
 				{"aat compact 4-col", true, 140, 73},
 			} {
 				withTerminalWidth(t, mode.termWidth, true)
-				out := captureStdout(t, func() { (&aatConfig{compact: mode.compact}).Render(data, iface.UnitsMetric) })
+				out := renderToString(t, &aatConfig{compact: mode.compact}, data, iface.UnitsMetric)
 				if !strings.Contains(out, tc.wantHeader) || !strings.Contains(out, tc.wantSlot) || !strings.Contains(out, tc.wantRise) {
 					t.Errorf("%s (%s): missing expected strings (%q, %q, %q):\n%s", mode.name, tc.lang, tc.wantHeader, tc.wantSlot, tc.wantRise, out)
 				}
@@ -147,7 +147,7 @@ func TestI18nFrontendsRenderAndBorders(t *testing.T) {
 				{"emoji 1-col", 20, 17},
 			} {
 				withTerminalWidth(t, mode.termWidth, true)
-				emojiOut := captureStdout(t, func() { (&emojiConfig{}).Render(data, iface.UnitsMetric) })
+				emojiOut := renderToString(t, &emojiConfig{}, data, iface.UnitsMetric)
 				if !strings.Contains(emojiOut, tc.wantHeader) || !strings.Contains(emojiOut, tc.wantSlot) {
 					t.Errorf("%s (%s): missing translated text:\n%s", mode.name, tc.lang, emojiOut)
 				}
@@ -160,7 +160,7 @@ func TestI18nFrontendsRenderAndBorders(t *testing.T) {
 				}
 			}
 
-			mdOut := captureStdout(t, func() { (&mdConfig{}).Render(data, iface.UnitsMetric) })
+			mdOut := renderToString(t, &mdConfig{}, data, iface.UnitsMetric)
 			if !strings.Contains(mdOut, tc.wantHeader) || !strings.Contains(mdOut, tc.wantSlot) || !strings.Contains(mdOut, tc.wantRise) {
 				t.Errorf("markdown (%s): missing translated strings:\n%s", tc.lang, mdOut)
 			}

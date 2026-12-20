@@ -2,12 +2,10 @@ package frontends
 
 import (
 	"fmt"
-	"log"
+	"io"
 	"math"
-	"os"
 	"time"
 
-	colorable "github.com/mattn/go-colorable"
 	runewidth "github.com/mattn/go-runewidth"
 	"github.com/schachmat/wego/iface"
 )
@@ -73,7 +71,7 @@ func (c *emojiConfig) formatTemp(cond iface.Cond) string {
 	return aatPad(fmt.Sprintf("%s %s", color(t), u), 12)
 }
 
-func (c *emojiConfig) formatCond(cur []string, cond iface.Cond, current bool) (ret []string) {
+func (c *emojiConfig) formatCond(cur []string, cond iface.Cond, current bool) (ret []string, err error) {
 	codes := map[iface.WeatherCode]string{
 		iface.CodeUnknown:             "✨",
 		iface.CodeCloudy:              "☁️",
@@ -98,7 +96,7 @@ func (c *emojiConfig) formatCond(cur []string, cond iface.Cond, current bool) (r
 
 	icon, ok := codes[cond.Code]
 	if !ok {
-		log.Fatalln("emoji-frontend: The following weather code has no icon:", cond.Code)
+		return nil, fmt.Errorf("emoji-frontend: unknown weather code %d", cond.Code)
 	}
 	if runewidth.StringWidth(icon) == 1 {
 		icon += " "
@@ -111,10 +109,11 @@ func (c *emojiConfig) formatCond(cur []string, cond iface.Cond, current bool) (r
 
 	ret = append(ret, fmt.Sprintf("%v %v %v", cur[0], "", desc))
 	ret = append(ret, fmt.Sprintf("%v%v %v", cur[1], icon, c.formatTemp(cond)))
-	return
+	return ret, nil
 }
 
-func (c *emojiConfig) printAstro(astro iface.Astro) {
+func (c *emojiConfig) printAstro(w io.Writer, astro iface.Astro) error {
+	ew := &errWriter{w: w}
 	tr := currentTranslations()
 	// print sun astronomy data if present
 	if !astro.Sunrise.IsZero() && !astro.Sunset.IsZero() && !astro.Sunrise.Equal(astro.Sunset) {
@@ -122,37 +121,40 @@ func (c *emojiConfig) printAstro(astro iface.Astro) {
 		noon := astro.Sunrise.Add(astro.Sunset.Sub(astro.Sunrise) / 2)
 
 		// the actual print statement
-		fmt.Printf("🌞 %s↗ %s %s↑ %s %s↘ %s\n", tr.Rise, astro.Sunrise.Format(time.Kitchen), tr.SolarNoon, noon.Format(time.Kitchen), tr.Set, astro.Sunset.Format(time.Kitchen))
+		ew.printf("🌞 %s↗ %s %s↑ %s %s↘ %s\n", tr.Rise, astro.Sunrise.Format(time.Kitchen), tr.SolarNoon, noon.Format(time.Kitchen), tr.Set, astro.Sunset.Format(time.Kitchen))
 	}
 	// print moon astronomy data if present
 	if !astro.Moonrise.IsZero() && !astro.Moonset.IsZero() && !astro.Moonrise.Equal(astro.Moonset) {
-		fmt.Printf("🌚 %s↗ %s %s↘ %s\n", tr.Rise, astro.Moonrise.Format(time.Kitchen), tr.Set, astro.Moonset.Format(time.Kitchen))
+		ew.printf("🌚 %s↗ %s %s↘ %s\n", tr.Rise, astro.Moonrise.Format(time.Kitchen), tr.Set, astro.Moonset.Format(time.Kitchen))
 	}
+	return ew.err
 }
 
-func (c *emojiConfig) renderRow(rowSlots []iface.Cond) []string {
+func (c *emojiConfig) renderRow(rowSlots []iface.Cond) ([]string, error) {
 	rows := make([]string, 2)
 	for i := range rows {
 		rows[i] = "│"
 	}
 	for _, s := range rowSlots {
-		rows = c.formatCond(rows, s, false)
+		var err error
+		rows, err = c.formatCond(rows, s, false)
+		if err != nil {
+			return nil, err
+		}
 		for i := range rows {
 			rows[i] += "│"
 		}
 	}
-	return rows
+	return rows, nil
 }
 
-func (c *emojiConfig) printDay(day iface.Day) (ret []string) {
+func (c *emojiConfig) printDay(day iface.Day) (ret []string, err error) {
 	desiredTimesOfDay := []time.Duration{
 		8 * time.Hour,
 		12 * time.Hour,
 		19 * time.Hour,
 		23 * time.Hour,
 	}
-
-	c.printAstro(day.Astronomy)
 
 	// save our selected elements from day.Slots in this array
 	cols := make([]iface.Cond, len(desiredTimesOfDay))
@@ -175,27 +177,39 @@ func (c *emojiConfig) printDay(day iface.Day) (ret []string) {
 	dateFmt := "┤" + centerText(dayName, 7) + "├"
 	switch perRow {
 	case 4:
+		row, err := c.renderRow(cols)
+		if err != nil {
+			return nil, err
+		}
 		ret = append([]string{
 			"                            ┌───────┐ ",
 			"┌───────────────┬───────────" + dateFmt + "───────────┬───────────────┐",
 			"│" + centerText(tr.Morning, 15) + "│" + centerText(tr.Noon, 11) + "└───┬───┘" + centerText(tr.Evening, 11) + "│" + centerText(tr.Night, 15) + "│",
 			"├───────────────┼───────────────┼───────────────┼───────────────┤"},
-			c.renderRow(cols)...)
+			row...)
 		ret = append(ret,
 			"└───────────────┴───────────────┴───────────────┴───────────────┘",
 			" ")
 	case 2:
+		row1, err := c.renderRow(cols[0:2])
+		if err != nil {
+			return nil, err
+		}
+		row2, err := c.renderRow(cols[2:4])
+		if err != nil {
+			return nil, err
+		}
 		ret = append([]string{
 			"            ┌───────┐",
 			"┌───────────" + dateFmt + "───────────┐",
 			"│" + centerText(tr.Morning, 11) + "└───┬───┘" + centerText(tr.Noon, 11) + "│",
 			"├───────────────┼───────────────┤"},
-			c.renderRow(cols[0:2])...)
+			row1...)
 		ret = append(ret,
 			"├───────────────┼───────────────┤",
 			"│"+centerText(tr.Evening, 15)+"│"+centerText(tr.Night, 15)+"│",
 			"├───────────────┼───────────────┤")
-		ret = append(ret, c.renderRow(cols[2:4])...)
+		ret = append(ret, row2...)
 		ret = append(ret,
 			"└───────────────┴───────────────┘",
 			" ")
@@ -211,56 +225,68 @@ func (c *emojiConfig) printDay(day iface.Day) (ret []string) {
 			"│" + centerText(dayName, 15) + "│",
 		}
 		for i, h := range headers {
+			row, err := c.renderRow(cols[i : i+1])
+			if err != nil {
+				return nil, err
+			}
 			ret = append(ret,
 				"├───────────────┤",
 				h,
 				"├───────────────┤")
-			ret = append(ret, c.renderRow(cols[i:i+1])...)
+			ret = append(ret, row...)
 		}
 		ret = append(ret,
 			"└───────────────┘",
 			" ")
 	}
-	return ret
+	return ret, nil
 }
 
 func (c *emojiConfig) Setup() {
 }
 
-func (c *emojiConfig) Render(r iface.Data, unitSystem iface.UnitSystem) {
+func (c *emojiConfig) Render(w io.Writer, r iface.Data, unitSystem iface.UnitSystem) error {
 	c.unit = unitSystem
 
 	tr := currentTranslations()
-	fmt.Printf("%s %s\n\n", tr.WeatherFor, r.Location)
-	stdout := colorable.NewColorableStdout()
-	if isMonochrome() {
-		stdout = colorable.NewNonColorable(os.Stdout)
-	}
+	ew := newErrWriter(w, isMonochrome())
+	ew.printf("%s %s\n\n", tr.WeatherFor, r.Location)
 
-	out := c.formatCond(make([]string, 5), r.Current, true)
+	out, err := c.formatCond(make([]string, 2), r.Current, true)
+	if err != nil {
+		return err
+	}
 	for _, val := range out {
-		_, _ = fmt.Fprintln(stdout, val)
+		ew.println(val)
 	}
 
 	if len(r.Alerts) > 0 {
-		_, _ = fmt.Fprintln(stdout)
+		ew.println()
 		for _, a := range r.Alerts {
-			_, _ = fmt.Fprintln(stdout, formatAlertLine(a, !isMonochrome()))
+			ew.println(formatAlertLine(a, !isMonochrome()))
 		}
 	}
 
 	if len(r.Forecast) == 0 {
-		return
+		return ew.Err()
 	}
-	if r.Forecast == nil {
-		log.Fatal("No detailed weather forecast available.")
-	}
-	fmt.Printf("\n")
+	ew.println()
 	for _, d := range r.Forecast {
-		for _, val := range c.printDay(d) {
-			_, _ = fmt.Fprintln(stdout, val)
+		if ew.Err() != nil {
+			return ew.Err()
+		}
+		if err := c.printAstro(ew.w, d.Astronomy); err != nil {
+			return err
+		}
+		lines, err := c.printDay(d)
+		if err != nil {
+			return err
+		}
+		for _, val := range lines {
+			ew.println(val)
 		}
 	}
+	return ew.Err()
 }
 
 func init() {

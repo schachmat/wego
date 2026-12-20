@@ -83,7 +83,7 @@ func TestGoldenFrontends(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			monochrome = tc.mono
-			got := captureStdout(t, func() { tc.fe.Render(data, tc.unit) })
+			got := renderToString(t, tc.fe, data, tc.unit)
 			goldenPath := filepath.Join(goldenDir, tc.name+".txt")
 			if *updateGolden {
 				if err := os.WriteFile(goldenPath, []byte(got), 0644); err != nil {

@@ -3,8 +3,8 @@ package frontends
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"flag"
-	"io"
 	"os"
 	"regexp"
 	"strings"
@@ -30,32 +30,19 @@ func unsetEnv(t *testing.T, key string) {
 	})
 }
 
-func captureStdout(t *testing.T, fn func()) string {
+func renderToString(t *testing.T, fe iface.Frontend, data iface.Data, unit iface.UnitSystem) string {
 	t.Helper()
-	origStdout := os.Stdout
-	r, w, err := os.Pipe()
-	if err != nil {
-		t.Fatalf("failed to create pipe: %v", err)
-	}
-	os.Stdout = w
-	defer func() {
-		os.Stdout = origStdout
-	}()
-
 	var buf bytes.Buffer
-	done := make(chan struct{})
-	go func() {
-		_, _ = io.Copy(&buf, r)
-		close(done)
-	}()
-
-	fn()
-
-	_ = w.Close()
-	os.Stdout = origStdout
-	<-done
-	_ = r.Close()
+	if err := fe.Render(&buf, data, unit); err != nil {
+		t.Fatalf("Render failed: %v", err)
+	}
 	return buf.String()
+}
+
+type failingWriter struct{}
+
+func (failingWriter) Write([]byte) (int, error) {
+	return 0, errors.New("write failed")
 }
 
 func floatPtr(v float32) *float32 { return &v }
@@ -139,14 +126,14 @@ func TestAllWeatherCodesSupported(t *testing.T) {
 
 	for _, code := range iface.AllWeatherCodes() {
 		cond := iface.Cond{Code: code, Desc: "Test"}
-		if lines := aat.formatCond(make([]string, 5), cond, false); len(lines) != 5 {
-			t.Errorf("aatConfig.formatCond(code=%d): got %d lines, want 5", code, len(lines))
+		if lines, err := aat.formatCond(make([]string, 5), cond, false); err != nil || len(lines) != 5 {
+			t.Errorf("aatConfig.formatCond(code=%d): got %d lines err=%v, want 5", code, len(lines), err)
 		}
-		if lines := emoji.formatCond(make([]string, 2), cond, false); len(lines) != 2 {
-			t.Errorf("emojiConfig.formatCond(code=%d): got %d lines, want 2", code, len(lines))
+		if lines, err := emoji.formatCond(make([]string, 2), cond, false); err != nil || len(lines) != 2 {
+			t.Errorf("emojiConfig.formatCond(code=%d): got %d lines err=%v, want 2", code, len(lines), err)
 		}
-		if content, icon := md.formatCond(cond, false); len(content) != 5 || icon == "" {
-			t.Errorf("mdConfig.formatCond(code=%d): got %d lines, icon=%q", code, len(content), icon)
+		if content, icon, err := md.formatCond(cond, false); err != nil || len(content) != 5 || icon == "" {
+			t.Errorf("mdConfig.formatCond(code=%d): got %d lines icon=%q err=%v", code, len(content), icon, err)
 		}
 	}
 }
@@ -448,7 +435,7 @@ func TestFrontendsRender(t *testing.T) {
 		monochrome = false
 		unsetEnv(t, "NO_COLOR")
 		c := &aatConfig{coords: true}
-		out := captureStdout(t, func() { c.Render(data, iface.UnitsMetric) })
+		out := renderToString(t, c, data, iface.UnitsMetric)
 		if !strings.Contains(out, "Weather for Berlin, DE (52.5°N 13.4°E)") {
 			t.Errorf("missing header with coords:\n%s", out)
 		}
@@ -461,7 +448,7 @@ func TestFrontendsRender(t *testing.T) {
 		monochrome = false
 		unsetEnv(t, "NO_COLOR")
 		c := &aatConfig{compact: true}
-		out := captureStdout(t, func() { c.Render(data, iface.UnitsMetric) })
+		out := renderToString(t, c, data, iface.UnitsMetric)
 		if !strings.Contains(out, "Mon 15. Jun") || !strings.Contains(out, "Morning") {
 			t.Errorf("missing compact forecast output:\n%s", out)
 		}
@@ -471,7 +458,7 @@ func TestFrontendsRender(t *testing.T) {
 		monochrome = false
 		t.Setenv("NO_COLOR", "1")
 		c := &aatConfig{}
-		out := captureStdout(t, func() { c.Render(data, iface.UnitsMetric) })
+		out := renderToString(t, c, data, iface.UnitsMetric)
 		if strings.Contains(out, "\033[") {
 			t.Errorf("expected no ANSI escape sequences under NO_COLOR, got:\n%q", out)
 		}
@@ -483,7 +470,7 @@ func TestFrontendsRender(t *testing.T) {
 		empty := data
 		empty.Forecast = nil
 		c := &aatConfig{}
-		out := captureStdout(t, func() { c.Render(empty, iface.UnitsMetric) })
+		out := renderToString(t, c, empty, iface.UnitsMetric)
 		if strings.Contains(out, "Morning") {
 			t.Errorf("did not expect forecast table when Forecast is nil:\n%s", out)
 		}
@@ -493,7 +480,7 @@ func TestFrontendsRender(t *testing.T) {
 		monochrome = false
 		unsetEnv(t, "NO_COLOR")
 		c := &emojiConfig{}
-		out := captureStdout(t, func() { c.Render(data, iface.UnitsMetric) })
+		out := renderToString(t, c, data, iface.UnitsMetric)
 		if !strings.Contains(out, "Weather for Berlin, DE") {
 			t.Errorf("missing header:\n%s", out)
 		}
@@ -517,7 +504,7 @@ func TestFrontendsRender(t *testing.T) {
 		empty := data
 		empty.Forecast = nil
 		c := &emojiConfig{}
-		out := captureStdout(t, func() { c.Render(empty, iface.UnitsMetric) })
+		out := renderToString(t, c, empty, iface.UnitsMetric)
 		if strings.Contains(out, "Morning") {
 			t.Errorf("did not expect forecast table when Forecast is nil:\n%s", out)
 		}
@@ -525,7 +512,7 @@ func TestFrontendsRender(t *testing.T) {
 
 	t.Run("markdown with coords", func(t *testing.T) {
 		c := &mdConfig{coords: true}
-		out := captureStdout(t, func() { c.Render(data, iface.UnitsMetric) })
+		out := renderToString(t, c, data, iface.UnitsMetric)
 		if !strings.Contains(out, "## Weather for Berlin, DE (52.5°N 13.4°E)") {
 			t.Errorf("missing markdown header with coords:\n%s", out)
 		}
@@ -538,14 +525,14 @@ func TestFrontendsRender(t *testing.T) {
 		empty := data
 		empty.Forecast = nil
 		c := &mdConfig{}
-		out := captureStdout(t, func() { c.Render(empty, iface.UnitsMetric) })
+		out := renderToString(t, c, empty, iface.UnitsMetric)
 		if strings.Contains(out, "### Forecast for") {
 			t.Errorf("did not expect forecast section when Forecast is nil:\n%s", out)
 		}
 	})
 
 	t.Run("json indented and compact round-trip", func(t *testing.T) {
-		indented := captureStdout(t, func() { (&jsnConfig{noIndent: false}).Render(data, iface.UnitsMetric) })
+		indented := renderToString(t, &jsnConfig{noIndent: false}, data, iface.UnitsMetric)
 		if !strings.HasSuffix(indented, "\n") {
 			t.Errorf("expected trailing newline in indented json output")
 		}
@@ -560,7 +547,7 @@ func TestFrontendsRender(t *testing.T) {
 			t.Errorf("round-trip mismatch: got %+v", roundTrip1)
 		}
 
-		compact := captureStdout(t, func() { (&jsnConfig{noIndent: true}).Render(data, iface.UnitsMetric) })
+		compact := renderToString(t, &jsnConfig{noIndent: true}, data, iface.UnitsMetric)
 		if !strings.HasSuffix(compact, "\n") {
 			t.Errorf("expected trailing newline in compact json output")
 		}
@@ -609,7 +596,11 @@ func TestEmojiPrintDayZeroTimeSlot(t *testing.T) {
 	}
 
 	c := &emojiConfig{unit: iface.UnitsMetric}
-	out := strings.Join(c.printDay(d), "\n")
+	lines, err := c.printDay(d)
+	if err != nil {
+		t.Fatalf("printDay failed: %v", err)
+	}
+	out := strings.Join(lines, "\n")
 	if !strings.Contains(out, "MidnightSun") {
 		t.Errorf("expected 00:00 UTC slot to be selected when cols are zero-valued:\n%s", out)
 	}
@@ -662,22 +653,27 @@ func TestEmojiPrintAstroZeroChecks(t *testing.T) {
 	}
 	for _, tc := range empties {
 		t.Run(tc.name, func(t *testing.T) {
-			out := captureStdout(t, func() { c.printAstro(tc.astro) })
-			if out != "" {
-				t.Errorf("expected empty output for %s, got %q", tc.name, out)
+			var buf bytes.Buffer
+			if err := c.printAstro(&buf, tc.astro); err != nil {
+				t.Fatalf("printAstro failed: %v", err)
+			}
+			if buf.Len() != 0 {
+				t.Errorf("expected empty output for %s, got %q", tc.name, buf.String())
 			}
 		})
 	}
 
 	t.Run("valid sun and moon", func(t *testing.T) {
-		out := captureStdout(t, func() {
-			c.printAstro(iface.Astro{
-				Sunrise:  t1,
-				Sunset:   t2,
-				Moonrise: day.Add(22 * time.Hour),
-				Moonset:  day.Add(6 * time.Hour),
-			})
-		})
+		var buf bytes.Buffer
+		if err := c.printAstro(&buf, iface.Astro{
+			Sunrise:  t1,
+			Sunset:   t2,
+			Moonrise: day.Add(22 * time.Hour),
+			Moonset:  day.Add(6 * time.Hour),
+		}); err != nil {
+			t.Fatalf("printAstro failed: %v", err)
+		}
+		out := buf.String()
 		if !strings.Contains(out, "1:00PM") {
 			t.Errorf("expected solar noon 1:00PM in output, got %q", out)
 		}
@@ -700,7 +696,10 @@ func TestMarkdownEscapesPipeInTableCells(t *testing.T) {
 	}
 
 	md := &mdConfig{unit: iface.UnitsMetric}
-	lines := md.printDay(d)
+	lines, err := md.printDay(d)
+	if err != nil {
+		t.Fatalf("printDay failed: %v", err)
+	}
 	foundEscaped := false
 	for _, line := range lines {
 		if !strings.HasPrefix(line, "|") {
@@ -741,12 +740,110 @@ func TestSlotSelectionUsesLocalTimeOfDay(t *testing.T) {
 	wantOrder := []string{"SLOT_MORN", "SLOT_NOON", "SLOT_EVEN", "SLOT_NITE"}
 	withTerminalWidth(t, 140, true)
 
-	aatOut := stripANSI(strings.Join((&aatConfig{unit: iface.UnitsMetric}).printDay(d), "\n"))
+	aatLines, err := (&aatConfig{unit: iface.UnitsMetric}).printDay(d)
+	if err != nil {
+		t.Fatalf("aat printDay failed: %v", err)
+	}
+	aatOut := stripANSI(strings.Join(aatLines, "\n"))
 	assertInOrder(t, aatOut, wantOrder)
 
-	emojiOut := stripANSI(strings.Join((&emojiConfig{unit: iface.UnitsMetric}).printDay(d), "\n"))
+	emojiLines, err := (&emojiConfig{unit: iface.UnitsMetric}).printDay(d)
+	if err != nil {
+		t.Fatalf("emoji printDay failed: %v", err)
+	}
+	emojiOut := stripANSI(strings.Join(emojiLines, "\n"))
 	assertInOrder(t, emojiOut, wantOrder)
 
-	mdOut := strings.Join((&mdConfig{unit: iface.UnitsMetric}).printDay(d), "\n")
+	mdLines, err := (&mdConfig{unit: iface.UnitsMetric}).printDay(d)
+	if err != nil {
+		t.Fatalf("md printDay failed: %v", err)
+	}
+	mdOut := strings.Join(mdLines, "\n")
 	assertInOrder(t, mdOut, wantOrder)
+}
+
+func TestFrontendsRenderErrors(t *testing.T) {
+	badCode := iface.WeatherCode(999)
+	badCurrent := sampleWeatherData()
+	badCurrent.Current.Code = badCode
+
+	badForecast := sampleWeatherData()
+	badForecast.Forecast[0].Slots[1].Code = badCode
+
+	for _, tc := range []struct {
+		name string
+		fe   iface.Frontend
+	}{
+		{"aat", &aatConfig{}},
+		{"emoji", &emojiConfig{}},
+		{"md", &mdConfig{}},
+	} {
+		var buf bytes.Buffer
+		if err := tc.fe.Render(&buf, badCurrent, iface.UnitsMetric); err == nil {
+			t.Errorf("%s: expected error for unknown current WeatherCode", tc.name)
+		}
+		buf.Reset()
+		if err := tc.fe.Render(&buf, badForecast, iface.UnitsMetric); err == nil {
+			t.Errorf("%s: expected error for unknown forecast WeatherCode", tc.name)
+		}
+	}
+
+	// Verify 2-col and 1-col forecast error propagation on aat and emoji.
+	for _, w := range []int{70, 40} {
+		withTerminalWidth(t, w, true)
+		var buf bytes.Buffer
+		if err := (&aatConfig{}).Render(&buf, badForecast, iface.UnitsMetric); err == nil {
+			t.Errorf("aat width=%d: expected error for unknown forecast WeatherCode", w)
+		}
+		buf.Reset()
+		if err := (&emojiConfig{}).Render(&buf, badForecast, iface.UnitsMetric); err == nil {
+			t.Errorf("emoji width=%d: expected error for unknown forecast WeatherCode", w)
+		}
+	}
+	withTerminalWidth(t, 70, true)
+	var cbuf bytes.Buffer
+	if err := (&aatConfig{compact: true}).Render(&cbuf, badForecast, iface.UnitsMetric); err != nil {
+		t.Errorf("aat compact skips icons and should not fail on unknown WeatherCode, got %v", err)
+	}
+
+	data := sampleWeatherData()
+	for _, tc := range []struct {
+		name string
+		fe   iface.Frontend
+	}{
+		{"aat", &aatConfig{}},
+		{"emoji", &emojiConfig{}},
+		{"md", &mdConfig{}},
+		{"json", &jsnConfig{}},
+	} {
+		if err := tc.fe.Render(failingWriter{}, data, iface.UnitsMetric); err == nil {
+			t.Errorf("%s: expected write error from failingWriter", tc.name)
+		}
+	}
+
+	// Also exercise renderWriter branches and errWriter short-circuiting.
+	var buf bytes.Buffer
+	if w := renderWriter(&buf, false); w != &buf {
+		t.Errorf("expected plain buffer writer when stripColor=false")
+	}
+	if w := renderWriter(&buf, true); w == &buf {
+		t.Errorf("expected non-colorable wrapper when stripColor=true")
+	}
+	if w := renderWriter(os.Stdout, false); w == nil {
+		t.Error("expected non-nil colorable writer for *os.File")
+	}
+
+	ew := newErrWriter(failingWriter{}, true)
+	ew.printf("hello")
+	ew.printf("again")
+	ew.println("world")
+	if ew.Err() == nil {
+		t.Error("expected errWriter to retain error through NewNonColorable")
+	}
+	// Trigger direct errWriter error path too (e.g. non-stripped writer).
+	ew2 := newErrWriter(failingWriter{}, false)
+	ew2.printf("fail")
+	if ew2.Err() == nil {
+		t.Error("expected direct errWriter to retain error")
+	}
 }

@@ -31,7 +31,8 @@ type jsnConfig struct {
 func (c *jsnConfig) Setup() {
 }
 
-func (c *jsnConfig) Render(r iface.Data, unitSystem iface.UnitSystem) {
+func (c *jsnConfig) Render(w io.Writer, r iface.Data, unitSystem iface.UnitSystem) error {
+	return nil
 }
 
 func init() {
@@ -49,11 +50,11 @@ type Backend interface {
 
 type Frontend interface {
 	Setup()
-	Render(weather Data, unitSystem UnitSystem)
+	Render(w io.Writer, weather Data, unitSystem UnitSystem) error
 }
 ```
 
-A frontend has to implement `Setup()` and `Render(weather Data, unitSystem UnitSystem)`, and register itself in `init()` via `iface.AllFrontends["<name>"]` to be usable.
+A frontend has to implement `Setup()` and `Render(w io.Writer, weather Data, unitSystem UnitSystem) error`, and register itself in `init()` via `iface.AllFrontends["<name>"]` to be usable.
 
 ## Setup()
 
@@ -78,7 +79,7 @@ In this function it is our job to render the data we get in `r`. We ignore the `
 We fill the function with our json marshalling:
 
 ```go
-func (c *jsnConfig) Render(r iface.Data, unitSystem iface.UnitSystem) {
+func (c *jsnConfig) Render(w io.Writer, r iface.Data, unitSystem iface.UnitSystem) error {
 	var b []byte
 	var err error
 	if c.noIndent {
@@ -87,16 +88,17 @@ func (c *jsnConfig) Render(r iface.Data, unitSystem iface.UnitSystem) {
 		b, err = json.MarshalIndent(r, "", "\t")
 	}
 	if err != nil {
-		_, _ = fmt.Fprintf(os.Stderr, "json frontend: %v\n", err)
-		return
+		return fmt.Errorf("json frontend: %w", err)
 	}
-	if _, err := os.Stdout.Write(b); err != nil {
-		_, _ = fmt.Fprintf(os.Stderr, "json frontend: %v\n", err)
+	b = append(b, '\n')
+	if _, err := w.Write(b); err != nil {
+		return fmt.Errorf("json frontend: %w", err)
 	}
+	return nil
 }
 ```
 
-Do not call `log.Fatal` or `os.Exit` from plugins. Backends **must** return errors from `Fetch` (wrapped with `%w`), and frontends should report errors gracefully to `os.Stderr` rather than terminating the process directly.
+Do not call `log.Fatal` or `os.Exit` from plugins. Backends **must** return errors from `Fetch` (wrapped with `%w`), and frontends **must** write to `w` and return errors rather than writing directly to `os.Stdout` or terminating the process.
 
 ## The end result
 
@@ -109,7 +111,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
-	"os"
+	"io"
 
 	"github.com/schachmat/wego/iface"
 )
@@ -122,7 +124,7 @@ func (c *jsnConfig) Setup() {
 	flag.BoolVar(&c.noIndent, "jsn-no-indent", false, "json frontend: do not indent the output")
 }
 
-func (c *jsnConfig) Render(r iface.Data, unitSystem iface.UnitSystem) {
+func (c *jsnConfig) Render(w io.Writer, r iface.Data, unitSystem iface.UnitSystem) error {
 	var b []byte
 	var err error
 	if c.noIndent {
@@ -131,12 +133,13 @@ func (c *jsnConfig) Render(r iface.Data, unitSystem iface.UnitSystem) {
 		b, err = json.MarshalIndent(r, "", "\t")
 	}
 	if err != nil {
-		_, _ = fmt.Fprintf(os.Stderr, "json frontend: %v\n", err)
-		return
+		return fmt.Errorf("json frontend: %w", err)
 	}
-	if _, err := os.Stdout.Write(b); err != nil {
-		_, _ = fmt.Fprintf(os.Stderr, "json frontend: %v\n", err)
+	b = append(b, '\n')
+	if _, err := w.Write(b); err != nil {
+		return fmt.Errorf("json frontend: %w", err)
 	}
+	return nil
 }
 
 func init() {
@@ -208,7 +211,7 @@ func init() {
 
 Key requirements for backends:
 - **Return errors, never exit**: return wrapped errors (`%w`) from `Fetch` and never call `log.Fatal` or `os.Exit`.
-- **Use shared helpers**: resolve API keys with `ResolveAPIKey` and redact them in logs and errors with `RedactAPIKey` (`backends/apikey.go`), make requests with `httpClient` (`backends/httpclient.go`), and use `ResolveLatLon` (`backends/geocode.go`) when the upstream API requires `lat,lon`.
+- **Use shared helpers**: resolve API keys with `ResolveAPIKey` and redact them in logs and errors with `RedactAPIKey` (`backends/apikey.go`), make requests with `httpClient` (`backends/httpclient.go`), and use `ResolveLatLon` (`backends/location.go`) when the upstream API requires `lat,lon`.
 - **Check HTTP status and close bodies**: verify non-2xx responses and always `defer func() { _ = res.Body.Close() }()`.
 - **Canonical units & optional pointers**: normalize `TempC`/`FeelsLikeC` to `°C`, `PrecipM` to `m/h`, `VisibleDistM` to `m`, and `WindspeedKmph`/`WindGustKmph` to `km/h`. Leave unknown `*float32`/`*int` fields `nil` instead of fabricating zeros.
 

@@ -322,5 +322,7 @@ func main() {
 	if !ok {
 		log.Fatalf("Could not find selected frontend \"%s\"", *selectedFrontend)
 	}
-	fe.Render(r, unit)
+	if err := fe.Render(os.Stdout, r, unit); err != nil {
+		log.Fatalf("Error rendering weather data: %v", err)
+	}
 }
