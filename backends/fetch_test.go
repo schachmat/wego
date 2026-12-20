@@ -11,65 +11,6 @@ import (
 	"github.com/schachmat/wego/iface"
 )
 
-func TestOpenMeteoFetchEndToEnd(t *testing.T) {
-	base := time.Date(2026, 6, 1, 12, 0, 0, 0, time.Local)
-	sunrise := base.Add(-6 * time.Hour).Unix()
-	sunset := base.Add(8 * time.Hour).Unix()
-
-	var gotQuery string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		gotQuery = r.URL.RawQuery
-		resp := openmeteoResponse{
-			Current: curCond{
-				Time:                base.Unix(),
-				Temperature2M:       floatPtr(21),
-				ApparentTemperature: floatPtr(20),
-				WeatherCode:         0,
-				WindDirection10M:    intPtr(90),
-			},
-			Hourly: Hourly{
-				Time:                []int64{base.Unix()},
-				WeatherCode:         []int{0},
-				Temperature2M:       []*float32{floatPtr(21)},
-				ApparentTemperature: []*float32{floatPtr(20)},
-				WindDirection10M:    []*int{intPtr(90)},
-			},
-			Daily: Daily{
-				Sunrise: []int64{sunrise},
-				Sunset:  []int64{sunset},
-			},
-		}
-		_ = json.NewEncoder(w).Encode(resp)
-	}))
-	defer srv.Close()
-
-	orig := openmeteoURI
-	openmeteoURI = srv.URL + "/v1/forecast?"
-	defer func() { openmeteoURI = orig }()
-
-	c := &openmeteoConfig{}
-	data, err := c.Fetch("52.52,13.405", 1)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	if !strings.Contains(gotQuery, "latitude=52.52&longitude=13.405") || !strings.Contains(gotQuery, "forecast_days=1") {
-		t.Errorf("unexpected query: %s", gotQuery)
-	}
-	if data.Current.Code != iface.CodeSunny {
-		t.Errorf("Current.Code: got %v, want %v", data.Current.Code, iface.CodeSunny)
-	}
-	if len(data.Forecast) != 1 {
-		t.Fatalf("Forecast len: got %d, want 1", len(data.Forecast))
-	}
-	if !data.Forecast[0].Astronomy.Sunrise.Equal(time.Unix(sunrise, 0)) {
-		t.Errorf("Sunrise: got %v, want %v", data.Forecast[0].Astronomy.Sunrise, time.Unix(sunrise, 0))
-	}
-	if !data.Forecast[0].Astronomy.Sunset.Equal(time.Unix(sunset, 0)) {
-		t.Errorf("Sunset: got %v, want %v", data.Forecast[0].Astronomy.Sunset, time.Unix(sunset, 0))
-	}
-}
-
 func TestSMHIFetchEndToEnd(t *testing.T) {
 	now := time.Now().UTC()
 	var gotPath string

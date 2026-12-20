@@ -1,25 +1,26 @@
 package backends
 
 import (
-	"encoding/json"
+	"context"
 	"flag"
 	"fmt"
-	"io"
-	"log"
-	"regexp"
+	"net/url"
 	"strings"
 	"time"
 
 	"github.com/schachmat/wego/iface"
 )
 
+const openmeteoDefaultURI = "https://api.open-meteo.com/v1/forecast?"
+
 type openmeteoConfig struct {
 	apiKey     string
 	apiKeyFile string
 	debug      bool
+	baseURL    string
 }
 
-type curCond struct {
+type openmeteoCurrent struct {
 	Time                int64    `json:"time"`
 	Interval            int      `json:"interval"`
 	Temperature2M       *float32 `json:"temperature_2m"`
@@ -27,13 +28,13 @@ type curCond struct {
 	RelativeHumidity2M  *int     `json:"relative_humidity_2m"`
 	Precipitation       *float32 `json:"precipitation"`
 	IsDay               int      `json:"is_day"`
-	WeatherCode         int      `json:"weather_code"`
+	WeatherCode         *int     `json:"weather_code"`
 	WindSpeed10M        *float32 `json:"wind_speed_10m"`
 	WindGusts10M        *float32 `json:"wind_gusts_10m"`
 	WindDirection10M    *int     `json:"wind_direction_10m"`
 }
 
-type Daily struct {
+type openmeteoDaily struct {
 	Time                   []int64    `json:"time"`
 	WeatherCode            []int      `json:"weather_code"`
 	Temperature2MMax       []*float32 `json:"temperature_2m_max"`
@@ -41,13 +42,8 @@ type Daily struct {
 	Sunrise                []int64    `json:"sunrise"`
 	Sunset                 []int64    `json:"sunset"`
 }
-type HourlyUnits struct {
-	Time                string `json:"time"`
-	Temperature2M       string `json:"temperature_2m"`
-	ApparentTemperature string `json:"apparent_temperature"`
-	WeatherCode         string `json:"weather_code"`
-}
-type Hourly struct {
+
+type openmeteoHourly struct {
 	Time                     []int64    `json:"time"`
 	Temperature2M            []*float32 `json:"temperature_2m"`
 	ApparentTemperature      []*float32 `json:"apparent_temperature"`
@@ -62,43 +58,18 @@ type Hourly struct {
 }
 
 type openmeteoResponse struct {
-	Latitude             float64 `json:"latitude"`
-	Longitude            float64 `json:"longitude"`
-	GenerationtimeMs     float64 `json:"generationtime_ms"`
-	UtcOffsetSeconds     int     `json:"utc_offset_seconds"`
-	Timezone             string  `json:"timezone"`
-	TimezoneAbbreviation string  `json:"timezone_abbreviation"`
-	Elevation            float64 `json:"elevation"`
-	CurrentUnits         struct {
-		Time                string `json:"time"`
-		Interval            string `json:"interval"`
-		Temperature2M       string `json:"temperature_2m"`
-		ApparentTemperature string `json:"apparent_temperature"`
-		IsDay               string `json:"is_day"`
-		WeatherCode         string `json:"weather_code"`
-	} `json:"current_units"`
-	Current     curCond     `json:"current"`
-	HourlyUnits HourlyUnits `json:"hourly_units"`
-	Hourly      Hourly      `json:"hourly"`
-	DailyUnits  struct {
-		Time                   string `json:"time"`
-		WeatherCode            string `json:"weather_code"`
-		Temperature2MMax       string `json:"temperature_2m_max"`
-		ApparentTemperatureMax string `json:"apparent_temperature_max"`
-		Sunrise                string `json:"sunrise"`
-		Sunset                 string `json:"sunset"`
-	} `json:"daily_units"`
-	Daily Daily
+	Latitude             float64          `json:"latitude"`
+	Longitude            float64          `json:"longitude"`
+	UtcOffsetSeconds     int              `json:"utc_offset_seconds"`
+	Timezone             string           `json:"timezone"`
+	TimezoneAbbreviation string           `json:"timezone_abbreviation"`
+	Current              openmeteoCurrent `json:"current"`
+	Hourly               openmeteoHourly  `json:"hourly"`
+	Daily                openmeteoDaily   `json:"daily"`
 }
 
 var (
-	openmeteoURI = "https://api.open-meteo.com/v1/forecast?"
-)
-
-var (
-	openmeteoLocationRe = regexp.MustCompile(`^-?[0-9]+(\.[0-9]+)?,-?[0-9]+(\.[0-9]+)?$`)
-
-	codemap = map[int]iface.WeatherCode{
+	openmeteoCodes = map[int]iface.WeatherCode{
 		0:  iface.CodeSunny,
 		1:  iface.CodePartlyCloudy,
 		2:  iface.CodePartlyCloudy,
@@ -129,7 +100,7 @@ var (
 		99: iface.CodeThunderyHeavyRain,
 	}
 
-	openmeteoDescMap = map[int]string{
+	openmeteoDescs = map[int]string{
 		0:  "Clear sky",
 		1:  "Mainly clear",
 		2:  "Partly cloudy",
@@ -161,101 +132,87 @@ var (
 	}
 )
 
-func parseOpenMeteoLocation(location string) (string, error) {
-	if !openmeteoLocationRe.MatchString(location) {
-		return "", fmt.Errorf("openmeteo backend only supports latitude,longitude pairs (e.g. 48.8566,2.3522)")
+func (c *openmeteoConfig) Setup() {
+	flag.StringVar(&c.apiKey, "openmeteo-api-key", "", "openmeteo backend: the api `KEY` to use if commercial usage")
+	flag.StringVar(&c.apiKeyFile, "openmeteo-api-key-file", "", "openmeteo backend: the path to a `FILE` containing the api key if commercial usage")
+	flag.BoolVar(&c.debug, "openmeteo-debug", false, "openmeteo backend: print raw requests and responses")
+}
+
+func openmeteoLocation(resp *openmeteoResponse) *time.Location {
+	if resp.Timezone != "" {
+		if loc, err := time.LoadLocation(resp.Timezone); err == nil {
+			return loc
+		}
 	}
-	s := strings.Split(location, ",")
-	return fmt.Sprintf("latitude=%s&longitude=%s", s[0], s[1]), nil
+	if resp.UtcOffsetSeconds != 0 {
+		return time.FixedZone(resp.TimezoneAbbreviation, resp.UtcOffsetSeconds)
+	}
+	return time.UTC
 }
 
-func (opmeteo *openmeteoConfig) Setup() {
-	flag.StringVar(&opmeteo.apiKey, "openmeteo-api-key", "", "openmeteo backend: the api `KEY` to use if commercial usage")
-	flag.StringVar(&opmeteo.apiKeyFile, "openmeteo-api-key-file", "", "openmeteo backend: the path to a `FILE` containing the api key if commercial usage")
-	flag.BoolVar(&opmeteo.debug, "openmeteo-debug", false, "openmeteo backend: print raw requests and responses")
-}
-
-func (opmeteo *openmeteoConfig) parseDaily(dailyInfo Hourly) []iface.Day {
-	var forecast []iface.Day
-	var day *iface.Day
-
-	for ind, dayTime := range dailyInfo.Time {
-		cond := new(iface.Cond)
-		cond.Time = time.Unix(dayTime, 0)
+func (c *openmeteoConfig) parseDaily(hourly openmeteoHourly, numdays int, loc *time.Location) []iface.Day {
+	if numdays <= 0 {
+		return nil
+	}
+	slots := make([]iface.Cond, 0, len(hourly.Time))
+	for ind, ts := range hourly.Time {
+		var cond iface.Cond
+		cond.Time = time.Unix(ts, 0).In(loc)
 		cond.Code = iface.CodeUnknown
-		if ind < len(dailyInfo.WeatherCode) {
-			code := dailyInfo.WeatherCode[ind]
-			if val, ok := codemap[code]; ok {
+		if ind < len(hourly.WeatherCode) {
+			code := hourly.WeatherCode[ind]
+			if val, ok := openmeteoCodes[code]; ok {
 				cond.Code = val
 			}
-			cond.Desc = openmeteoDescMap[code]
+			cond.Desc = openmeteoDescs[code]
 		}
-		if ind < len(dailyInfo.Temperature2M) {
-			cond.TempC = dailyInfo.Temperature2M[ind]
+		if ind < len(hourly.Temperature2M) {
+			cond.TempC = hourly.Temperature2M[ind]
 		}
-		if ind < len(dailyInfo.ApparentTemperature) {
-			cond.FeelsLikeC = dailyInfo.ApparentTemperature[ind]
+		if ind < len(hourly.ApparentTemperature) {
+			cond.FeelsLikeC = hourly.ApparentTemperature[ind]
 		}
-		if ind < len(dailyInfo.RelativeHumidity2M) {
-			cond.Humidity = dailyInfo.RelativeHumidity2M[ind]
+		if ind < len(hourly.RelativeHumidity2M) {
+			cond.Humidity = hourly.RelativeHumidity2M[ind]
 		}
-		if ind < len(dailyInfo.Precipitation) && dailyInfo.Precipitation[ind] != nil {
-			precipM := *dailyInfo.Precipitation[ind] / 1000
-			cond.PrecipM = &precipM
+		if ind < len(hourly.Precipitation) && hourly.Precipitation[ind] != nil {
+			cond.PrecipM = ptr(mmToM(float64(*hourly.Precipitation[ind])))
 		}
-		if ind < len(dailyInfo.PrecipitationProbability) {
-			cond.ChanceOfRainPercent = dailyInfo.PrecipitationProbability[ind]
+		if ind < len(hourly.PrecipitationProbability) {
+			cond.ChanceOfRainPercent = hourly.PrecipitationProbability[ind]
 		}
-		if ind < len(dailyInfo.Visibility) {
-			cond.VisibleDistM = dailyInfo.Visibility[ind]
+		if ind < len(hourly.Visibility) {
+			cond.VisibleDistM = hourly.Visibility[ind]
 		}
-		if ind < len(dailyInfo.WindSpeed10M) {
-			cond.WindspeedKmph = dailyInfo.WindSpeed10M[ind]
+		if ind < len(hourly.WindSpeed10M) {
+			cond.WindspeedKmph = hourly.WindSpeed10M[ind]
 		}
-		if ind < len(dailyInfo.WindGusts10M) {
-			cond.WindGustKmph = dailyInfo.WindGusts10M[ind]
+		if ind < len(hourly.WindGusts10M) {
+			cond.WindGustKmph = hourly.WindGusts10M[ind]
 		}
-		if ind < len(dailyInfo.WindDirection10M) {
-			cond.WinddirDegree = dailyInfo.WindDirection10M[ind]
+		if ind < len(hourly.WindDirection10M) {
+			cond.WinddirDegree = hourly.WindDirection10M[ind]
 		}
-
-		if day == nil {
-			day = new(iface.Day)
-			day.Date = cond.Time
-		}
-		if day.Date.Day() == cond.Time.Day() {
-			day.Slots = append(day.Slots, *cond)
-		}
-		if day.Date.Day() != cond.Time.Day() {
-			forecast = append(forecast, *day)
-
-			day = new(iface.Day)
-			day.Date = cond.Time
-			day.Slots = append(day.Slots, *cond)
-		}
+		slots = append(slots, cond)
 	}
-	if day != nil && len(day.Slots) > 0 {
-		forecast = append(forecast, *day)
-	}
-
-	return forecast
+	return groupSlotsByDay(slots, numdays, loc)
 }
 
-func parseCurCond(current curCond) (ret iface.Cond) {
-	ret.Time = time.Unix(current.Time, 0)
-
+func parseOpenMeteoCurrent(current openmeteoCurrent, loc *time.Location) iface.Cond {
+	var ret iface.Cond
+	ret.Time = time.Unix(current.Time, 0).In(loc)
 	ret.Code = iface.CodeUnknown
-	if val, ok := codemap[current.WeatherCode]; ok {
-		ret.Code = val
+	if current.WeatherCode != nil {
+		if val, ok := openmeteoCodes[*current.WeatherCode]; ok {
+			ret.Code = val
+		}
+		ret.Desc = openmeteoDescs[*current.WeatherCode]
 	}
-	ret.Desc = openmeteoDescMap[current.WeatherCode]
-
 	ret.TempC = current.Temperature2M
 	ret.FeelsLikeC = current.ApparentTemperature
 	ret.Humidity = current.RelativeHumidity2M
 	if current.Precipitation != nil {
-		precipM := *current.Precipitation / 1000
-		ret.PrecipM = &precipM
+		ret.PrecipM = ptr(mmToM(float64(*current.Precipitation)))
 	}
 	ret.WindspeedKmph = current.WindSpeed10M
 	ret.WindGustKmph = current.WindGusts10M
@@ -263,80 +220,95 @@ func parseCurCond(current curCond) (ret iface.Cond) {
 	return ret
 }
 
-func (opmeteo *openmeteoConfig) Fetch(location string, numdays int) (iface.Data, error) {
-	var ret iface.Data
-	var params []string
+func attachOpenMeteoAstro(forecast []iface.Day, daily openmeteoDaily, loc *time.Location) {
+	type dayKey struct{ y, yd int }
+	byDate := make(map[dayKey]iface.Astro, len(forecast))
 
-	apiKey, err := ResolveAPIKey(opmeteo.apiKey, opmeteo.apiKeyFile)
-	if err != nil {
-		return iface.Data{}, fmt.Errorf("failed to read openmeteo API key file: %w", err)
+	n := max(len(daily.Time), max(len(daily.Sunrise), len(daily.Sunset)))
+	for j := 0; j < n; j++ {
+		var astro iface.Astro
+		var ref time.Time
+		if j < len(daily.Sunrise) && daily.Sunrise[j] != 0 {
+			astro.Sunrise = time.Unix(daily.Sunrise[j], 0).In(loc)
+			ref = astro.Sunrise
+		}
+		if j < len(daily.Sunset) && daily.Sunset[j] != 0 {
+			astro.Sunset = time.Unix(daily.Sunset[j], 0).In(loc)
+			if ref.IsZero() {
+				ref = astro.Sunset
+			}
+		}
+		if j < len(daily.Time) && daily.Time[j] != 0 {
+			ref = time.Unix(daily.Time[j], 0).In(loc)
+		}
+		if !ref.IsZero() {
+			byDate[dayKey{ref.Year(), ref.YearDay()}] = astro
+		}
 	}
-	opmeteo.apiKey = apiKey
 
-	if numdays <= 0 {
-		return iface.Data{}, fmt.Errorf("number of days must be at least 1")
+	for i := range forecast {
+		d := forecast[i].Date.In(loc)
+		if astro, ok := byDate[dayKey{d.Year(), d.YearDay()}]; ok {
+			forecast[i].Astronomy = astro
+		}
+	}
+}
+
+func (c *openmeteoConfig) Fetch(location string, numdays int) (iface.Data, error) {
+	apiKey, err := ResolveAPIKey(c.apiKey, c.apiKeyFile)
+	if err != nil {
+		return iface.Data{}, fmt.Errorf("openmeteo: failed to read API key file: %w", err)
 	}
 
 	coords, displayName, err := ResolveLatLon(location)
 	if err != nil {
-		return iface.Data{}, err
+		return iface.Data{}, fmt.Errorf("openmeteo: %w", err)
 	}
-	loc, err := parseOpenMeteoLocation(coords)
+	locQuery, err := latLonQuery(coords, "latitude", "longitude")
 	if err != nil {
-		return iface.Data{}, err
-	}
-	params = append(params, loc)
-	if opmeteo.apiKey != "" {
-		params = append(params, "apikey="+opmeteo.apiKey)
-	}
-	params = append(params, "current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,is_day,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m")
-	params = append(params, "hourly=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,precipitation_probability,visibility,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m")
-	params = append(params, "daily=weather_code,temperature_2m_max,apparent_temperature_max,sunrise,sunset")
-	params = append(params, fmt.Sprintf("timeformat=unixtime&forecast_days=%d", numdays))
-
-	requri := openmeteoURI + strings.Join(params, "&")
-	safeURI := RedactAPIKey(requri, opmeteo.apiKey)
-
-	res, err := httpClient.Get(requri)
-	if err != nil {
-		return iface.Data{}, fmt.Errorf("unable to get weather data: %s", RedactAPIKey(err.Error(), opmeteo.apiKey))
-	} else if res.StatusCode != 200 {
-		_ = res.Body.Close()
-		return iface.Data{}, fmt.Errorf("unable to get weather data: http status %d", res.StatusCode)
-	}
-	defer func() { _ = res.Body.Close() }()
-
-	body, err := io.ReadAll(res.Body)
-	if err != nil {
-		return iface.Data{}, fmt.Errorf("unable to read weather data: %w", err)
+		return iface.Data{}, fmt.Errorf("openmeteo: %w", err)
 	}
 
-	if opmeteo.debug {
-		log.Println("Weather request:", safeURI)
-		log.Println("Weather response:", string(body))
+	reqDays := numdays
+	if reqDays <= 0 {
+		reqDays = 1
 	}
 
+	params := []string{locQuery}
+	if apiKey != "" {
+		params = append(params, "apikey="+url.QueryEscape(apiKey))
+	}
+	params = append(params,
+		"current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,is_day,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m",
+		"hourly=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,precipitation_probability,visibility,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m",
+		"daily=weather_code,temperature_2m_max,apparent_temperature_max,sunrise,sunset",
+		"timezone=auto",
+		fmt.Sprintf("timeformat=unixtime&forecast_days=%d", reqDays),
+	)
+
+	base := c.baseURL
+	if base == "" {
+		base = openmeteoDefaultURI
+	}
 	var resp openmeteoResponse
-	if err = json.Unmarshal(body, &resp); err != nil {
-		return iface.Data{}, fmt.Errorf("failed to parse openmeteo response (%s): %w", safeURI, err)
+	if err := fetchJSON(context.Background(), base+strings.Join(params, "&"), apiKey, c.debug, &resp); err != nil {
+		return iface.Data{}, fmt.Errorf("openmeteo: %w", err)
 	}
 
-	ret.Current = parseCurCond(resp.Current)
-	ret.Location = displayName
+	loc := openmeteoLocation(&resp)
+	ret := iface.Data{
+		Current:  parseOpenMeteoCurrent(resp.Current, loc),
+		Location: displayName,
+	}
 	if resp.Latitude != 0 || resp.Longitude != 0 {
 		ret.GeoLoc = &iface.LatLon{Latitude: float32(resp.Latitude), Longitude: float32(resp.Longitude)}
 	}
-
-	forecast := opmeteo.parseDaily(resp.Hourly)
-
-	for i := range forecast {
-		if i < len(resp.Daily.Sunset) {
-			forecast[i].Astronomy.Sunset = time.Unix(resp.Daily.Sunset[i], 0)
-		}
-		if i < len(resp.Daily.Sunrise) {
-			forecast[i].Astronomy.Sunrise = time.Unix(resp.Daily.Sunrise[i], 0)
-		}
+	if numdays <= 0 {
+		return ret, nil
 	}
+
+	forecast := c.parseDaily(resp.Hourly, numdays, loc)
+	attachOpenMeteoAstro(forecast, resp.Daily, loc)
 	if len(forecast) > 0 {
 		ret.Forecast = forecast
 	}
