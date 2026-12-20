@@ -184,7 +184,7 @@ func TestBackendFlagsRegistered(t *testing.T) {
 	pirate := &pirateweatherConfig{}
 	pirate.Setup()
 
-	weather := &weatherApiConfig{}
+	weather := &weatherapiConfig{}
 	weather.Setup()
 
 	weatherxu := &weatherXuConfig{}
