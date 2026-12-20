@@ -138,6 +138,33 @@ func TestResolveAPIKey_BothEmpty(t *testing.T) {
 	}
 }
 
+func TestResolveAPIKey_WhitespaceOnlyFile(t *testing.T) {
+	keyPath := filepath.Join(t.TempDir(), "whitespace.txt")
+	if err := os.WriteFile(keyPath, []byte("  \t\r\n  \n"), 0600); err != nil {
+		t.Fatalf("failed to write whitespace key file: %v", err)
+	}
+
+	key, err := ResolveAPIKey("", keyPath)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if key != "" {
+		t.Fatalf("expected empty key for whitespace-only file, got %q", key)
+	}
+}
+
+func TestResolveAPIKey_DirectoryError(t *testing.T) {
+	dir := t.TempDir()
+
+	key, err := ResolveAPIKey("", dir)
+	if err == nil {
+		t.Fatalf("expected error when keyFile is a directory, got nil with key %q", key)
+	}
+	if key != "" {
+		t.Fatalf("expected empty key on error, got %q", key)
+	}
+}
+
 func TestBackendFlagsRegistered(t *testing.T) {
 	origCommandLine := flag.CommandLine
 	flag.CommandLine = flag.NewFlagSet("test-backends", flag.ContinueOnError)

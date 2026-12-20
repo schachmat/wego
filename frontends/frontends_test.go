@@ -1,0 +1,605 @@
+package frontends
+
+import (
+	"bytes"
+	"encoding/json"
+	"flag"
+	"io"
+	"os"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	runewidth "github.com/mattn/go-runewidth"
+	"github.com/schachmat/wego/iface"
+)
+
+func unsetEnv(t *testing.T, key string) {
+	t.Helper()
+	origVal, hadVal := os.LookupEnv(key)
+	if err := os.Unsetenv(key); err != nil {
+		t.Fatalf("failed to unset %s: %v", key, err)
+	}
+	t.Cleanup(func() {
+		if hadVal {
+			_ = os.Setenv(key, origVal)
+		} else {
+			_ = os.Unsetenv(key)
+		}
+	})
+}
+
+func captureStdout(t *testing.T, fn func()) string {
+	t.Helper()
+	origStdout := os.Stdout
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatalf("failed to create pipe: %v", err)
+	}
+	os.Stdout = w
+	defer func() {
+		os.Stdout = origStdout
+	}()
+
+	var buf bytes.Buffer
+	done := make(chan struct{})
+	go func() {
+		_, _ = io.Copy(&buf, r)
+		close(done)
+	}()
+
+	fn()
+
+	_ = w.Close()
+	os.Stdout = origStdout
+	<-done
+	_ = r.Close()
+	return buf.String()
+}
+
+func floatPtr(v float32) *float32 { return &v }
+func intPtr(v int) *int           { return &v }
+
+func TestIsMonochrome(t *testing.T) {
+	orig := monochrome
+	defer func() { monochrome = orig }()
+
+	t.Run("default false", func(t *testing.T) {
+		monochrome = false
+		unsetEnv(t, "NO_COLOR")
+		if isMonochrome() {
+			t.Error("expected false when monochrome flag is false and NO_COLOR is unset")
+		}
+	})
+
+	t.Run("flag true", func(t *testing.T) {
+		monochrome = true
+		unsetEnv(t, "NO_COLOR")
+		if !isMonochrome() {
+			t.Error("expected true when monochrome flag is true")
+		}
+	})
+
+	t.Run("NO_COLOR set non-empty", func(t *testing.T) {
+		monochrome = false
+		t.Setenv("NO_COLOR", "1")
+		if !isMonochrome() {
+			t.Error("expected true when NO_COLOR=1")
+		}
+	})
+
+	t.Run("NO_COLOR set empty", func(t *testing.T) {
+		monochrome = false
+		t.Setenv("NO_COLOR", "")
+		if !isMonochrome() {
+			t.Error("expected true when NO_COLOR is present even if empty")
+		}
+	})
+}
+
+func TestDarkBackground(t *testing.T) {
+	t.Run("unset defaults to true", func(t *testing.T) {
+		unsetEnv(t, "COLORFGBG")
+		if !darkBackground() {
+			t.Error("expected true when COLORFGBG is unset")
+		}
+	})
+
+	tests := []struct {
+		value string
+		want  bool
+	}{
+		{"", true},
+		{"15;0", true},
+		{"15;6", true},
+		{"15;7", false},
+		{"15;8", true},
+		{"0;15", false},
+		{"7;default;0", true},
+		{"0;default;15", false},
+		{"7;default", true},
+		{"bad", true},
+	}
+
+	for _, tc := range tests {
+		t.Run("value_"+tc.value, func(t *testing.T) {
+			t.Setenv("COLORFGBG", tc.value)
+			if got := darkBackground(); got != tc.want {
+				t.Errorf("COLORFGBG=%q: got %v, want %v", tc.value, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestAllWeatherCodesSupported(t *testing.T) {
+	allCodes := []iface.WeatherCode{
+		iface.CodeUnknown,
+		iface.CodeCloudy,
+		iface.CodeFog,
+		iface.CodeHeavyRain,
+		iface.CodeHeavyShowers,
+		iface.CodeHeavySnow,
+		iface.CodeHeavySnowShowers,
+		iface.CodeLightRain,
+		iface.CodeLightShowers,
+		iface.CodeLightSleet,
+		iface.CodeLightSleetShowers,
+		iface.CodeLightSnow,
+		iface.CodeLightSnowShowers,
+		iface.CodePartlyCloudy,
+		iface.CodeSunny,
+		iface.CodeThunderyHeavyRain,
+		iface.CodeThunderyShowers,
+		iface.CodeThunderySnowShowers,
+		iface.CodeVeryCloudy,
+	}
+
+	aat := &aatConfig{unit: iface.UnitsMetric}
+	emoji := &emojiConfig{unit: iface.UnitsMetric}
+	md := &mdConfig{unit: iface.UnitsMetric}
+
+	for _, code := range allCodes {
+		cond := iface.Cond{Code: code, Desc: "Test"}
+		if lines := aat.formatCond(make([]string, 5), cond, false); len(lines) != 5 {
+			t.Errorf("aatConfig.formatCond(code=%d): got %d lines, want 5", code, len(lines))
+		}
+		if lines := emoji.formatCond(make([]string, 2), cond, false); len(lines) != 2 {
+			t.Errorf("emojiConfig.formatCond(code=%d): got %d lines, want 2", code, len(lines))
+		}
+		if content, icon := md.formatCond(cond, false); len(content) != 5 || icon == "" {
+			t.Errorf("mdConfig.formatCond(code=%d): got %d lines, icon=%q", code, len(content), icon)
+		}
+	}
+}
+
+func TestAatPad(t *testing.T) {
+	ansiEsc := regexp.MustCompile("\033.*?m")
+
+	tests := []struct {
+		name    string
+		in      string
+		mustLen int
+	}{
+		{"shorter plain", "hi", 10},
+		{"exact plain", "hello", 5},
+		{"longer plain", "hello world", 5},
+		{"shorter with ANSI", "\033[38;5;046m20\033[0m °C", 15},
+		{"exact with ANSI", "\033[1mabcde\033[0m", 5},
+		{"longer with ANSI", "\033[38;5;196m12\033[0m (\033[38;5;202m34\033[0m) °C", 8},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := aatPad(tc.in, tc.mustLen)
+			visible := ansiEsc.ReplaceAllLiteralString(got, "")
+			if w := runewidth.StringWidth(visible); w != tc.mustLen {
+				t.Errorf("visible width of %q (from %q) = %d, want %d", visible, got, w, tc.mustLen)
+			}
+		})
+	}
+}
+
+func TestMdPad(t *testing.T) {
+	tests := []struct {
+		name    string
+		in      string
+		mustLen int
+		want    string
+	}{
+		{"shorter", "abc", 6, "abc   "},
+		{"exact", "abcde", 5, "abcde"},
+		{"longer", "abcdefgh", 5, "abcde"},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := mdPad(tc.in, tc.mustLen)
+			if got != tc.want {
+				t.Errorf("mdPad(%q, %d) = %q, want %q", tc.in, tc.mustLen, got, tc.want)
+			}
+			if w := runewidth.StringWidth(got); w != tc.mustLen {
+				t.Errorf("width = %d, want %d", w, tc.mustLen)
+			}
+		})
+	}
+}
+
+func TestFormattersNilSafetyAndValues(t *testing.T) {
+	aat := &aatConfig{unit: iface.UnitsMetric}
+	emoji := &emojiConfig{unit: iface.UnitsMetric}
+	md := &mdConfig{unit: iface.UnitsMetric}
+
+	t.Run("all optional fields nil", func(t *testing.T) {
+		ansiEsc := regexp.MustCompile("\033.*?m")
+		empty := iface.Cond{}
+		if got := aat.formatTemp(empty); !strings.Contains(got, "? °C") {
+			t.Errorf("aat.formatTemp(empty) = %q", got)
+		}
+		if got := emoji.formatTemp(empty); !strings.Contains(got, "? °C") {
+			t.Errorf("emoji.formatTemp(empty) = %q", got)
+		}
+		if got := md.formatTemp(empty); got != "? °C" {
+			t.Errorf("md.formatTemp(empty) = %q, want %q", got, "? °C")
+		}
+		if got := aat.formatWind(empty); !strings.Contains(got, "?") {
+			t.Errorf("aat.formatWind(empty) = %q", got)
+		}
+		if got := md.formatWind(empty); got != "?" {
+			t.Errorf("md.formatWind(empty) = %q, want %q", got, "?")
+		}
+		if got := strings.TrimSpace(ansiEsc.ReplaceAllLiteralString(aat.formatVisibility(empty), "")); got != "" {
+			t.Errorf("aat.formatVisibility(empty) = %q", got)
+		}
+		if got := md.formatVisibility(empty); got != "" {
+			t.Errorf("md.formatVisibility(empty) = %q", got)
+		}
+		if got := strings.TrimSpace(ansiEsc.ReplaceAllLiteralString(aat.formatRain(empty), "")); got != "" {
+			t.Errorf("aat.formatRain(empty) = %q", got)
+		}
+		if got := md.formatRain(empty); got != "" {
+			t.Errorf("md.formatRain(empty) = %q", got)
+		}
+	})
+
+	t.Run("partial temp combinations", func(t *testing.T) {
+		onlyTemp := iface.Cond{TempC: floatPtr(12)}
+		if got := md.formatTemp(onlyTemp); got != "12 °C" {
+			t.Errorf("got %q, want %q", got, "12 °C")
+		}
+		withFeels := iface.Cond{TempC: floatPtr(12), FeelsLikeC: floatPtr(9)}
+		if got := md.formatTemp(withFeels); got != "12 (9) °C" {
+			t.Errorf("got %q, want %q", got, "12 (9) °C")
+		}
+		if got := aat.formatTemp(onlyTemp); !strings.Contains(got, "12") || strings.Contains(got, "(") {
+			t.Errorf("unexpected aat temp without feels like: %q", got)
+		}
+		if got := aat.formatTemp(withFeels); !strings.Contains(got, "(") {
+			t.Errorf("expected feels like in aat temp: %q", got)
+		}
+	})
+
+	t.Run("wind speed and gust combinations", func(t *testing.T) {
+		onlySpd := iface.Cond{WindspeedKmph: floatPtr(10), WinddirDegree: intPtr(0)}
+		if got := md.formatWind(onlySpd); got != "↓ 10 km/h" {
+			t.Errorf("got %q, want %q", got, "↓ 10 km/h")
+		}
+		gustEqual := iface.Cond{WindspeedKmph: floatPtr(10), WindGustKmph: floatPtr(10), WinddirDegree: intPtr(0)}
+		if got := md.formatWind(gustEqual); got != "↓ 10 km/h" {
+			t.Errorf("expected gust equal to speed to be omitted, got %q", got)
+		}
+		gustLess := iface.Cond{WindspeedKmph: floatPtr(10), WindGustKmph: floatPtr(8), WinddirDegree: intPtr(0)}
+		if got := md.formatWind(gustLess); got != "↓ 10 km/h" {
+			t.Errorf("expected gust less than speed to be omitted, got %q", got)
+		}
+		gustGreater := iface.Cond{WindspeedKmph: floatPtr(10), WindGustKmph: floatPtr(25), WinddirDegree: intPtr(0)}
+		if got := md.formatWind(gustGreater); got != "↓ 10 – 25 km/h" {
+			t.Errorf("got %q, want %q", got, "↓ 10 – 25 km/h")
+		}
+		if got := aat.formatWind(gustGreater); !strings.Contains(got, "–") {
+			t.Errorf("expected gust range in aat wind: %q", got)
+		}
+	})
+
+	t.Run("wind direction buckets", func(t *testing.T) {
+		cases := []struct {
+			deg  int
+			want string
+		}{
+			{0, "↓"},
+			{45, "↙"},
+			{90, "←"},
+			{135, "↖"},
+			{180, "↑"},
+			{225, "↗"},
+			{270, "→"},
+			{315, "↘"},
+			{359, "↓"},
+		}
+		for _, tc := range cases {
+			c := iface.Cond{WinddirDegree: intPtr(tc.deg)}
+			if got := md.formatWind(c); got != tc.want {
+				t.Errorf("md.formatWind(deg=%d) = %q, want %q", tc.deg, got, tc.want)
+			}
+			if got := aat.formatWind(c); !strings.Contains(got, tc.want) {
+				t.Errorf("aat.formatWind(deg=%d) = %q, want arrow %q", tc.deg, got, tc.want)
+			}
+		}
+	})
+
+	t.Run("rain combinations", func(t *testing.T) {
+		precipOnly := iface.Cond{PrecipM: floatPtr(0.002)}
+		if got := md.formatRain(precipOnly); got != "2.0 mm/h" {
+			t.Errorf("got %q, want %q", got, "2.0 mm/h")
+		}
+		if got := aat.formatRain(precipOnly); !strings.Contains(got, "2.0 mm/h") || strings.Contains(got, "|") {
+			t.Errorf("unexpected aat precipOnly: %q", got)
+		}
+
+		chanceOnly := iface.Cond{ChanceOfRainPercent: intPtr(70)}
+		if got := md.formatRain(chanceOnly); got != "70%" {
+			t.Errorf("got %q, want %q", got, "70%")
+		}
+		if got := aat.formatRain(chanceOnly); !strings.Contains(got, "70%") {
+			t.Errorf("unexpected aat chanceOnly: %q", got)
+		}
+
+		both := iface.Cond{PrecipM: floatPtr(0.002), ChanceOfRainPercent: intPtr(70)}
+		if got := md.formatRain(both); got != "2.0 mm/h 70%" {
+			t.Errorf("got %q, want %q", got, "2.0 mm/h 70%")
+		}
+		if got := aat.formatRain(both); !strings.Contains(got, "2.0 mm/h | 70%") {
+			t.Errorf("unexpected aat both: %q", got)
+		}
+	})
+
+	t.Run("cold temperature dark vs light palette shift", func(t *testing.T) {
+		cold := iface.Cond{TempC: floatPtr(-20)}
+
+		t.Setenv("COLORFGBG", "15;0")
+		if got := aat.formatTemp(cold); !strings.Contains(got, "\033[38;5;033m") {
+			t.Errorf("dark aat.formatTemp(-20) expected color 033, got %q", got)
+		}
+		if got := emoji.formatTemp(cold); !strings.Contains(got, "\033[38;5;033m") {
+			t.Errorf("dark emoji.formatTemp(-20) expected color 033, got %q", got)
+		}
+
+		t.Setenv("COLORFGBG", "0;15")
+		if got := aat.formatTemp(cold); !strings.Contains(got, "\033[38;5;021m") {
+			t.Errorf("light aat.formatTemp(-20) expected color 021, got %q", got)
+		}
+		if got := emoji.formatTemp(cold); !strings.Contains(got, "\033[38;5;021m") {
+			t.Errorf("light emoji.formatTemp(-20) expected color 021, got %q", got)
+		}
+	})
+}
+
+func TestFormatGeo(t *testing.T) {
+	ne := &iface.LatLon{Latitude: 40.7, Longitude: 74.0}
+	sw := &iface.LatLon{Latitude: -40.7, Longitude: -74.0}
+
+	aatOff := &aatConfig{coords: false}
+	aatOn := &aatConfig{coords: true}
+	mdOff := &mdConfig{coords: false}
+	mdOn := &mdConfig{coords: true}
+
+	if got := aatOff.formatGeo(ne); got != "" {
+		t.Errorf("aatOff.formatGeo = %q, want empty", got)
+	}
+	if got := aatOn.formatGeo(nil); got != "" {
+		t.Errorf("aatOn.formatGeo(nil) = %q, want empty", got)
+	}
+	if got := aatOn.formatGeo(ne); got != " (40.7°N 74.0°E)" {
+		t.Errorf("aatOn.formatGeo(ne) = %q, want %q", got, " (40.7°N 74.0°E)")
+	}
+	if got := aatOn.formatGeo(sw); got != " (40.7°S 74.0°W)" {
+		t.Errorf("aatOn.formatGeo(sw) = %q, want %q", got, " (40.7°S 74.0°W)")
+	}
+
+	if got := mdOff.formatGeo(ne); got != "" {
+		t.Errorf("mdOff.formatGeo = %q, want empty", got)
+	}
+	if got := mdOn.formatGeo(nil); got != "" {
+		t.Errorf("mdOn.formatGeo(nil) = %q, want empty", got)
+	}
+	if got := mdOn.formatGeo(ne); got != " (40.7°N74.0°E)" {
+		t.Errorf("mdOn.formatGeo(ne) = %q, want %q", got, " (40.7°N74.0°E)")
+	}
+	if got := mdOn.formatGeo(sw); got != " (40.7°S74.0°W)" {
+		t.Errorf("mdOn.formatGeo(sw) = %q, want %q", got, " (40.7°S74.0°W)")
+	}
+}
+
+func sampleWeatherData() iface.Data {
+	day := time.Date(2026, 6, 15, 0, 0, 0, 0, time.UTC)
+	slotHours := []int{3, 8, 12, 19, 23}
+	slots := make([]iface.Cond, 0, len(slotHours))
+	for _, h := range slotHours {
+		slots = append(slots, iface.Cond{
+			Time:                day.Add(time.Duration(h) * time.Hour),
+			Code:                iface.CodePartlyCloudy,
+			Desc:                "Partly cloudy",
+			TempC:               floatPtr(float32(10 + h)),
+			FeelsLikeC:          floatPtr(float32(9 + h)),
+			ChanceOfRainPercent: intPtr(20),
+			PrecipM:             floatPtr(0.001),
+			VisibleDistM:        floatPtr(10000),
+			WindspeedKmph:       floatPtr(12),
+			WindGustKmph:        floatPtr(20),
+			WinddirDegree:       intPtr(180),
+			Humidity:            intPtr(55),
+		})
+	}
+	return iface.Data{
+		Location: "Berlin, DE",
+		GeoLoc:   &iface.LatLon{Latitude: 52.52, Longitude: 13.405},
+		Current: iface.Cond{
+			Time:                day.Add(12 * time.Hour),
+			Code:                iface.CodeSunny,
+			Desc:                "Sunny",
+			TempC:               floatPtr(22),
+			FeelsLikeC:          floatPtr(21),
+			ChanceOfRainPercent: intPtr(5),
+			PrecipM:             floatPtr(0),
+			VisibleDistM:        floatPtr(15000),
+			WindspeedKmph:       floatPtr(10),
+			WinddirDegree:       intPtr(90),
+			Humidity:            intPtr(45),
+		},
+		Forecast: []iface.Day{
+			{
+				Date:  day,
+				Slots: slots,
+				Astronomy: iface.Astro{
+					Sunrise:  day.Add(4*time.Hour + 45*time.Minute),
+					Sunset:   day.Add(21*time.Hour + 30*time.Minute),
+					Moonrise: day.Add(22 * time.Hour),
+					Moonset:  day.Add(5 * time.Hour),
+				},
+			},
+		},
+	}
+}
+
+func TestFrontendsRender(t *testing.T) {
+	origMono := monochrome
+	defer func() { monochrome = origMono }()
+	data := sampleWeatherData()
+
+	t.Run("ascii-art-table normal and coords", func(t *testing.T) {
+		monochrome = false
+		unsetEnv(t, "NO_COLOR")
+		c := &aatConfig{coords: true}
+		out := captureStdout(t, func() { c.Render(data, iface.UnitsMetric) })
+		if !strings.Contains(out, "Weather for Berlin, DE (52.5°N 13.4°E)") {
+			t.Errorf("missing header with coords:\n%s", out)
+		}
+		if !strings.Contains(out, "Morning") || !strings.Contains(out, "Night") {
+			t.Errorf("missing forecast table headers:\n%s", out)
+		}
+	})
+
+	t.Run("ascii-art-table compact", func(t *testing.T) {
+		monochrome = false
+		unsetEnv(t, "NO_COLOR")
+		c := &aatConfig{compact: true}
+		out := captureStdout(t, func() { c.Render(data, iface.UnitsMetric) })
+		if !strings.Contains(out, "Mon 15. Jun") || !strings.Contains(out, "Morning") {
+			t.Errorf("missing compact forecast output:\n%s", out)
+		}
+	})
+
+	t.Run("ascii-art-table monochrome via NO_COLOR", func(t *testing.T) {
+		monochrome = false
+		t.Setenv("NO_COLOR", "1")
+		c := &aatConfig{}
+		out := captureStdout(t, func() { c.Render(data, iface.UnitsMetric) })
+		if strings.Contains(out, "\033[") {
+			t.Errorf("expected no ANSI escape sequences under NO_COLOR, got:\n%q", out)
+		}
+	})
+
+	t.Run("ascii-art-table empty forecast", func(t *testing.T) {
+		monochrome = false
+		t.Setenv("NO_COLOR", "1")
+		empty := data
+		empty.Forecast = nil
+		c := &aatConfig{}
+		out := captureStdout(t, func() { c.Render(empty, iface.UnitsMetric) })
+		if strings.Contains(out, "Morning") {
+			t.Errorf("did not expect forecast table when Forecast is nil:\n%s", out)
+		}
+	})
+
+	t.Run("emoji with forecast and astronomy", func(t *testing.T) {
+		monochrome = false
+		unsetEnv(t, "NO_COLOR")
+		c := &emojiConfig{}
+		out := captureStdout(t, func() { c.Render(data, iface.UnitsMetric) })
+		if !strings.Contains(out, "Weather for Berlin, DE") {
+			t.Errorf("missing header:\n%s", out)
+		}
+		if !strings.Contains(out, "rise") || !strings.Contains(out, "noon") || !strings.Contains(out, "set") {
+			t.Errorf("missing astronomy info:\n%s", out)
+		}
+		if !strings.Contains(out, "Morning") {
+			t.Errorf("missing forecast table:\n%s", out)
+		}
+	})
+
+	t.Run("emoji empty forecast", func(t *testing.T) {
+		monochrome = false
+		t.Setenv("NO_COLOR", "1")
+		empty := data
+		empty.Forecast = nil
+		c := &emojiConfig{}
+		out := captureStdout(t, func() { c.Render(empty, iface.UnitsMetric) })
+		if strings.Contains(out, "Morning") {
+			t.Errorf("did not expect forecast table when Forecast is nil:\n%s", out)
+		}
+	})
+
+	t.Run("markdown with coords", func(t *testing.T) {
+		c := &mdConfig{coords: true}
+		out := captureStdout(t, func() { c.Render(data, iface.UnitsMetric) })
+		if !strings.Contains(out, "## Weather for Berlin, DE (52.5°N13.4°E)") {
+			t.Errorf("missing markdown header with coords:\n%s", out)
+		}
+		if !strings.Contains(out, "|") || !strings.Contains(out, "### Forecast for Mon Jun 15") {
+			t.Errorf("missing markdown table:\n%s", out)
+		}
+	})
+
+	t.Run("markdown empty forecast", func(t *testing.T) {
+		empty := data
+		empty.Forecast = nil
+		c := &mdConfig{}
+		out := captureStdout(t, func() { c.Render(empty, iface.UnitsMetric) })
+		if strings.Contains(out, "### Forecast for") {
+			t.Errorf("did not expect forecast section when Forecast is nil:\n%s", out)
+		}
+	})
+
+	t.Run("json indented and compact round-trip", func(t *testing.T) {
+		indented := captureStdout(t, func() { (&jsnConfig{noIndent: false}).Render(data, iface.UnitsMetric) })
+		if !strings.Contains(indented, "\t") {
+			t.Errorf("expected tab indentation in json output")
+		}
+		var roundTrip1 iface.Data
+		if err := json.Unmarshal([]byte(indented), &roundTrip1); err != nil {
+			t.Fatalf("failed to unmarshal indented json: %v", err)
+		}
+		if roundTrip1.Location != data.Location || len(roundTrip1.Forecast) != len(data.Forecast) {
+			t.Errorf("round-trip mismatch: got %+v", roundTrip1)
+		}
+
+		compact := captureStdout(t, func() { (&jsnConfig{noIndent: true}).Render(data, iface.UnitsMetric) })
+		if strings.Contains(compact, "\n") || strings.Contains(compact, "\t") {
+			t.Errorf("expected single-line output when noIndent=true, got %q", compact)
+		}
+		var roundTrip2 iface.Data
+		if err := json.Unmarshal([]byte(compact), &roundTrip2); err != nil {
+			t.Fatalf("failed to unmarshal compact json: %v", err)
+		}
+		if roundTrip2.Location != data.Location || len(roundTrip2.Forecast) != len(data.Forecast) {
+			t.Errorf("round-trip mismatch: got %+v", roundTrip2)
+		}
+	})
+}
+
+func TestFrontendFlagsRegistered(t *testing.T) {
+	origCommandLine := flag.CommandLine
+	flag.CommandLine = flag.NewFlagSet("test-frontends", flag.ContinueOnError)
+	defer func() { flag.CommandLine = origCommandLine }()
+
+	(&aatConfig{}).Setup()
+	(&emojiConfig{}).Setup()
+	(&mdConfig{}).Setup()
+	(&jsnConfig{}).Setup()
+
+	for _, name := range []string{"aat-coords", "aat-compact", "md-coords", "jsn-no-indent"} {
+		if flag.Lookup(name) == nil {
+			t.Errorf("expected flag %q to be registered", name)
+		}
+	}
+}

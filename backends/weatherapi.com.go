@@ -2,11 +2,13 @@ package backends
 
 import (
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"strconv"
 	"time"
 
@@ -134,7 +136,11 @@ func (c *weatherApiConfig) fetch(apiURL, safeURL string) (*weatherApiResponse, e
 	}
 	res, err := http.Get(apiURL)
 	if err != nil {
-		return nil, fmt.Errorf("unable to get (%s) %v", safeURL, err)
+		var urlErr *url.Error
+		if errors.As(err, &urlErr) {
+			return nil, fmt.Errorf("unable to get (%s): %v", safeURL, urlErr.Err)
+		}
+		return nil, fmt.Errorf("unable to get (%s): %v", safeURL, err)
 	}
 	defer func() { _ = res.Body.Close() }()
 	body, err := io.ReadAll(res.Body)
