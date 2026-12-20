@@ -1,0 +1,48 @@
+{
+  "status": "ok",
+  "timezone": "UTC",
+  "location": [39.9, 116.4],
+  "result": {
+    "alert": {
+      "adcodes": [
+        {"name": "北京市"},
+        {"name": "北京市"},
+        {"name": "东城区"}
+      ],
+      "content": [
+        {
+          "code": "0903",
+          "title": "Heavy Rain Warning",
+          "description": "Expect heavy rainfall."
+        }
+      ]
+    },
+    "realtime": {
+      "temperature": 23.5,
+      "apparent_temperature": 22.0,
+      "humidity": 0.45,
+      "skycon": "LIGHT_RAIN",
+      "visibility": 10.5,
+      "wind": {"speed": 12.0, "direction": 180.0},
+      "precipitation": {"local": {"intensity": 3.0}}
+    },
+    "minutely": {
+      "description": "Light rain",
+      "probability": [0.65, 0.2]
+    },
+    "hourly": {
+      "description": "Rainy",
+      "temperature": [{"datetime": "2026-06-01T12:00+00:00", "value": 21.0}],
+      "apparent_temperature": [{"datetime": "2026-06-01T12:00+00:00", "value": 20.0}],
+      "humidity": [{"datetime": "2026-06-01T12:00+00:00", "value": 0.72}],
+      "visibility": [{"datetime": "2026-06-01T12:00+00:00", "value": 8.2}],
+      "wind": [{"datetime": "2026-06-01T12:00+00:00", "speed": 10.0, "direction": 90.0}],
+      "skycon": [{"datetime": "2026-06-01T12:00+00:00", "value": "HEAVY_RAIN"}],
+      "precipitation": [{"datetime": "2026-06-01T12:00+00:00", "value": 5.0}]
+    },
+    "daily": {
+      "temperature": [{"date": "2026-06-01T00:00+00:00", "max": 25, "min": 14, "avg": 19}],
+      "astro": [{"date": "2026-06-01T00:00+00:00", "sunrise": {"time": "05:15"}, "sunset": {"time": "19:45"}}]
+    }
+  }
+}

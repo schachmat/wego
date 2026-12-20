@@ -3,10 +3,7 @@ package backends
 import (
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
-
-	"github.com/schachmat/wego/iface"
 )
 
 func TestWWOFetchEndToEnd(t *testing.T) {
@@ -69,75 +66,6 @@ func TestWWOFetchEndToEnd(t *testing.T) {
 		t.Errorf("Current.Desc: got %q, want %q", data.Current.Desc, "Sonnig")
 	}
 	if len(data.Forecast) != 1 || data.Forecast[0].Slots[0].Desc != "Teilweise bewölkt" {
-		t.Errorf("unexpected forecast: %+v", data.Forecast)
-	}
-}
-
-func TestCaiyunFetchEndToEnd(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.Contains(r.URL.RawQuery, "granu=realtime,minutely") {
-			_, _ = w.Write([]byte(`{
-				"status": "ok",
-				"timezone": "UTC",
-				"location": [39.9, 116.4],
-				"result": {
-					"alert": {"adcodes": [{"name": "北京市"}, {"name": "北京市"}, {"name": "东城区"}]},
-					"realtime": {
-						"temperature": 23.5,
-						"apparent_temperature": 22.0,
-						"humidity": 0.45,
-						"skycon": "CLEAR_DAY",
-						"visibility": 10.0,
-						"wind": {"speed": 12.0, "direction": 180.0},
-						"precipitation": {"local": {"intensity": 0.0}}
-					},
-					"minutely": {"description": "Clear", "probability": [0.1, 0.0]},
-					"hourly": {
-						"description": "Mostly clear",
-						"temperature": [{"datetime": "2026-06-01T12:00+00:00", "value": 24.0}],
-						"apparent_temperature": [{"datetime": "2026-06-01T12:00+00:00", "value": 23.0}],
-						"humidity": [{"datetime": "2026-06-01T12:00+00:00", "value": 0.4}],
-						"visibility": [{"datetime": "2026-06-01T12:00+00:00", "value": 10.0}],
-						"wind": [{"datetime": "2026-06-01T12:00+00:00", "speed": 10.0, "direction": 180.0}],
-						"skycon": [{"datetime": "2026-06-01T12:00+00:00", "value": "CLEAR_DAY"}],
-						"precipitation": [{"datetime": "2026-06-01T12:00+00:00", "value": 0.0}]
-					},
-					"daily": {
-						"temperature": [{"date": "2026-06-01T00:00+00:00", "max": 26, "min": 15, "avg": 20}],
-						"astro": [{"date": "2026-06-01T00:00+00:00", "sunrise": {"time": "05:00"}, "sunset": {"time": "19:30"}}]
-					}
-				}
-			}`))
-			return
-		}
-		_, _ = w.Write([]byte(`{"status":"ok","timezone":"UTC"}`))
-	}))
-	defer srv.Close()
-
-	orig := CAIYUNAPI
-	CAIYUNAPI = srv.URL + "/v2.6/%s/%s/weather?lang=%s&dailysteps=%s&hourlysteps=%s&alert=true&unit=metric:v2&begin=%s&granu=%s"
-	defer func() { CAIYUNAPI = orig }()
-
-	keyFile := writeTempKeyFile(t, "cy-secret")
-	c := &CaiyunConfig{apiKeyFile: keyFile, lang: "en", debug: false}
-	data, err := c.Fetch("39.9,116.4", 1)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	if data.Location != "北京市东城区" {
-		t.Errorf("Location: got %q, want %q", data.Location, "北京市东城区")
-	}
-	if data.GeoLoc == nil {
-		t.Fatal("expected GeoLoc")
-	}
-	assertApprox(t, "Latitude", data.GeoLoc.Latitude, 39.9)
-	assertApprox(t, "Longitude", data.GeoLoc.Longitude, 116.4)
-	if data.Current.Code != iface.CodeSunny {
-		t.Errorf("Current.Code: got %v, want %v", data.Current.Code, iface.CodeSunny)
-	}
-	assertApprox(t, "Current.TempC", *data.Current.TempC, 23.5)
-	if len(data.Forecast) != 1 || len(data.Forecast[0].Slots) < 1 {
 		t.Errorf("unexpected forecast: %+v", data.Forecast)
 	}
 }

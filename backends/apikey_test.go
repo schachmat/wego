@@ -175,7 +175,7 @@ func TestBackendFlagsRegistered(t *testing.T) {
 	owm := &owmConfig{}
 	owm.Setup()
 
-	caiyun := &CaiyunConfig{}
+	caiyun := &caiyunConfig{}
 	caiyun.Setup()
 
 	openmeteo := &openmeteoConfig{}

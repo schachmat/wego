@@ -2,7 +2,6 @@ package backends
 
 import (
 	"encoding/json"
-	"math"
 	"os"
 	"path/filepath"
 	"testing"
@@ -160,55 +159,5 @@ func TestWWOUnmarshalLang(t *testing.T) {
 	var badResp wwoResponse
 	if err := wwoUnmarshalLang([]byte(`{invalid`), &badResp, "de"); err == nil {
 		t.Fatal("expected error for malformed JSON")
-	}
-}
-
-// --- Caiyun ---
-
-func TestCaiyunParseCoordinates(t *testing.T) {
-	lat, lng, err := ParseCoordinates("39.9042,116.4074")
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if math.Abs(lat-39.9042) > 1e-6 || math.Abs(lng-116.4074) > 1e-6 {
-		t.Errorf("got (%v, %v)", lat, lng)
-	}
-
-	lat, lng, err = ParseCoordinates("-33.8688,-70.6693")
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if math.Abs(lat+33.8688) > 1e-6 || math.Abs(lng+70.6693) > 1e-6 {
-		t.Errorf("got (%v, %v)", lat, lng)
-	}
-
-	for _, bad := range []string{"onlyone", "1,2,3", "abc,2", "1,xyz"} {
-		if _, _, err := ParseCoordinates(bad); err == nil {
-			t.Errorf("expected error for %q, got nil", bad)
-		}
-	}
-}
-
-func TestCaiyunSkyconMapping(t *testing.T) {
-	expected := map[string]iface.WeatherCode{
-		"CLEAR_DAY":           iface.CodeSunny,
-		"CLEAR_NIGHT":         iface.CodeSunny,
-		"PARTLY_CLOUDY_DAY":   iface.CodePartlyCloudy,
-		"PARTLY_CLOUDY_NIGHT": iface.CodePartlyCloudy,
-		"CLOUDY":              iface.CodeCloudy,
-		"LIGHT_RAIN":          iface.CodeLightRain,
-		"MODERATE_RAIN":       iface.CodeLightRain,
-		"HEAVY_RAIN":          iface.CodeHeavyRain,
-		"STORM_RAIN":          iface.CodeHeavyRain,
-		"FOG":                 iface.CodeFog,
-		"LIGHT_SNOW":          iface.CodeLightSnow,
-		"HEAVY_SNOW":          iface.CodeHeavySnow,
-		"DUST":                iface.CodeUnknown,
-		"WIND":                iface.CodeUnknown,
-	}
-	for skycon, want := range expected {
-		if got, ok := SkyconToIfaceCode[skycon]; !ok || got != want {
-			t.Errorf("SkyconToIfaceCode[%q] = (%v, %v), want (%v, true)", skycon, got, ok, want)
-		}
 	}
 }
