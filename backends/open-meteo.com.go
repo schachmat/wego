@@ -277,7 +277,11 @@ func (opmeteo *openmeteoConfig) Fetch(location string, numdays int) (iface.Data,
 		return iface.Data{}, fmt.Errorf("number of days must be at least 1")
 	}
 
-	loc, err := parseOpenMeteoLocation(location)
+	coords, displayName, err := ResolveLatLon(location)
+	if err != nil {
+		return iface.Data{}, err
+	}
+	loc, err := parseOpenMeteoLocation(coords)
 	if err != nil {
 		return iface.Data{}, err
 	}
@@ -318,7 +322,7 @@ func (opmeteo *openmeteoConfig) Fetch(location string, numdays int) (iface.Data,
 	}
 
 	ret.Current = parseCurCond(resp.Current)
-	ret.Location = location
+	ret.Location = displayName
 	if resp.Latitude != 0 || resp.Longitude != 0 {
 		ret.GeoLoc = &iface.LatLon{Latitude: float32(resp.Latitude), Longitude: float32(resp.Longitude)}
 	}

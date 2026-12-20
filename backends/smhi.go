@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"github.com/schachmat/wego/iface"
 	"io"
-	"regexp"
 	"strings"
 	"time"
 )
@@ -115,11 +114,12 @@ func (c *smhiConfig) fetch(url string) (*smhiResponse, error) {
 
 func (c *smhiConfig) Fetch(location string, numDays int) (iface.Data, error) {
 	var ret iface.Data
-	if matched, err := regexp.MatchString(`^-?[0-9]*(\.[0-9]+)?,-?[0-9]*(\.[0-9]+)?$`, location); !matched || err != nil {
-		return iface.Data{}, fmt.Errorf("the smhi backend only supports latitude,longitude pairs as location (e.g. 59.329,18.068 for Stockholm), got %q", location)
+	coords, displayName, err := ResolveLatLon(location)
+	if err != nil {
+		return iface.Data{}, fmt.Errorf("smhi: %w", err)
 	}
 
-	s := strings.Split(location, ",")
+	s := strings.Split(coords, ",")
 	requestUrl := fmt.Sprintf(smhiWuri, s[1], s[0])
 
 	resp, err := c.fetch(requestUrl)
@@ -139,7 +139,7 @@ func (c *smhiConfig) Fetch(location string, numDays int) (iface.Data, error) {
 		coordinates := resp.Geometry.Coordinates
 		ret.GeoLoc = &iface.LatLon{Latitude: coordinates[1], Longitude: coordinates[0]}
 	}
-	ret.Location = location + " (Forecast provided by SMHI)"
+	ret.Location = displayName + " (Forecast provided by SMHI)"
 	return ret, nil
 }
 

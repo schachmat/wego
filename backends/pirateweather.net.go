@@ -39,13 +39,18 @@ func (c *pirateweatherConfig) Fetch(location string, numdays int) (iface.Data, e
 	}
 	c.apiKey = apiKey
 
+	coords, displayName, err := ResolveLatLon(location)
+	if err != nil {
+		return iface.Data{}, err
+	}
+
 	if c.debug {
-		log.Printf("pirateweather location %v", location)
+		log.Printf("pirateweather location %v (%v)", displayName, coords)
 	}
 
 	res := iface.Data{}
-	res.Location = location
-	reqURI := fmt.Sprintf("%s/%s/%s?extend=hourly&units=si", pirateweatherURI, c.apiKey, location)
+	res.Location = displayName
+	reqURI := fmt.Sprintf("%s/%s/%s?extend=hourly&units=si", pirateweatherURI, c.apiKey, coords)
 	apiRes, err := httpClient.Get(reqURI)
 	if err != nil {
 		return iface.Data{}, fmt.Errorf("failed to fetch pirateweather data: %s", RedactAPIKey(err.Error(), c.apiKey))
@@ -63,7 +68,7 @@ func (c *pirateweatherConfig) Fetch(location string, numdays int) (iface.Data, e
 	}
 
 	if c.debug {
-		safeURI := fmt.Sprintf("%s/REDACTED/%s?extend=hourly&units=si", pirateweatherURI, location)
+		safeURI := fmt.Sprintf("%s/REDACTED/%s?extend=hourly&units=si", pirateweatherURI, coords)
 		log.Println("pirateweather request:", safeURI)
 		log.Println("pirateweather status code:", apiRes.StatusCode)
 		log.Println("pirateweather response:", string(body))

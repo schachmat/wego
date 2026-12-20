@@ -341,7 +341,11 @@ func (c *CaiyunConfig) Fetch(location string, numdays int) (iface.Data, error) {
 	if c.debug {
 		log.Printf("caiyun location %v", location)
 	}
-	lat, lng, err := ParseCoordinates(location)
+	coords, _, err := ResolveLatLon(location)
+	if err != nil {
+		return iface.Data{}, err
+	}
+	lat, lng, err := ParseCoordinates(coords)
 	if err != nil {
 		return iface.Data{}, err
 	}

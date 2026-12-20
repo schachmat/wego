@@ -350,7 +350,11 @@ func (c *weatherXuConfig) Fetch(location string, numdays int) (iface.Data, error
 	}
 	c.apiKey = apiKey
 
-	loc, err := parseWeatherXuLocation(location)
+	coords, displayName, err := ResolveLatLon(location)
+	if err != nil {
+		return iface.Data{}, err
+	}
+	loc, err := parseWeatherXuLocation(coords)
 	if err != nil {
 		return iface.Data{}, err
 	}
@@ -374,7 +378,7 @@ func (c *weatherXuConfig) Fetch(location string, numdays int) (iface.Data, error
 		ret.Forecast = forecast
 	}
 	ret.GeoLoc = &iface.LatLon{Latitude: float32(resp.Data.Latitude), Longitude: float32(resp.Data.Longitude)}
-	ret.Location = location
+	ret.Location = displayName
 
 	return ret, nil
 }

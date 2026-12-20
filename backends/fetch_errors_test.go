@@ -1,6 +1,8 @@
 package backends
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
@@ -41,6 +43,19 @@ func TestFetchMissingAPIKeysAndFiles(t *testing.T) {
 }
 
 func TestFetchInvalidInputs(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"results":[]}`))
+	}))
+	defer srv.Close()
+
+	origURI, origCache := geocodeURI, geocodeCacheDir
+	geocodeURI = srv.URL + "?name=%s"
+	geocodeCacheDir = t.TempDir()
+	defer func() {
+		geocodeURI = origURI
+		geocodeCacheDir = origCache
+	}()
+
 	badJSON := filepath.Join(t.TempDir(), "bad.json")
 	if err := os.WriteFile(badJSON, []byte("{not json"), 0600); err != nil {
 		t.Fatal(err)
