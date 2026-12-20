@@ -454,6 +454,10 @@ func (c *aatConfig) printDay(day iface.Day) (ret []string) {
 		ret = append(ret, "└"+strings.Join(bars, "┴")+"┘")
 	}
 
+	if astroLine := formatSunAstroPlain(day.Astronomy); astroLine != "" {
+		ret = append(ret, astroLine)
+	}
+
 	return ret
 }
 
