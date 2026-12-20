@@ -650,16 +650,22 @@ func TestMainCLI(t *testing.T) {
 		}
 	})
 
-	t.Run("unknown frontend fails", func(t *testing.T) {
+	t.Run("unknown frontend fails without fetching", func(t *testing.T) {
+		fake := &fakeLangBackend{}
+		iface.AllBackends["fake-fe-check"] = fake
+		t.Cleanup(func() { delete(iface.AllBackends, "fake-fe-check") })
+
 		tmp := t.TempDir()
 		wegorc := filepath.Join(tmp, "wegorc")
-		fixture := writeCLIFixture(t, tmp)
-		_, stderr, code := runWegoCLI(t, wegorc, "--backend", "json", "--frontend", "nonexistent", "--cache-ttl", "0", "-l", fixture)
+		_, stderr, code := runWegoCLI(t, wegorc, "--backend", "fake-fe-check", "--frontend", "nonexistent", "--cache-ttl", "0", "-l", "Berlin")
 		if code == 0 {
 			t.Fatal("expected non-zero exit for unknown frontend")
 		}
 		if !strings.Contains(stderr, "could not find selected frontend") {
 			t.Errorf("unexpected stderr: %s", stderr)
+		}
+		if fake.fetches != 0 {
+			t.Errorf("expected backend Fetch not to be called for unknown frontend, got %d call(s)", fake.fetches)
 		}
 	})
 
