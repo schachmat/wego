@@ -345,6 +345,8 @@ func TestParseUnitSystem(t *testing.T) {
 		{"imperial", iface.UnitsImperial},
 		{"si", iface.UnitsSi},
 		{"metric-ms", iface.UnitsMetricMs},
+		{"metric-bft", iface.UnitsMetricBft},
+		{"imperial-bft", iface.UnitsImperialBft},
 		{"unknown", iface.UnitsMetric},
 		{"", iface.UnitsMetric},
 	}

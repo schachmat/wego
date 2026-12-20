@@ -124,14 +124,50 @@ const (
 	UnitsImperial
 	UnitsSi
 	UnitsMetricMs
+	UnitsMetricBft
+	UnitsImperialBft
 )
 
+// beaufortScale converts wind speed in km/h to the Beaufort number (0-12)
+// using standard WMO thresholds.
+func beaufortScale(spdKmph float32) float32 {
+	switch {
+	case spdKmph < 1:
+		return 0
+	case spdKmph < 6:
+		return 1
+	case spdKmph < 12:
+		return 2
+	case spdKmph < 20:
+		return 3
+	case spdKmph < 29:
+		return 4
+	case spdKmph < 39:
+		return 5
+	case spdKmph < 50:
+		return 6
+	case spdKmph < 62:
+		return 7
+	case spdKmph < 75:
+		return 8
+	case spdKmph < 89:
+		return 9
+	case spdKmph < 103:
+		return 10
+	case spdKmph < 118:
+		return 11
+	default:
+		return 12
+	}
+}
+
 func (u UnitSystem) Temp(tempC float32) (res float32, unit string) {
-	if u == UnitsMetric || u == UnitsMetricMs {
+	switch u {
+	case UnitsMetric, UnitsMetricMs, UnitsMetricBft:
 		return tempC, "°C"
-	} else if u == UnitsImperial {
+	case UnitsImperial, UnitsImperialBft:
 		return tempC*1.8 + 32, "°F"
-	} else if u == UnitsSi {
+	case UnitsSi:
 		return tempC + 273.16, "K"
 	}
 	log.Fatalln("Unknown unit system:", u)
@@ -139,19 +175,23 @@ func (u UnitSystem) Temp(tempC float32) (res float32, unit string) {
 }
 
 func (u UnitSystem) Speed(spdKmph float32) (res float32, unit string) {
-	if u == UnitsMetric {
+	switch u {
+	case UnitsMetric:
 		return spdKmph, "km/h"
-	} else if u == UnitsImperial {
+	case UnitsImperial:
 		return spdKmph / 1.609, "mph"
-	} else if u == UnitsSi || u == UnitsMetricMs {
+	case UnitsSi, UnitsMetricMs:
 		return spdKmph / 3.6, "m/s"
+	case UnitsMetricBft, UnitsImperialBft:
+		return beaufortScale(spdKmph), "Bft"
 	}
 	log.Fatalln("Unknown unit system:", u)
 	return
 }
 
 func (u UnitSystem) Distance(distM float32) (res float32, unit string) {
-	if u == UnitsMetric || u == UnitsSi || u == UnitsMetricMs {
+	switch u {
+	case UnitsMetric, UnitsSi, UnitsMetricMs, UnitsMetricBft:
 		if distM < 1 {
 			return distM * 1000, "mm"
 		} else if distM < 1000 {
@@ -159,7 +199,7 @@ func (u UnitSystem) Distance(distM float32) (res float32, unit string) {
 		} else {
 			return distM / 1000, "km"
 		}
-	} else if u == UnitsImperial {
+	case UnitsImperial, UnitsImperialBft:
 		res, unit = distM/0.0254, "in"
 		if res < 3*12 { // 1yd = 3ft, 1ft = 12in
 			return

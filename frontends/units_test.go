@@ -1,0 +1,76 @@
+package frontends
+
+import (
+	"strings"
+	"testing"
+
+	runewidth "github.com/mattn/go-runewidth"
+	"github.com/schachmat/wego/iface"
+)
+
+func TestDualTempFormatting(t *testing.T) {
+	orig := dualTemp
+	dualTemp = true
+	defer func() { dualTemp = orig }()
+
+	aat := &aatConfig{unit: iface.UnitsMetric}
+	emoji := &emojiConfig{unit: iface.UnitsMetric}
+	md := &mdConfig{unit: iface.UnitsMetric}
+
+	t.Run("nil temperature", func(t *testing.T) {
+		empty := iface.Cond{}
+		aatOut := stripANSI(aat.formatTemp(empty))
+		if !strings.Contains(aatOut, "? °C / °F") || runewidth.StringWidth(aatOut) != 15 {
+			t.Errorf("unexpected aat nil dualTemp: %q (width %d)", aatOut, runewidth.StringWidth(aatOut))
+		}
+		emojiOut := stripANSI(emoji.formatTemp(empty))
+		if !strings.Contains(emojiOut, "? °C/°F") || runewidth.StringWidth(emojiOut) != 12 {
+			t.Errorf("unexpected emoji nil dualTemp: %q (width %d)", emojiOut, runewidth.StringWidth(emojiOut))
+		}
+		if got := md.formatTemp(empty); got != "? °C / °F" {
+			t.Errorf("unexpected md nil dualTemp: %q", got)
+		}
+	})
+
+	t.Run("positive and negative temperatures", func(t *testing.T) {
+		warm := iface.Cond{TempC: floatPtr(20)}
+		aatWarm := stripANSI(aat.formatTemp(warm))
+		if !strings.Contains(aatWarm, "20°C / 68°F") || runewidth.StringWidth(aatWarm) != 15 {
+			t.Errorf("unexpected aat warm dualTemp: %q (width %d)", aatWarm, runewidth.StringWidth(aatWarm))
+		}
+		emojiWarm := stripANSI(emoji.formatTemp(warm))
+		if !strings.Contains(emojiWarm, "20°C/68°F") || runewidth.StringWidth(emojiWarm) != 12 {
+			t.Errorf("unexpected emoji warm dualTemp: %q (width %d)", emojiWarm, runewidth.StringWidth(emojiWarm))
+		}
+		if got := md.formatTemp(warm); got != "20 °C / 68 °F" {
+			t.Errorf("unexpected md warm dualTemp: %q", got)
+		}
+
+		cold := iface.Cond{TempC: floatPtr(-10), FeelsLikeC: floatPtr(-15)}
+		if got := md.formatTemp(cold); got != "-10 (-15) °C / 14 (5) °F" {
+			t.Errorf("unexpected md cold dualTemp with feels-like: %q", got)
+		}
+		aatCold := stripANSI(aat.formatTemp(cold))
+		if !strings.Contains(aatCold, "-10°C / 14°F") || runewidth.StringWidth(aatCold) != 15 {
+			t.Errorf("unexpected aat cold dualTemp: %q (width %d)", aatCold, runewidth.StringWidth(aatCold))
+		}
+	})
+}
+
+func TestBeaufortWindRendering(t *testing.T) {
+	cond := iface.Cond{
+		WindspeedKmph: floatPtr(25), // Beaufort 4
+		WindGustKmph:  floatPtr(45), // Beaufort 6
+		WinddirDegree: intPtr(180),
+	}
+
+	aat := &aatConfig{unit: iface.UnitsMetricBft}
+	if got := stripANSI(aat.formatWind(cond)); !strings.Contains(got, "4 – 6 Bft") {
+		t.Errorf("expected Beaufort wind in aat, got %q", got)
+	}
+
+	md := &mdConfig{unit: iface.UnitsImperialBft}
+	if got := md.formatWind(cond); got != "↑ 4 – 6 Bft" {
+		t.Errorf("expected Beaufort wind in markdown, got %q", got)
+	}
+}
