@@ -144,6 +144,24 @@ func (c *CaiyunConfig) GetWeatherDataFromLocalBegin(lng float64, lat float64, nu
 	return weatherData, nil
 }
 
+func caiyunAlertSeverity(code string) string {
+	if len(code) < 2 {
+		return ""
+	}
+	switch code[len(code)-2:] {
+	case "01":
+		return "Advisory"
+	case "02":
+		return "Watch"
+	case "03":
+		return "Warning"
+	case "04":
+		return "Extreme"
+	default:
+		return ""
+	}
+}
+
 func parseCaiyunClockTime(date time.Time, hhmm string) (time.Time, error) {
 	s := strings.Split(hhmm, ":")
 	if len(s) < 2 {
@@ -302,6 +320,13 @@ func parseCaiyunData(weatherData *CaiyunWeather, numdays int) (iface.Data, error
 			Latitude:  float32(weatherData.Location[0]),
 			Longitude: float32(weatherData.Location[1]),
 		}
+	}
+	for _, a := range weatherData.Result.Alert.Content {
+		res.Alerts = append(res.Alerts, iface.Alert{
+			Title:       a.Title,
+			Severity:    caiyunAlertSeverity(a.Code),
+			Description: a.Description,
+		})
 	}
 	return res, nil
 }

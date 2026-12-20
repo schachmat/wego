@@ -14,6 +14,14 @@ import (
 	"github.com/schachmat/wego/iface"
 )
 
+type weatherApiAlert struct {
+	Headline string `json:"headline"`
+	Severity string `json:"severity"`
+	Event    string `json:"event"`
+	Desc     string `json:"desc"`
+	Expires  string `json:"expires"`
+}
+
 type weatherApiResponse struct {
 	Location struct {
 		Name    string `json:"name"`
@@ -23,6 +31,9 @@ type weatherApiResponse struct {
 	Forecast struct {
 		List []forecastBlock `json:"forecastday"`
 	} `json:"forecast"`
+	Alerts struct {
+		Alert []weatherApiAlert `json:"alert"`
+	} `json:"alerts"`
 }
 
 type currentCond struct {
@@ -65,7 +76,7 @@ type weatherApiConfig struct {
 }
 
 var (
-	weatherApiURI = "https://api.weatherapi.com/v1/forecast.json?key=%s&q=%s&days=%s&aqi=no&alerts=no&lang=%s"
+	weatherApiURI = "https://api.weatherapi.com/v1/forecast.json?key=%s&q=%s&days=%s&aqi=no&alerts=yes&lang=%s"
 )
 
 var (
@@ -222,6 +233,36 @@ func (c *weatherApiConfig) parseCurCond(forecastInfo currentCond) (iface.Cond, e
 	return ret, nil
 }
 
+func parseWeatherAPIAlerts(alerts []weatherApiAlert) []iface.Alert {
+	if len(alerts) == 0 {
+		return nil
+	}
+	out := make([]iface.Alert, 0, len(alerts))
+	for _, a := range alerts {
+		title := a.Event
+		if title == "" {
+			title = a.Headline
+		}
+		desc := a.Desc
+		if desc == "" {
+			desc = a.Headline
+		}
+		var expires time.Time
+		if a.Expires != "" {
+			if t, err := time.Parse(time.RFC3339, a.Expires); err == nil {
+				expires = t
+			}
+		}
+		out = append(out, iface.Alert{
+			Title:       title,
+			Severity:    a.Severity,
+			Description: desc,
+			Expires:     expires,
+		})
+	}
+	return out
+}
+
 func (c *weatherApiConfig) Fetch(location string, numdays int) (iface.Data, error) {
 	var ret iface.Data
 
@@ -246,6 +287,7 @@ func (c *weatherApiConfig) Fetch(location string, numdays int) (iface.Data, erro
 		return iface.Data{}, fmt.Errorf("failed to parse weather data: %w", err)
 	}
 	ret.Location = fmt.Sprintf("%s, %s", resp.Location.Name, resp.Location.Country)
+	ret.Alerts = parseWeatherAPIAlerts(resp.Alerts.Alert)
 
 	if numdays == 0 {
 		return ret, nil

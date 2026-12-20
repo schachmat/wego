@@ -239,6 +239,13 @@ func (c *mdConfig) Render(r iface.Data, unitSystem iface.UnitSystem) {
 	_, _ = fmt.Fprintln(stdout, " "+mdPad(fmt.Sprintf("👁️ %s", contentStrings[3]), 25))       // Visibility
 	_, _ = fmt.Fprintln(stdout, " "+mdPad(fmt.Sprintf("💧 %s", contentStrings[4]), 25))        // Rain
 
+	if len(r.Alerts) > 0 {
+		_, _ = fmt.Fprintln(stdout)
+		for _, a := range r.Alerts {
+			_, _ = fmt.Fprintln(stdout, formatAlertMarkdown(a))
+		}
+	}
+
 	if len(r.Forecast) == 0 {
 		return
 	}
