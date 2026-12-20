@@ -148,14 +148,14 @@ func (c *weatherApiConfig) fetch(apiURL, safeURL string) (*weatherApiResponse, e
 	if err != nil {
 		var urlErr *url.Error
 		if errors.As(err, &urlErr) {
-			return nil, fmt.Errorf("unable to get (%s): %v", safeURL, urlErr.Err)
+			return nil, fmt.Errorf("unable to get (%s): %w", safeURL, urlErr.Err)
 		}
-		return nil, fmt.Errorf("unable to get (%s): %v", safeURL, err)
+		return nil, fmt.Errorf("unable to get (%s): %w", safeURL, err)
 	}
 	defer func() { _ = res.Body.Close() }()
 	body, err := io.ReadAll(res.Body)
 	if err != nil {
-		return nil, fmt.Errorf("unable to read response body (%s): %v", safeURL, err)
+		return nil, fmt.Errorf("unable to read response body (%s): %w", safeURL, err)
 	}
 
 	if c.debug {
@@ -164,7 +164,7 @@ func (c *weatherApiConfig) fetch(apiURL, safeURL string) (*weatherApiResponse, e
 
 	var resp weatherApiResponse
 	if err := json.Unmarshal(body, &resp); err != nil {
-		return nil, fmt.Errorf("unable to unmarshal response (%s): %v\nThe json body is: %s", safeURL, err, string(body))
+		return nil, fmt.Errorf("unable to unmarshal response (%s): %w\nThe json body is: %s", safeURL, err, string(body))
 	}
 
 	return &resp, nil

@@ -68,7 +68,7 @@ func parseConfigAndFlags(fs *flag.FlagSet, configPath string, args []string, std
 	// their symlinks intact and unchanged configs are not touched unnecessarily.
 	if !bytes.Equal(oldConf.Bytes(), newConf.Bytes()) {
 		if ofs, err := cf.Seek(0, io.SeekStart); err != nil || ofs != 0 {
-			return fmt.Errorf("failed to seek to beginning of %s: %v", configPath, err)
+			return fmt.Errorf("failed to seek to beginning of %s: %w", configPath, err)
 		}
 		if err := cf.Truncate(0); err != nil {
 			return fmt.Errorf("failed to truncate %s: %w", configPath, err)

@@ -55,12 +55,7 @@ func (c *pirateweatherConfig) Fetch(location string, numdays int) (iface.Data, e
 	if err != nil {
 		return iface.Data{}, fmt.Errorf("failed to fetch pirateweather data: %s", RedactAPIKey(err.Error(), c.apiKey))
 	}
-	defer func(Body io.ReadCloser) {
-		err := Body.Close()
-		if err != nil {
-			fmt.Println("Failed to close pirateweather response body:", err)
-		}
-	}(apiRes.Body)
+	defer func() { _ = apiRes.Body.Close() }()
 
 	body, err := io.ReadAll(apiRes.Body)
 	if err != nil {

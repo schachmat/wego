@@ -62,7 +62,7 @@ func resolveConfigPath() (string, error) {
 		// Fall back to $HOME/.wegorc if UserConfigDir is unavailable
 		home, err := os.UserHomeDir()
 		if err != nil {
-			return "", fmt.Errorf("could not determine config directory: %v", err)
+			return "", fmt.Errorf("could not determine config directory: %w", err)
 		}
 		return filepath.Join(home, ".wegorc"), nil
 	}
@@ -70,7 +70,7 @@ func resolveConfigPath() (string, error) {
 	const configDirPermissions = 0755
 	xdgPath := filepath.Join(userConfigDir, "wego", "wegorc")
 	if err := os.MkdirAll(filepath.Dir(xdgPath), configDirPermissions); err != nil {
-		return "", fmt.Errorf("could not create config directory %s: %v", filepath.Dir(xdgPath), err)
+		return "", fmt.Errorf("could not create config directory %s: %w", filepath.Dir(xdgPath), err)
 	}
 	return xdgPath, nil
 }

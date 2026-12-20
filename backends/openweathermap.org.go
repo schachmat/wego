@@ -97,10 +97,10 @@ func (c *openWeatherConfig) fetch(url string) (*openWeatherResponse, error) {
 		return nil, fmt.Errorf(" Unable to get (%s) %s", safeURL, RedactAPIKey(err.Error(), c.apiKey))
 	}
 	url = safeURL
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	body, err := io.ReadAll(res.Body)
 	if err != nil {
-		return nil, fmt.Errorf("Unable to read response body (%s): %v", url, err)
+		return nil, fmt.Errorf("unable to read response body (%s): %w", url, err)
 	}
 
 	if c.debug {
@@ -114,10 +114,10 @@ func (c *openWeatherConfig) fetch(url string) (*openWeatherResponse, error) {
 
 	var resp openWeatherResponse
 	if err = json.Unmarshal(body, &resp); err != nil {
-		return nil, fmt.Errorf("Unable to unmarshal response (%s): %v\nThe json body is: %s", url, err, string(body))
+		return nil, fmt.Errorf("unable to unmarshal response (%s): %w\nThe json body is: %s", url, err, string(body))
 	}
 	if resp.Cod != "200" {
-		return nil, fmt.Errorf("Erroneous response body: %s", string(body))
+		return nil, fmt.Errorf("erroneous response body: %s", string(body))
 	}
 	return &resp, nil
 }
@@ -126,7 +126,7 @@ func openWeatherErrorReponseHandler(body []byte, url string) error {
 	var resp openWeatherErrorReponse
 
 	if err := resp.UnmarshalJSON(body); err != nil {
-		return fmt.Errorf("unable to unmarshal error response (%s): %v\nThe json body is: %s", url, err, string(body))
+		return fmt.Errorf("unable to unmarshal error response (%s): %w\nThe json body is: %s", url, err, string(body))
 	}
 
 	return resp

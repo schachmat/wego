@@ -304,7 +304,7 @@ func (opmeteo *openmeteoConfig) Fetch(location string, numdays int) (iface.Data,
 		_ = res.Body.Close()
 		return iface.Data{}, fmt.Errorf("unable to get weather data: http status %d", res.StatusCode)
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 
 	body, err := io.ReadAll(res.Body)
 	if err != nil {

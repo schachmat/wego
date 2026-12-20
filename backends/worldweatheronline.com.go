@@ -274,7 +274,7 @@ func (c *wwoConfig) getCoordinatesFromAPI(queryParams []string, res chan *iface.
 		res <- nil
 		return
 	}
-	defer hres.Body.Close()
+	defer func() { _ = hres.Body.Close() }()
 
 	body, err := io.ReadAll(hres.Body)
 
@@ -342,7 +342,7 @@ func (c *wwoConfig) Fetch(loc string, numdays int) (iface.Data, error) {
 		_ = res.Body.Close()
 		return iface.Data{}, fmt.Errorf("unable to get weather data: http status %d", res.StatusCode)
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 
 	body, err := io.ReadAll(res.Body)
 	if err != nil {

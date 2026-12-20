@@ -28,7 +28,7 @@ func (c *jsnConfig) Render(r iface.Data, unitSystem iface.UnitSystem) {
 	if err != nil {
 		log.Fatal(err)
 	}
-	os.Stdout.Write(b)
+	_, _ = os.Stdout.Write(b)
 }
 
 func init() {
