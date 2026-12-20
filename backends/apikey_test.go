@@ -159,6 +159,9 @@ func TestBackendFlagsRegistered(t *testing.T) {
 	weather := &weatherApiConfig{}
 	weather.Setup()
 
+	weatherxu := &weatherXuConfig{}
+	weatherxu.Setup()
+
 	wwo := &wwoConfig{}
 	wwo.Setup()
 
@@ -173,6 +176,8 @@ func TestBackendFlagsRegistered(t *testing.T) {
 		"pirateweather-api-key-file",
 		"weather-api-key",
 		"weather-api-key-file",
+		"weatherxu-api-key",
+		"weatherxu-api-key-file",
 		"wwo-api-key",
 		"wwo-api-key-file",
 	}
