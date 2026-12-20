@@ -7,6 +7,7 @@ import (
 	"io"
 	"log"
 	"math"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -323,9 +324,9 @@ func (c *openWeatherConfig) Fetch(location string, numdays int) (iface.Data, err
 		s := strings.Split(location, ",")
 		loc = fmt.Sprintf("lat=%s&lon=%s", s[0], s[1])
 	} else if matched, err = regexp.MatchString(`^[0-9].*`, location); matched && err == nil {
-		loc = "zip=" + location
+		loc = "zip=" + url.QueryEscape(location)
 	} else {
-		loc = "q=" + location
+		loc = "q=" + url.QueryEscape(location)
 	}
 
 	resp, err := c.fetch(fmt.Sprintf(openweatherURI, loc, c.apiKey, c.lang))

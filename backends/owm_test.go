@@ -73,7 +73,10 @@ func TestOWMParseCondExtendedFields(t *testing.T) {
 }
 
 func TestOWMFetchExtendedFields(t *testing.T) {
+	var gotQ, gotRawQuery string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotQ = r.URL.Query().Get("q")
+		gotRawQuery = r.URL.RawQuery
 		_, _ = w.Write([]byte(`{
 			"cod": "200",
 			"city": {
@@ -100,9 +103,13 @@ func TestOWMFetchExtendedFields(t *testing.T) {
 	defer func() { openweatherURI = orig }()
 
 	c := &openWeatherConfig{apiKey: "owm-test-key", lang: "en"}
-	data, err := c.Fetch("37.7749,-122.4194", 1)
+	data, err := c.Fetch("San Francisco", 1)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if gotQ != "San Francisco" || gotRawQuery == "" {
+		t.Errorf("expected query q=San Francisco, got q=%q raw=%q", gotQ, gotRawQuery)
 	}
 
 	if data.GeoLoc == nil {
