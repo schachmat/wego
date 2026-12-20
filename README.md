@@ -25,7 +25,7 @@
 ## Dependencies
 
 * A [working](https://golang.org/doc/install#testing) [Go](https://golang.org/)
-  [1.20](https://golang.org/doc/go1.20) environment
+  [1.27](https://go.dev/doc/go1.27) environment
 * utf-8 terminal with 256 colors (for `ascii-art-table` and `emoji` frontends)
 * A monospaced font containing all the required runes (e.g. `dejavu sans mono`)
 * An API key for most backends (see Setup below; `open-meteo`, `smhi`, and `yr.no` are free and keyless)
@@ -86,10 +86,10 @@ wego -a work 4
 
 For backends requiring an API key, you can specify the key directly with `*-api-key` or provide a path to a key file using `*-api-key-file` (e.g. `owm-api-key-file=/path/to/key.txt`). When both are specified, `*-api-key` takes precedence.
 
-__[Open-Meteo](https://open-meteo.com/)__ — free, no API key required:
+__[Open-Meteo](https://open-meteo.com/)__ — free, no API key required (requires `lat,lon` location):
 ```
 backend=openmeteo
-location=New York
+location=40.71,-74.01
 ```
 
 __[SMHI](https://www.smhi.se/)__ — free, no API key required (Sweden and surrounding areas):
@@ -159,7 +159,7 @@ location=/path/to/weather.json
 
 ## Frontends
 
-Select a frontend with the `--frontend` flag or by setting `frontend=…` in `.wegorc`.
+Select a frontend with the `--frontend` flag or by setting `frontend=…` in `wegorc`.
 
 | Frontend | Description |
 |---|---|
@@ -175,7 +175,7 @@ Example: `wego --frontend emoji London`
 Both `ascii-art-table` and `emoji` frontends display temperatures and wind
 speeds in color by default. To disable colors:
 
-* Pass `--monochrome` as a flag, or add it to `.wegorc` to make it permanent:
+* Pass `--monochrome` as a flag, or add it to `wegorc` to make it permanent:
   ```
   monochrome=true
   ```
