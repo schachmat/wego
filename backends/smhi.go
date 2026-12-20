@@ -88,26 +88,26 @@ func (c *smhiConfig) Setup() {
 func (c *smhiConfig) fetch(url string) (*smhiResponse, error) {
 	resp, err := httpClient.Get(url)
 	if err != nil {
-		return nil, fmt.Errorf("Unable to get (%s): %v", url, err)
+		return nil, fmt.Errorf("unable to get (%s): %w", url, err)
 	} else if resp.StatusCode != 200 {
 		body, _ := io.ReadAll(resp.Body)
 		quip := ""
 		if string(body) == "Requested point is out of bounds" {
 			quip = "\nPlease note that SMHI only service the nordic countries."
 		}
-		return nil, fmt.Errorf("Unable to get (%s): http status %d, %s%s", url, resp.StatusCode, body, quip)
+		return nil, fmt.Errorf("unable to get (%s): http status %d, %s%s", url, resp.StatusCode, body, quip)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, fmt.Errorf("Unable to read response body (%s): %v", url, err)
+		return nil, fmt.Errorf("unable to read response body (%s): %w", url, err)
 	}
 
 	var response smhiResponse
 	err = json.Unmarshal(body, &response)
 	if err != nil {
-		return nil, fmt.Errorf("Unable to parse response (%s): %v", url, err)
+		return nil, fmt.Errorf("unable to parse response (%s): %w", url, err)
 	}
 	return &response, nil
 }
@@ -149,7 +149,7 @@ func (c *smhiConfig) parseForecast(response *smhiResponse, numDays int) ([]iface
 	}
 
 	var days []iface.Day
-	var currentTime time.Time = time.Now()
+	currentTime := time.Now()
 	var dayCount = 0
 
 	var day iface.Day
@@ -184,8 +184,8 @@ func (c *smhiConfig) parseCurrent(forecast *smhiResponse) (iface.Cond, error) {
 	if len(forecast.TimeSeries) == 0 {
 		return iface.Cond{}, fmt.Errorf("no forecast in smhi response")
 	}
-	var currentPrediction *smhiTimeSeries = forecast.TimeSeries[0]
-	var currentTime time.Time = time.Now().UTC()
+	currentPrediction := forecast.TimeSeries[0]
+	currentTime := time.Now().UTC()
 
 	for _, prediction := range forecast.TimeSeries {
 		ts, err := time.Parse(time.RFC3339, prediction.Time)

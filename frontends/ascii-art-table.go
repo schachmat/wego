@@ -491,7 +491,7 @@ func (c *aatConfig) Render(r iface.Data, unitSystem iface.UnitSystem) {
 
 	out := c.formatCond(make([]string, 5), r.Current, true)
 	for _, val := range out {
-		fmt.Fprintln(stdout, val)
+		_, _ = fmt.Fprintln(stdout, val)
 	}
 
 	if len(r.Alerts) > 0 {
@@ -509,7 +509,7 @@ func (c *aatConfig) Render(r iface.Data, unitSystem iface.UnitSystem) {
 	}
 	for _, d := range r.Forecast {
 		for _, val := range c.printDay(d) {
-			fmt.Fprintln(stdout, val)
+			_, _ = fmt.Fprintln(stdout, val)
 		}
 	}
 }

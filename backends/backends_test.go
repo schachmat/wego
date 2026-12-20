@@ -265,7 +265,7 @@ func TestOWMFetchHTTP(t *testing.T) {
 		defer srv.Close()
 
 		_, err := c.fetch(srv.URL)
-		if err == nil || !strings.Contains(err.Error(), "Unable to unmarshal") {
+		if err == nil || !strings.Contains(err.Error(), "unable to unmarshal") {
 			t.Fatalf("expected unmarshal error, got %v", err)
 		}
 	})
@@ -277,7 +277,7 @@ func TestOWMFetchHTTP(t *testing.T) {
 		defer srv.Close()
 
 		_, err := c.fetch(srv.URL)
-		if err == nil || !strings.Contains(err.Error(), "Erroneous response body") {
+		if err == nil || !strings.Contains(err.Error(), "erroneous response body") {
 			t.Fatalf("expected erroneous body error, got %v", err)
 		}
 	})
@@ -504,7 +504,7 @@ func TestSMHIFetchHTTP(t *testing.T) {
 		defer srv.Close()
 
 		_, err := c.fetch(srv.URL)
-		if err == nil || !strings.Contains(err.Error(), "Unable to parse response") {
+		if err == nil || !strings.Contains(err.Error(), "unable to parse response") {
 			t.Fatalf("expected parse error, got %v", err)
 		}
 	})
