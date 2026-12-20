@@ -1,8 +1,6 @@
 package main
 
 import (
-	"crypto/sha256"
-	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
@@ -21,11 +19,6 @@ import (
 	"github.com/schachmat/wego/frontends"
 	"github.com/schachmat/wego/iface"
 )
-
-type cacheEntry struct {
-	Expires time.Time  `json:"expires"`
-	Data    iface.Data `json:"data"`
-}
 
 // resolveConfigPath determines the config file path following this priority:
 //  1. $WEGORC environment variable (highest precedence)
@@ -73,53 +66,6 @@ func resolveConfigPath() (string, error) {
 		return "", fmt.Errorf("could not create config directory %s: %w", filepath.Dir(xdgPath), err)
 	}
 	return xdgPath, nil
-}
-
-func cacheFilePath(backend, location string, numdays int) string {
-	key := fmt.Sprintf("%s|%s|%d", backend, location, numdays)
-	hash := sha256.Sum256([]byte(key))
-	return filepath.Join(os.TempDir(), fmt.Sprintf("wego-cache-%x.json", hash))
-}
-
-func loadCache(path string) (iface.Data, bool) {
-	f, err := os.Open(path)
-	if err != nil {
-		return iface.Data{}, false
-	}
-	defer func() { _ = f.Close() }()
-
-	var entry cacheEntry
-	if err := json.NewDecoder(f).Decode(&entry); err != nil {
-		return iface.Data{}, false
-	}
-	if time.Now().After(entry.Expires) {
-		return iface.Data{}, false
-	}
-	return entry.Data, true
-}
-
-func saveCache(path string, data iface.Data, ttl time.Duration) {
-	entry := cacheEntry{
-		Expires: time.Now().Add(ttl),
-		Data:    data,
-	}
-	f, err := os.Create(path)
-	if err != nil {
-		log.Printf("Warning: could not write cache file %s: %v", path, err)
-		return
-	}
-	encErr := json.NewEncoder(f).Encode(entry)
-	closeErr := f.Close()
-	if encErr != nil || closeErr != nil {
-		if encErr != nil {
-			log.Printf("Warning: could not encode cache data to %s: %v", path, encErr)
-		} else {
-			log.Printf("Warning: could not close cache file %s: %v", path, closeErr)
-		}
-		if removeErr := os.Remove(path); removeErr != nil {
-			log.Printf("Warning: could not remove corrupt cache file %s: %v", path, removeErr)
-		}
-	}
 }
 
 func writePluginLists(w io.Writer) {
@@ -318,7 +264,9 @@ func main() {
 			if err != nil {
 				log.Fatalf("Error fetching weather data: %v", err)
 			}
-			saveCache(cachePath, r, *cacheTTL)
+			if err := saveCache(cachePath, r, *cacheTTL); err != nil {
+				log.Printf("Warning: %v", err)
+			}
 		}
 	} else {
 		r, err = be.Fetch(*location, *numdays)
