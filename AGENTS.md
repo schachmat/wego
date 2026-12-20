@@ -62,7 +62,7 @@ All backends **must** normalize API responses into `iface.Cond`'s canonical unit
 - `TempC`, `FeelsLikeC`: degrees Celsius (`°C`).
 - `PrecipM`: **meters per hour** (`m/h`) — *not* millimeters (divide `mm/h` by `1000`).
 - `VisibleDistM`: **meters** (`m`) — *not* kilometers (multiply `km` by `1000`).
-- `WindspeedKmph`, `WindGustKmph`: **km/h** (multiply `m/s` by `3.6`). Note: the doc comment on `WindGustKmph` in `iface/iface.go` mistakenly says "kilometers per second", but the field and unit conversions use `km/h`.
+- `WindspeedKmph`, `WindGustKmph`: **km/h** (multiply `m/s` by `3.6`).
 - `WinddirDegree`: `[0, 359]` (direction wind blows *from*: `0`=N, `90`=E, `180`=S, `270`=W).
 - `ChanceOfRainPercent`, `Humidity`: `[0, 100]`.
 - Optional numeric fields on `iface.Cond` are pointers (`*float32`, `*int`). Frontends **must** nil-check before dereferencing; backends should leave unknown values `nil` rather than fabricating zeros.

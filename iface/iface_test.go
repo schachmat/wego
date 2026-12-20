@@ -34,10 +34,10 @@ func TestUnitSystemTemp(t *testing.T) {
 		{"imperial zero", UnitsImperial, 0, 32, "°F"},
 		{"imperial room", UnitsImperial, 20, 68, "°F"},
 		{"imperial boiling", UnitsImperial, 100, 212, "°F"},
-		{"si negative", UnitsSi, -10, 263.16, "K"},
-		{"si zero", UnitsSi, 0, 273.16, "K"},
-		{"si room", UnitsSi, 20, 293.16, "K"},
-		{"si boiling", UnitsSi, 100, 373.16, "K"},
+		{"si negative", UnitsSi, -10, 263.15, "K"},
+		{"si zero", UnitsSi, 0, 273.15, "K"},
+		{"si room", UnitsSi, 20, 293.15, "K"},
+		{"si boiling", UnitsSi, 100, 373.15, "K"},
 	}
 
 	for _, tc := range tests {
@@ -63,8 +63,9 @@ func TestUnitSystemSpeed(t *testing.T) {
 		{"metric 36", UnitsMetric, 36, 36, "km/h"},
 		{"metric 16.09", UnitsMetric, 16.09, 16.09, "km/h"},
 		{"imperial zero", UnitsImperial, 0, 0, "mph"},
-		{"imperial 36", UnitsImperial, 36, 36 / 1.609, "mph"},
-		{"imperial 16.09", UnitsImperial, 16.09, 10, "mph"},
+		{"imperial 36", UnitsImperial, 36, 36 / 1.609344, "mph"},
+		{"imperial 16.09", UnitsImperial, 16.09, 16.09 / 1.609344, "mph"},
+		{"imperial 16.09344 exact 10mph", UnitsImperial, 16.09344, 10, "mph"},
 		{"si zero", UnitsSi, 0, 0, "m/s"},
 		{"si 36", UnitsSi, 36, 10, "m/s"},
 		{"si 16.09", UnitsSi, 16.09, 16.09 / 3.6, "m/s"},
