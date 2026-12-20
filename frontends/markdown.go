@@ -48,13 +48,13 @@ func (c *mdConfig) formatTemp(cond iface.Cond) string {
 		t := *cond.TempC
 		if cond.FeelsLikeC != nil {
 			fl := *cond.FeelsLikeC
-			return fmt.Sprintf("%d (%d) °C / %d (%d) °F", int(t), int(fl), int(t*1.8+32), int(fl*1.8+32))
+			return fmt.Sprintf("%d (%d) °C / %d (%d) °F", roundInt(t), roundInt(fl), roundInt(t*1.8+32), roundInt(fl*1.8+32))
 		}
-		return fmt.Sprintf("%d °C / %d °F", int(t), int(t*1.8+32))
+		return fmt.Sprintf("%d °C / %d °F", roundInt(t), roundInt(t*1.8+32))
 	}
 	cvtUnits := func(temp float32) string {
 		t, _ := c.unit.Temp(temp)
-		return fmt.Sprintf("%d", int(t))
+		return fmt.Sprintf("%d", roundInt(t))
 	}
 	_, u := c.unit.Temp(0.0)
 
@@ -81,7 +81,7 @@ func (c *mdConfig) formatWind(cond iface.Cond) string {
 	}
 	spdStr := func(spdKmph float32) string {
 		s, _ := c.unit.Speed(spdKmph)
-		return fmt.Sprintf("%d", int(s))
+		return fmt.Sprintf("%d", roundInt(s))
 	}
 
 	_, u := c.unit.Speed(0.0)
@@ -105,7 +105,7 @@ func (c *mdConfig) formatVisibility(cond iface.Cond) string {
 		return ""
 	}
 	v, u := c.unit.Distance(*cond.VisibleDistM)
-	return fmt.Sprintf("%d %s", int(v), u)
+	return fmt.Sprintf("%d %s", roundInt(v), u)
 }
 
 func (c *mdConfig) formatRain(cond iface.Cond) string {
@@ -113,9 +113,9 @@ func (c *mdConfig) formatRain(cond iface.Cond) string {
 		v, u := c.unit.Distance(*cond.PrecipM)
 		u += "/h" // it's the same in all unit systems
 		if cond.ChanceOfRainPercent != nil {
-			return fmt.Sprintf("%.1f %s %d%%", v, u, *cond.ChanceOfRainPercent)
+			return fmt.Sprintf("%.1f %s %d%%", roundTenths(v), u, *cond.ChanceOfRainPercent)
 		}
-		return fmt.Sprintf("%.1f %s", v, u)
+		return fmt.Sprintf("%.1f %s", roundTenths(v), u)
 	} else if cond.ChanceOfRainPercent != nil {
 		return fmt.Sprintf("%d%%", *cond.ChanceOfRainPercent)
 	}

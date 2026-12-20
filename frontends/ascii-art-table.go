@@ -77,7 +77,7 @@ func (c *aatConfig) formatTemp(cond iface.Cond) string {
 				break
 			}
 		}
-		return fmt.Sprintf("\033[38;5;%03dm%d\033[0m", col, int(val))
+		return fmt.Sprintf("\033[38;5;%03dm%d\033[0m", col, roundInt(val))
 	}
 	color := func(temp float32) string {
 		t, _ := c.unit.Temp(temp)
@@ -134,7 +134,7 @@ func (c *aatConfig) formatWind(cond iface.Cond) string {
 		}
 
 		s, _ := c.unit.Speed(spdKmph)
-		return fmt.Sprintf("\033[38;5;%03dm%d\033[0m", col, int(s))
+		return fmt.Sprintf("\033[38;5;%03dm%d\033[0m", col, roundInt(s))
 	}
 
 	_, u := c.unit.Speed(0.0)
@@ -158,7 +158,7 @@ func (c *aatConfig) formatVisibility(cond iface.Cond) string {
 		return aatPad("", 15)
 	}
 	v, u := c.unit.Distance(*cond.VisibleDistM)
-	return aatPad(fmt.Sprintf("%d %s", int(v), u), 15)
+	return aatPad(fmt.Sprintf("%d %s", roundInt(v), u), 15)
 }
 
 func (c *aatConfig) formatRain(cond iface.Cond) string {
@@ -166,9 +166,9 @@ func (c *aatConfig) formatRain(cond iface.Cond) string {
 		v, u := c.unit.Distance(*cond.PrecipM)
 		u += "/h" // it's the same in all unit systems
 		if cond.ChanceOfRainPercent != nil {
-			return aatPad(fmt.Sprintf("%.1f %s | %d%%", v, u, *cond.ChanceOfRainPercent), 15)
+			return aatPad(fmt.Sprintf("%.1f %s | %d%%", roundTenths(v), u, *cond.ChanceOfRainPercent), 15)
 		}
-		return aatPad(fmt.Sprintf("%.1f %s", v, u), 15)
+		return aatPad(fmt.Sprintf("%.1f %s", roundTenths(v), u), 15)
 	} else if cond.ChanceOfRainPercent != nil {
 		return aatPad(fmt.Sprintf("%d%%", *cond.ChanceOfRainPercent), 15)
 	}
