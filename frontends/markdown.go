@@ -4,9 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"math"
 	"strings"
-	"time"
 
 	runewidth "github.com/mattn/go-runewidth"
 	"github.com/schachmat/wego/iface"
@@ -17,21 +15,9 @@ type mdConfig struct {
 	unit   iface.UnitSystem
 }
 
-func mdPad(s string, mustLen int) (ret string) {
-	realLen := runewidth.StringWidth(s)
-	if realLen == mustLen {
-		return s
-	}
-	if realLen < mustLen {
-		return s + strings.Repeat(" ", mustLen-realLen)
-	}
-	// realLen > mustLen, truncate
-	return runewidth.Truncate(s, mustLen, "") // Truncate without an ellipsis
-}
-
 func mdCell(s string, width int) string {
 	escaped := strings.ReplaceAll(s, "|", `\|`)
-	padded := mdPad(escaped, width)
+	padded := padPlain(escaped, width)
 	if strings.HasSuffix(padded, `\`) && !strings.HasSuffix(padded, `\\`) {
 		padded = padded[:len(padded)-1] + " "
 	}
@@ -39,182 +25,55 @@ func mdCell(s string, width int) string {
 }
 
 func (c *mdConfig) formatTemp(cond iface.Cond) string {
-	if dualTemp {
-		if cond.TempC == nil {
-			return "? °C / °F"
-		}
-		t := *cond.TempC
-		if cond.FeelsLikeC != nil {
-			fl := *cond.FeelsLikeC
-			return fmt.Sprintf("%d (%d) °C / %d (%d) °F", roundInt(t), roundInt(fl), roundInt(t*1.8+32), roundInt(fl*1.8+32))
-		}
-		return fmt.Sprintf("%d °C / %d °F", roundInt(t), roundInt(t*1.8+32))
-	}
-	cvtUnits := func(temp float32) string {
-		t, _ := c.unit.Temp(temp)
-		return fmt.Sprintf("%d", roundInt(t))
-	}
-	_, u := c.unit.Temp(0.0)
-
-	if cond.TempC == nil {
-		return fmt.Sprintf("? %s", u)
-	}
-
-	t := *cond.TempC
-	if cond.FeelsLikeC != nil {
-		fl := *cond.FeelsLikeC
-		return fmt.Sprintf("%s (%s) %s", cvtUnits(t), cvtUnits(fl), u)
-	}
-	return fmt.Sprintf("%s %s", cvtUnits(t), u)
+	return fmtTempPlain(cond, c.unit)
 }
 
 func (c *mdConfig) formatWind(cond iface.Cond) string {
-	windDir := func(deg *int) string {
-		if deg == nil {
-			return "?"
-		}
-		arrows := []string{"↓", "↙", "←", "↖", "↑", "↗", "→", "↘"}
-		d := ((*deg % 360) + 360) % 360
-		return arrows[((d+22)%360)/45]
-	}
-	spdStr := func(spdKmph float32) string {
-		s, _ := c.unit.Speed(spdKmph)
-		return fmt.Sprintf("%d", roundInt(s))
-	}
-
-	_, u := c.unit.Speed(0.0)
-
-	if cond.WindspeedKmph == nil {
-		return windDir(cond.WinddirDegree)
-	}
-	s := *cond.WindspeedKmph
-
-	if cond.WindGustKmph != nil {
-		if g := *cond.WindGustKmph; g > s {
-			return fmt.Sprintf("%s %s – %s %s", windDir(cond.WinddirDegree), spdStr(s), spdStr(g), u)
-		}
-	}
-
-	return fmt.Sprintf("%s %s %s", windDir(cond.WinddirDegree), spdStr(s), u)
+	return fmtWind(cond, c.unit, false)
 }
 
 func (c *mdConfig) formatVisibility(cond iface.Cond) string {
-	if cond.VisibleDistM == nil {
-		return ""
-	}
-	v, u := c.unit.Distance(*cond.VisibleDistM)
-	return fmt.Sprintf("%d %s", roundInt(v), u)
+	return fmtVisibility(cond, c.unit)
 }
 
 func (c *mdConfig) formatRain(cond iface.Cond) string {
-	if cond.PrecipM != nil {
-		v, u := c.unit.Distance(*cond.PrecipM)
-		u += "/h" // it's the same in all unit systems
-		if cond.ChanceOfRainPercent != nil {
-			return fmt.Sprintf("%.1f %s %d%%", roundTenths(v), u, *cond.ChanceOfRainPercent)
-		}
-		return fmt.Sprintf("%.1f %s", roundTenths(v), u)
-	} else if cond.ChanceOfRainPercent != nil {
-		return fmt.Sprintf("%d%%", *cond.ChanceOfRainPercent)
-	}
-	return ""
+	return fmtRain(cond, c.unit, " ")
 }
 
-func (c *mdConfig) formatCond(cond iface.Cond, current bool) (contentStrings []string, icon string, err error) {
-	codes := map[iface.WeatherCode]string{
-		iface.CodeUnknown:             "✨",
-		iface.CodeCloudy:              "☁️",
-		iface.CodeFog:                 "🌫",
-		iface.CodeHeavyRain:           "🌧",
-		iface.CodeHeavyShowers:        "🌧",
-		iface.CodeHeavySnow:           "❄️",
-		iface.CodeHeavySnowShowers:    "❄️",
-		iface.CodeLightRain:           "🌦",
-		iface.CodeLightShowers:        "🌦",
-		iface.CodeLightSleet:          "🌧",
-		iface.CodeLightSleetShowers:   "🌧",
-		iface.CodeLightSnow:           "🌨",
-		iface.CodeLightSnowShowers:    "🌨",
-		iface.CodePartlyCloudy:        "⛅️",
-		iface.CodeSunny:               "☀️",
-		iface.CodeThunderyHeavyRain:   "🌩",
-		iface.CodeThunderyShowers:     "⛈",
-		iface.CodeThunderySnowShowers: "⛈",
-		iface.CodeVeryCloudy:          "☁️",
-	}
-
-	var ok bool
-	icon, ok = codes[cond.Code]
+func (c *mdConfig) formatCond(cond iface.Cond, current bool) ([]string, string, error) {
+	icon, ok := emojiIcons[cond.Code]
 	if !ok {
 		return nil, "", fmt.Errorf("markdown-frontend: unknown weather code %d", cond.Code)
 	}
 
 	desc := cond.Desc
 	if !current {
-		// Truncate description for forecast, current description is not truncated
 		desc = runewidth.Truncate(runewidth.FillRight(desc, 25), 25, "…")
 	}
 
-	contentStrings = make([]string, 5)
-	contentStrings[0] = desc
-	contentStrings[1] = c.formatTemp(cond)
-	contentStrings[2] = c.formatWind(cond)
-	contentStrings[3] = c.formatVisibility(cond)
-	contentStrings[4] = c.formatRain(cond)
-
+	contentStrings := []string{
+		desc,
+		c.formatTemp(cond),
+		c.formatWind(cond),
+		c.formatVisibility(cond),
+		c.formatRain(cond),
+	}
 	return contentStrings, icon, nil
 }
 
-func (c *mdConfig) formatGeo(coords *iface.LatLon) (ret string) {
-	if !c.coords || coords == nil {
-		return ""
-	}
-
-	lat, lon := "N", "E"
-	if coords.Latitude < 0 {
-		lat = "S"
-	}
-	if coords.Longitude < 0 {
-		lon = "W"
-	}
-	ret = " "
-	ret += fmt.Sprintf("(%.1f°%s", math.Abs(float64(coords.Latitude)), lat)
-	ret += fmt.Sprintf(" %.1f°%s)", math.Abs(float64(coords.Longitude)), lon)
-	return
-}
-
-func (c *mdConfig) printDay(day iface.Day) (ret []string, err error) {
-	desiredTimesOfDay := []time.Duration{
-		8 * time.Hour,
-		12 * time.Hour,
-		19 * time.Hour,
-		23 * time.Hour,
-	}
-
+func (c *mdConfig) printDay(day iface.Day) ([]string, error) {
 	rows := make([]string, 5)
 	for i := range rows {
-		rows[i] = "|" // Start each row with a separator
+		rows[i] = "|"
 	}
 
-	cols := make([]iface.Cond, len(desiredTimesOfDay))
-	for _, candidate := range day.Slots {
-		cand := timeOfDay(candidate.Time)
-		for i, col := range cols {
-			cur := timeOfDay(col.Time)
-			if col.Time.IsZero() || math.Abs(float64(cand-desiredTimesOfDay[i])) < math.Abs(float64(cur-desiredTimesOfDay[i])) {
-				cols[i] = candidate
-			}
-		}
-	}
-
+	cols := selectSlots(day.Slots)
 	for _, s := range cols {
-		// Get 5 unpadded content strings and the icon for the current column
 		contentStrings, icon, err := c.formatCond(s, false)
 		if err != nil {
 			return nil, err
 		}
 
-		// Construct and pad each line for this column, then append to rows
 		rows[0] += mdCell(fmt.Sprintf(" %s ", contentStrings[0]), 25) + "|"
 		rows[1] += mdCell(fmt.Sprintf(" %s %s ", icon, contentStrings[1]), 25) + "|"
 		rows[2] += mdCell(fmt.Sprintf(" 🌬️ %s ", contentStrings[2]), 25) + "|"
@@ -233,14 +92,12 @@ func (c *mdConfig) printDay(day iface.Day) (ret []string, err error) {
 			mdCell(" "+tr.Noon+" ", 25),
 			mdCell(" "+tr.Evening+" ", 25),
 			mdCell(" "+tr.Night+" ", 25)),
-		// Lines are shorter to account for spaces as this isn't using mdPad
 		fmt.Sprintf("| %s | %s | %s | %s |",
 			strings.Repeat("-", 23),
 			strings.Repeat("-", 23),
 			strings.Repeat("-", 23),
 			strings.Repeat("-", 23)))
-	ret = append(header, rows...)
-	return ret, nil
+	return append(header, rows...), nil
 }
 
 func (c *mdConfig) Setup() {
@@ -251,20 +108,18 @@ func (c *mdConfig) Render(w io.Writer, r iface.Data, unitSystem iface.UnitSystem
 	c.unit = unitSystem
 	tr := currentTranslations()
 	ew := newErrWriter(w, true)
-	ew.printf("## %s %s%s\n\n", tr.WeatherFor, r.Location, c.formatGeo(r.GeoLoc))
+	ew.printf("## %s %s%s\n\n", tr.WeatherFor, r.Location, fmtGeo(r.GeoLoc, c.coords))
 
-	// Get unpadded content strings and icon for current conditions
 	contentStrings, icon, err := c.formatCond(r.Current, true)
 	if err != nil {
 		return err
 	}
 
-	// Print current conditions with icons and leading space
-	ew.println(" " + mdPad(contentStrings[0], 25))                             // Description
-	ew.println(" " + mdPad(fmt.Sprintf("%s %s", icon, contentStrings[1]), 25)) // Temp
-	ew.println(" " + mdPad(fmt.Sprintf("🌬️ %s", contentStrings[2]), 25))       // Wind
-	ew.println(" " + mdPad(fmt.Sprintf("👁️ %s", contentStrings[3]), 25))       // Visibility
-	ew.println(" " + mdPad(fmt.Sprintf("💧 %s", contentStrings[4]), 25))        // Rain
+	ew.println(" " + padPlain(contentStrings[0], 25))
+	ew.println(" " + padPlain(fmt.Sprintf("%s %s", icon, contentStrings[1]), 25))
+	ew.println(" " + padPlain(fmt.Sprintf("🌬️ %s", contentStrings[2]), 25))
+	ew.println(" " + padPlain(fmt.Sprintf("👁️ %s", contentStrings[3]), 25))
+	ew.println(" " + padPlain(fmt.Sprintf("💧 %s", contentStrings[4]), 25))
 
 	if len(r.Alerts) > 0 {
 		ew.println()

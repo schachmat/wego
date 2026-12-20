@@ -1,15 +1,10 @@
 package frontends
 
 import (
-	"flag"
 	"math"
 )
 
 var dualTemp bool
-
-func init() {
-	flag.BoolVar(&dualTemp, "dual-temp", false, "Display temperatures in both °C and °F")
-}
 
 // roundInt rounds v to the nearest integer (half away from zero) and
 // guarantees 0 instead of -0.

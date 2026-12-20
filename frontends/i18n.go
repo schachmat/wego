@@ -11,10 +11,6 @@ import (
 
 var uiLang string
 
-func init() {
-	flag.StringVar(&uiLang, "lang", "", "UI language (e.g. en, de, es, fr, it, pt, pt_br, nl, pl, sv, ru, zh, ja); defaults to backend *-lang or en")
-}
-
 type uiStrings struct {
 	WeatherFor  string
 	ForecastFor string
