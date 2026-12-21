@@ -43,8 +43,8 @@ All backend registry keys, flag prefixes, and filenames match (`backends/<key>.g
 
 | Registry key (`--backend`) | File | Auth / Location | Flags |
 |---|---|---|---|
-| `owm` *(default)* | `backends/owm.go` | API key; city or `lat,lon` | `-owm-api-key`, `-owm-api-key-file`, `-owm-lang`, `-owm-debug` |
-| `openmeteo` | `backends/openmeteo.go` | Keyless (commercial key optional); `lat,lon` or city (via geocoder) | `-openmeteo-api-key`, `-openmeteo-api-key-file`, `-openmeteo-debug` |
+| `openmeteo` *(default)* | `backends/openmeteo.go` | Keyless (commercial key optional); `lat,lon` or city (via geocoder) | `-openmeteo-api-key`, `-openmeteo-api-key-file`, `-openmeteo-debug` |
+| `owm` | `backends/owm.go` | API key; city or `lat,lon` | `-owm-api-key`, `-owm-api-key-file`, `-owm-lang`, `-owm-debug` |
 | `smhi` | `backends/smhi.go` | Keyless; `lat,lon` or city (via geocoder; Nordics only; SNOW v1 API) | *(none)* |
 | `yrno` | `backends/yrno.go` | Keyless (custom `User-Agent` required); `lat,lon` or city (via geocoder) | `-yrno-user-agent`, `-yrno-debug` |
 | `weatherapi` | `backends/weatherapi.go` | API key; city or `lat,lon` | `-weatherapi-api-key`, `-weatherapi-api-key-file`, `-weatherapi-lang`, `-weatherapi-debug` |

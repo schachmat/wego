@@ -518,7 +518,7 @@ func TestMainCLI(t *testing.T) {
 		}
 	})
 
-	t.Run("--help exits 0 and lists plugins", func(t *testing.T) {
+	t.Run("--help exits 0, defaults backend to openmeteo, and lists plugins", func(t *testing.T) {
 		wegorc := filepath.Join(t.TempDir(), "wegorc")
 		_, stderr, code := runWegoCLI(t, wegorc, "--help")
 		if code != 0 {
@@ -526,6 +526,16 @@ func TestMainCLI(t *testing.T) {
 		}
 		if !strings.Contains(stderr, "Available backends:") || !strings.Contains(stderr, "Available frontends:") {
 			t.Errorf("expected plugin lists in --help stderr, got:\n%s", stderr)
+		}
+		if !strings.Contains(stderr, `(default "openmeteo")`) {
+			t.Errorf("expected default backend openmeteo in --help stderr, got:\n%s", stderr)
+		}
+		raw, err := os.ReadFile(wegorc)
+		if err != nil {
+			t.Fatalf("expected generated wegorc: %v", err)
+		}
+		if !strings.Contains(string(raw), "backend=openmeteo\n") {
+			t.Errorf("expected generated wegorc to default to backend=openmeteo, got:\n%s", raw)
 		}
 	})
 

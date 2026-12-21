@@ -85,7 +85,7 @@ func buildManPage(fs *flag.FlagSet) string {
 		WithLongDescription("wego is a weather client for the terminal that shows "+
 			"the current and forecasted weather conditions using various backends.\n"+
 			"Configuration is stored in a config file and can also be provided via command-line flags.\n"+
-			"A backend API key is required for most backends.").
+			"The default openmeteo backend works out of the box without an API key; some other backends require an API key.").
 		WithSection("Configuration", "wego looks for its configuration file in the following order: "+
 			"1. $WEGORC environment variable. "+
 			"2. $XDG_CONFIG_HOME/wego/wegorc (or the OS equivalent via os.UserConfigDir). "+
@@ -191,8 +191,8 @@ func runApp(args []string, stdout, stderr io.Writer) error {
 	tempUnit := fs.String("temp-unit", "", "Override temperature `UNIT` (c, f, k); empty uses --units preset")
 	windUnit := fs.String("wind-unit", "", "Override wind speed `UNIT` (kmh, mph, ms, bft); empty uses --units preset")
 	distUnit := fs.String("dist-unit", "", "Override distance and precipitation `UNIT` (metric, imperial); empty uses --units preset")
-	selectedBackend := fs.String("backend", "owm", "`BACKEND` to be used")
-	fs.StringVar(selectedBackend, "b", "owm", "`BACKEND` to be used (shorthand)")
+	selectedBackend := fs.String("backend", "openmeteo", "`BACKEND` to be used")
+	fs.StringVar(selectedBackend, "b", "openmeteo", "`BACKEND` to be used (shorthand)")
 	selectedFrontend := fs.String("frontend", "aat", "`FRONTEND` to be used")
 	fs.StringVar(selectedFrontend, "f", "aat", "`FRONTEND` to be used (shorthand)")
 	fs.Bool("man", false, "Generate man page and print to stdout")
