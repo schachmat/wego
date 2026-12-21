@@ -133,7 +133,7 @@ func TestParseConfigAndFlags(t *testing.T) {
 	t.Run("first run creates config with 0600 permissions, header, comments, and defaults", func(t *testing.T) {
 		cfgPath := filepath.Join(t.TempDir(), "wegorc")
 		fs := flag.NewFlagSet("wego", flag.ContinueOnError)
-		backend := fs.String("backend", "owm", "`BACKEND` to use")
+		backend := fs.String("backend", "openmeteo", "`BACKEND` to use")
 		days := fs.Int("days", 3, "number of days")
 
 		var stderr bytes.Buffer
@@ -143,7 +143,7 @@ func TestParseConfigAndFlags(t *testing.T) {
 		if stderr.Len() != 0 {
 			t.Errorf("expected no stderr warning, got %q", stderr.String())
 		}
-		if *backend != "owm" || *days != 3 {
+		if *backend != "openmeteo" || *days != 3 {
 			t.Errorf("unexpected defaults: backend=%q days=%d", *backend, *days)
 		}
 
@@ -162,8 +162,8 @@ func TestParseConfigAndFlags(t *testing.T) {
 		content := string(raw)
 		for _, want := range []string{
 			configHeader,
-			"# BACKEND to use (default owm)",
-			"backend=owm",
+			"# BACKEND to use (default openmeteo)",
+			"backend=openmeteo",
 			"# number of days (default 3)",
 			"days=3",
 		} {
@@ -180,8 +180,8 @@ func TestParseConfigAndFlags(t *testing.T) {
 		}
 
 		fs := flag.NewFlagSet("wego", flag.ContinueOnError)
-		backend := fs.String("backend", "owm", "backend")
-		fs.StringVar(backend, "b", "owm", "backend (shorthand)")
+		backend := fs.String("backend", "openmeteo", "backend")
+		fs.StringVar(backend, "b", "openmeteo", "backend (shorthand)")
 		days := fs.Int("days", 3, "days")
 		units := fs.String("units", "metric", "units")
 
@@ -219,7 +219,7 @@ func TestParseConfigAndFlags(t *testing.T) {
 		cfgPath := filepath.Join(t.TempDir(), "wegorc")
 		newFS := func() *flag.FlagSet {
 			fs := flag.NewFlagSet("wego", flag.ContinueOnError)
-			fs.String("backend", "owm", "backend")
+			fs.String("backend", "openmeteo", "backend")
 			fs.Int("days", 3, "days")
 			return fs
 		}
@@ -346,7 +346,7 @@ func TestParseConfigAndFlags(t *testing.T) {
 
 		newFS := func() (*flag.FlagSet, *string, *string, *string, *string, *string, *bool, *bool) {
 			fs := flag.NewFlagSet("wego", flag.ContinueOnError)
-			be := fs.String("backend", "owm", "backend")
+			be := fs.String("backend", "openmeteo", "backend")
 			fe := fs.String("frontend", "aat", "frontend")
 			key := fs.String("weatherapi-api-key", "", "weatherapi api key")
 			keyFile := fs.String("weatherapi-api-key-file", "", "weatherapi key file")

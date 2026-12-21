@@ -105,7 +105,7 @@
               <button type="button" class="copy-btn">Copy</button>
             </div>
             <pre><code>go install github.com/schachmat/wego@latest
-wego -b openmeteo -l 40.71,-74.01</code></pre>
+wego London</code></pre>
           </div>
         </div>
         <div class="hero-preview">
@@ -123,7 +123,7 @@ wego -b openmeteo -l 40.71,-74.01</code></pre>
       <section class="doc-section" id="quick-start">
         <h2>Quick Start</h2>
         <p class="section-intro">
-          The fastest way to see a forecast is with the free, keyless <code>openmeteo</code> backend—no API key signup required.
+          <code>wego</code> uses the free, keyless <code>openmeteo</code> backend by default—no API key signup required.
         </p>
 
         <ol>
@@ -131,13 +131,15 @@ wego -b openmeteo -l 40.71,-74.01</code></pre>
             <strong>Install <code>wego</code></strong> via Go or your OS package manager (see <a href="#installation">Installation &amp; Requirements</a>).
           </li>
           <li>
-            <strong>Run it with <code>openmeteo</code></strong> and your <code>latitude,longitude</code> coordinates:
+            <strong>Run it</strong> with a city name or <code>latitude,longitude</code> coordinates:
             <div class="code-block">
               <div class="code-header">
                 <span>shell</span>
                 <button type="button" class="copy-btn">Copy</button>
               </div>
-              <pre><code>wego -b openmeteo -l 40.71,-74.01</code></pre>
+              <pre><code>wego London
+# or with coordinates:
+wego 40.71,-74.01</code></pre>
             </div>
           </li>
           <li>
@@ -147,9 +149,8 @@ wego -b openmeteo -l 40.71,-74.01</code></pre>
 
         <div class="callout ok">
           <p>
-            <strong>Tip:</strong> By default, <code>wego</code> uses the <code>owm</code> (OpenWeatherMap) backend, which requires an API key.
-            On first run without a key, you will see an error telling you to configure one—either add your key or switch to
-            <code>backend=openmeteo</code>, <code>backend=yrno</code>, or <code>backend=smhi</code>. City names also work on coordinate backends via built-in geocoding.
+            <strong>Tip:</strong> <code>wego</code> works out of the box with <code>openmeteo</code>—no API key required—and resolves city names automatically via built-in geocoding.
+            To use another provider, switch <code>backend=</code> in <code>wegorc</code> to other keyless backends (<code>yrno</code>, <code>smhi</code>) or API-key backends like <code>owm</code> and <code>weatherapi</code>.
           </p>
         </div>
       </section>
@@ -606,7 +607,7 @@ wego -a work 5        # Look up the "work" alias for 5 days</code></pre>
               </tr>
               <tr>
                 <td><code>-b</code>, <code>--backend</code></td>
-                <td><code>owm</code></td>
+                <td><code>openmeteo</code></td>
                 <td>Weather data provider to use. See <a href="#backends">Weather Backends</a>.</td>
               </tr>
               <tr>
@@ -716,10 +717,10 @@ wego -b json -l weather.json --cache-ttl 0 -f json -json-no-indent</code></pre>
               <div class="field">
                 <label for="cfg-backend">Backend</label>
                 <select id="cfg-backend">
-                  <option value="openmeteo" selected>openmeteo — Free, keyless (city or lat,lon)</option>
+                  <option value="openmeteo" selected>openmeteo — Default, free, keyless (city or lat,lon)</option>
                   <option value="yrno">yrno — Free, keyless, User-Agent required (city or lat,lon)</option>
                   <option value="smhi">smhi — Free, keyless, Nordics only (city or lat,lon)</option>
-                  <option value="owm">owm — Default, free API key</option>
+                  <option value="owm">owm — Free API key</option>
                   <option value="weatherapi">weatherapi — Free API key</option>
                   <option value="pirateweather">pirateweather — Free API key (city or lat,lon)</option>
                   <option value="weatherxu">weatherxu — Free API key (city or lat,lon)</option>
@@ -944,10 +945,11 @@ wego -a work 4    # 4-day forecast for the "work" alias</code></pre>
               <div class="backend-card-title">
                 <h3>openmeteo</h3>
                 <span class="badge badge-keyless">Keyless</span>
+                <span class="badge badge-default">Default</span>
               </div>
               <span class="backend-card-meta">Global · city or <code>lat,lon</code> · <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">open-meteo.com ↗</a></span>
             </div>
-            <p>Free for non-commercial use with no API key required. Optional commercial API key flags are also supported.</p>
+            <p>Default backend in <code>wego</code>. Free for non-commercial use with no API key required. Optional commercial API key flags are also supported.</p>
             <p class="backend-flags">Flags: <code>-openmeteo-api-key</code>, <code>-openmeteo-api-key-file</code>, <code>-openmeteo-debug</code></p>
             <div class="code-block">
               <div class="code-header"><span>wegorc</span><button type="button" class="copy-btn">Copy</button></div>
@@ -1000,11 +1002,10 @@ location=59.33,18.07</code></pre>
               <div class="backend-card-title">
                 <h3>owm</h3>
                 <span class="badge badge-free-key">Free API Key</span>
-                <span class="badge badge-default">Default</span>
               </div>
               <span class="backend-card-meta">Global · city or <code>lat,lon</code> · <a href="https://home.openweathermap.org/users/sign_up" target="_blank" rel="noopener noreferrer">Sign up ↗</a></span>
             </div>
-            <p>Default backend in <code>wego</code> (OpenWeatherMap). Accepts city names, ZIP codes, or <code>latitude,longitude</code> coordinates.</p>
+            <p>OpenWeatherMap backend. Accepts city names, ZIP codes, or <code>latitude,longitude</code> coordinates.</p>
             <p class="backend-flags">Flags: <code>-owm-api-key</code>, <code>-owm-api-key-file</code>, <code>-owm-lang</code>, <code>-owm-debug</code></p>
             <div class="code-block">
               <div class="code-header"><span>wegorc</span><button type="button" class="copy-btn">Copy</button></div>
@@ -1261,12 +1262,13 @@ cache-ttl=0</code></pre>
 
         <div class="faq-list">
           <details class="faq-item" open>
-            <summary>First run fails with a missing API key error</summary>
+            <summary>Missing API key error when running wego</summary>
             <div class="faq-body">
               <p>
-                <code>wego</code> defaults to <code>backend=owm</code>, which requires an API key. Either sign up for a
-                free key and set <code>owm-api-key-file</code> (or <code>owm-api-key</code>), or switch to a keyless backend such as
-                <code>backend=openmeteo</code> with <code>location=40.71,-74.01</code>.
+                New installations default to the keyless <code>openmeteo</code> backend, so no API key is required.
+                If you selected an API-key backend (or upgraded with an older <code>wegorc</code> still set to <code>backend=owm</code>),
+                either configure its <code>*-api-key-file</code> (or <code>*-api-key</code>) option or switch to a keyless backend such as
+                <code>backend=openmeteo</code>.
               </p>
             </div>
           </details>

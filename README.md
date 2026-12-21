@@ -18,7 +18,7 @@ Install from source (or install a [prepackaged Linux/BSD/Homebrew package](https
 
 ```shell
 go install github.com/schachmat/wego@latest
-wego -b openmeteo -l 40.71,-74.01
+wego London
 ```
 
 Run `wego --man` for the built-in manual page, or head to **[schachmat.github.io/wego](https://schachmat.github.io/wego/)** for full setup and usage docs.
@@ -38,7 +38,7 @@ wego/
 │   ├── iface.go         # Domain model, Backend/LangBackend/Frontend interfaces & registries
 │   ├── units.go         # Per-dimension Units, Beaufort, parse/validation helpers
 │   └── atomic.go        # Shared atomic file writer
-├── backends/            # Weather providers: owm, openmeteo, smhi, yrno, weatherapi,
+├── backends/            # Weather providers: openmeteo, owm, smhi, yrno, weatherapi,
 │   │                    # pirateweather, weatherxu, caiyun, wwo, json
 │   ├── apikey.go        # ResolveAPIKey, requireAPIKey, RedactAPIKey
 │   ├── httpclient.go    # Shared 15s-timeout HTTP client
