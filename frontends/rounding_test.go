@@ -106,6 +106,20 @@ func TestFrontendsRounding(t *testing.T) {
 		if got := md.formatTemp(c2); got != "20 °C / 68 °F" {
 			t.Errorf("md dualTemp(19.9) = %q, want %q", got, "20 °C / 68 °F")
 		}
+
+		// -22.5 C = -8.5 F -> -23 / -9, also on CPUs that can fuse the
+		// multiplication and the addition of the conversion
+		c3 := iface.Cond{TempC: floatPtr(-22.5)}
+		if got := md.formatTemp(c3); got != "-23 °C / -9 °F" {
+			t.Errorf("md dualTemp(-22.5) = %q, want %q", got, "-23 °C / -9 °F")
+		}
+		if got := strings.TrimSpace(stripANSI(aat.formatTemp(c3))); got != "-23°C / -9°F" {
+			t.Errorf("aat dualTemp(-22.5) = %q, want %q", got, "-23°C / -9°F")
+		}
+		c4 := iface.Cond{TempC: floatPtr(-17.8), FeelsLikeC: floatPtr(-22.5)}
+		if got := md.formatTemp(c4); got != "-18 (-23) °C / 0 (-9) °F" {
+			t.Errorf("md dualTemp(-17.8, -22.5) = %q, want %q", got, "-18 (-23) °C / 0 (-9) °F")
+		}
 	})
 
 	t.Run("wind visibility and rain rounding", func(t *testing.T) {

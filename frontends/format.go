@@ -67,6 +67,13 @@ func windArrow(deg *int, bold bool) string {
 	return arrow
 }
 
+// fahrenheit converts a temperature in degrees Celsius for --dual-temp the
+// same way iface.Units.Temp does, so that both show the same value.
+func fahrenheit(tempC float32) float32 {
+	f, _ := iface.UnitsImperial.Temp(tempC)
+	return f
+}
+
 func fmtTempColored(cond iface.Cond, u iface.Units, width int, dualSep string) string {
 	dark := darkBackground()
 	if dualTemp {
@@ -74,7 +81,7 @@ func fmtTempColored(cond iface.Cond, u iface.Units, width int, dualSep string) s
 			return padWidth("? °C"+dualSep+"°F", width)
 		}
 		t := *cond.TempC
-		f := t*1.8 + 32
+		f := fahrenheit(t)
 		return padWidth(fmt.Sprintf("%s°C%s%s°F", colorTempVal(t, t, dark), dualSep, colorTempVal(t, f, dark)), width)
 	}
 
@@ -101,9 +108,9 @@ func fmtTempPlain(cond iface.Cond, u iface.Units) string {
 		t := *cond.TempC
 		if cond.FeelsLikeC != nil {
 			fl := *cond.FeelsLikeC
-			return fmt.Sprintf("%d (%d) °C / %d (%d) °F", roundInt(t), roundInt(fl), roundInt(t*1.8+32), roundInt(fl*1.8+32))
+			return fmt.Sprintf("%d (%d) °C / %d (%d) °F", roundInt(t), roundInt(fl), roundInt(fahrenheit(t)), roundInt(fahrenheit(fl)))
 		}
-		return fmt.Sprintf("%d °C / %d °F", roundInt(t), roundInt(t*1.8+32))
+		return fmt.Sprintf("%d °C / %d °F", roundInt(t), roundInt(fahrenheit(t)))
 	}
 
 	_, unit := u.Temp(0.0)

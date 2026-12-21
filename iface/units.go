@@ -87,7 +87,11 @@ func Beaufort(spdKmph float32) int {
 func (u Units) Temp(tempC float32) (res float32, unit string) {
 	switch u.TempUnit {
 	case TempFahrenheit:
-		return tempC*1.8 + 32, "°F"
+		// The conversion keeps the compiler from fusing the multiplication
+		// and the addition into one instruction on CPUs that have it (e.g.
+		// arm64). The fused result for -22.5 °C is a bit above -8.5 °F and
+		// would be shown as -8 °F instead of -9 °F.
+		return float32(tempC*1.8) + 32, "°F"
 	case TempKelvin:
 		return tempC + 273.15, "K"
 	default:
