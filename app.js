@@ -4,7 +4,7 @@
   const BACKENDS = {
     openmeteo: {
       name: "openmeteo",
-      label: "Open-Meteo (free, keyless)",
+      label: "Open-Meteo (default, free, keyless)",
       locationType: "city-or-coords",
       defaultLocation: "40.71,-74.01",
       placeholder: "New York or 40.71,-74.01",
@@ -16,7 +16,7 @@
       langFlag: null,
       link: "https://open-meteo.com/",
       linkLabel: "open-meteo.com",
-      note: "Free for non-commercial use with no API key required. Accepts city names (via built-in geocoding) or latitude,longitude coordinates."
+      note: "Default backend. Free for non-commercial use with no API key required. Accepts city names (via built-in geocoding) or latitude,longitude coordinates."
     },
     yrno: {
       name: "yrno",
@@ -46,7 +46,7 @@
     },
     owm: {
       name: "owm",
-      label: "OpenWeatherMap (default, free API key)",
+      label: "OpenWeatherMap (free API key)",
       locationType: "city-or-coords",
       defaultLocation: "New York",
       placeholder: "New York or 40.71,-74.01",
@@ -58,7 +58,7 @@
       langFlag: "owm-lang",
       link: "https://home.openweathermap.org/users/sign_up",
       linkLabel: "OpenWeatherMap sign up",
-      note: "Default backend. Accepts city names, ZIP codes, or latitude,longitude coordinates. Free API key required."
+      note: "Accepts city names, ZIP codes, or latitude,longitude coordinates. Free API key required."
     },
     weatherapi: {
       name: "weatherapi",
