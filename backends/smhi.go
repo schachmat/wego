@@ -94,7 +94,7 @@ func (c *smhiConfig) fetch(ctx context.Context, rawURL string) (*smhiResponse, e
 }
 
 func (c *smhiConfig) Fetch(ctx context.Context, location string, numDays int) (iface.Data, error) {
-	coords, displayName, err := ResolveLatLon(ctx, location)
+	coords, displayName, loc, err := ResolveLatLonZone(ctx, location)
 	if err != nil {
 		return iface.Data{}, fmt.Errorf("smhi: %w", err)
 	}
@@ -121,7 +121,6 @@ func (c *smhiConfig) Fetch(ctx context.Context, location string, numDays int) (i
 	if err != nil {
 		return iface.Data{}, err
 	}
-	loc := ResolveTimezone(ctx, coords)
 	ret.Current.Time = ret.Current.Time.In(loc)
 	ret.Forecast, err = c.parseForecast(resp, numDays, loc)
 	if err != nil {

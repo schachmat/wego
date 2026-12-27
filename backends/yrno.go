@@ -272,7 +272,7 @@ func (c *yrnoConfig) Fetch(ctx context.Context, location string, numdays int) (i
 		return iface.Data{}, fmt.Errorf("yrno: no user agent specified")
 	}
 
-	coords, displayName, err := ResolveLatLon(ctx, location)
+	coords, displayName, loc, err := ResolveLatLonZone(ctx, location)
 	if err != nil {
 		return iface.Data{}, fmt.Errorf("yrno: %w", err)
 	}
@@ -301,7 +301,6 @@ func (c *yrnoConfig) Fetch(ctx context.Context, location string, numdays int) (i
 	if err != nil {
 		return iface.Data{}, fmt.Errorf("yrno: failed to parse weather data: %w", err)
 	}
-	loc := ResolveTimezone(ctx, coords)
 	cur.Time = cur.Time.In(loc)
 	ret := iface.Data{
 		Current:  cur,

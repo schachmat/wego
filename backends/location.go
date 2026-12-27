@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"flag"
 	"fmt"
 	"log"
 	"math"
@@ -21,7 +22,17 @@ var (
 	geocodeURI      = "https://geocoding-api.open-meteo.com/v1/search?name=%s&count=1&language=en&format=json"
 	timezoneURI     = "https://api.open-meteo.com/v1/forecast?timezone=auto&%s"
 	geocodeCacheDir = ""
+
+	// timezoneLookup allows ResolveLatLonZone to ask Open-Meteo for the time
+	// zone of "lat,lon" locations. When false, the system time zone is used.
+	timezoneLookup = true
 )
+
+// Setup registers the global backend flags. It is called once per invocation
+// while flag.CommandLine is bound to the invocation's FlagSet.
+func Setup() {
+	flag.BoolVar(&timezoneLookup, "timezone-lookup", true, "Look up the time zone of lat,lon locations at Open-Meteo (rounded to about 10 km) for backends that only report UTC times (yrno, smhi); false uses the system time zone")
+}
 
 const geocodeCacheTTL = 30 * 24 * time.Hour
 
@@ -31,6 +42,7 @@ type geocodeResponse struct {
 		CountryCode string  `json:"country_code"`
 		Latitude    float64 `json:"latitude"`
 		Longitude   float64 `json:"longitude"`
+		Timezone    string  `json:"timezone"`
 	} `json:"results"`
 }
 
@@ -131,23 +143,33 @@ func saveGeocodeCache(path string, entry geocodeCacheEntry) {
 // Open-Meteo Geocoding API, caching results under os.UserCacheDir()/wego
 // (falling back to os.TempDir()) for 30 days.
 func GeocodeLocation(ctx context.Context, location string) (float32, float32, string, error) {
+	entry, err := geocode(ctx, location)
+	if err != nil {
+		return 0, 0, "", err
+	}
+	return entry.Lat, entry.Lon, entry.DisplayName, nil
+}
+
+// geocode is GeocodeLocation returning the whole cache entry, including the
+// time zone reported by the geocoder.
+func geocode(ctx context.Context, location string) (geocodeCacheEntry, error) {
 	trimmed := strings.TrimSpace(location)
 	if trimmed == "" {
-		return 0, 0, "", fmt.Errorf("location cannot be empty")
+		return geocodeCacheEntry{}, fmt.Errorf("location cannot be empty")
 	}
 
 	cachePath := geocodeCachePath(trimmed)
 	if entry, ok := loadGeocodeCache(cachePath); ok {
-		return entry.Lat, entry.Lon, entry.DisplayName, nil
+		return entry, nil
 	}
 
 	reqURL := fmt.Sprintf(geocodeURI, url.QueryEscape(trimmed))
 	var resp geocodeResponse
 	if err := fetchJSON(ctx, reqURL, "", false, &resp); err != nil {
-		return 0, 0, "", fmt.Errorf("unable to geocode location %q: %w", trimmed, err)
+		return geocodeCacheEntry{}, fmt.Errorf("unable to geocode location %q: %w", trimmed, err)
 	}
 	if len(resp.Results) == 0 {
-		return 0, 0, "", fmt.Errorf("could not geocode location %q: no results found", trimmed)
+		return geocodeCacheEntry{}, fmt.Errorf("could not geocode location %q: no results found", trimmed)
 	}
 
 	r := resp.Results[0]
@@ -155,15 +177,15 @@ func GeocodeLocation(ctx context.Context, location string) (float32, float32, st
 	if r.CountryCode != "" {
 		displayName = fmt.Sprintf("%s, %s", r.Name, r.CountryCode)
 	}
-	lat, lon := float32(r.Latitude), float32(r.Longitude)
-
-	saveGeocodeCache(cachePath, geocodeCacheEntry{
+	entry := geocodeCacheEntry{
 		Expires:     time.Now().Add(geocodeCacheTTL),
-		Lat:         lat,
-		Lon:         lon,
+		Lat:         float32(r.Latitude),
+		Lon:         float32(r.Longitude),
 		DisplayName: displayName,
-	})
-	return lat, lon, displayName, nil
+		Timezone:    r.Timezone,
+	}
+	saveGeocodeCache(cachePath, entry)
+	return entry, nil
 }
 
 // ResolveLatLon returns trimmed coordinates directly if location is already a
@@ -171,15 +193,42 @@ func GeocodeLocation(ctx context.Context, location string) (float32, float32, st
 // via GeocodeLocation and returns formatted "lat,lon" coordinates along with
 // the canonical display name.
 func ResolveLatLon(ctx context.Context, location string) (string, string, error) {
+	coords, displayName, _, err := resolveLatLon(ctx, location)
+	return coords, displayName, err
+}
+
+func resolveLatLon(ctx context.Context, location string) (coords, displayName, timezone string, err error) {
 	trimmed := strings.TrimSpace(location)
 	if isLatLon(trimmed) {
-		return trimmed, trimmed, nil
+		return trimmed, trimmed, "", nil
 	}
-	lat, lon, displayName, err := GeocodeLocation(ctx, trimmed)
+	entry, err := geocode(ctx, trimmed)
 	if err != nil {
-		return "", "", err
+		return "", "", "", err
 	}
-	return fmt.Sprintf("%.4f,%.4f", lat, lon), displayName, nil
+	return fmt.Sprintf("%.4f,%.4f", entry.Lat, entry.Lon), entry.DisplayName, entry.Timezone, nil
+}
+
+// ResolveLatLonZone is ResolveLatLon for backends whose API only reports UTC
+// times, and also returns the time zone of the place. For city names the zone
+// comes from the geocoding answer, so no extra request is made. For "lat,lon"
+// locations (and geocode cache entries written before the zone was stored) it
+// is looked up via ResolveTimezone, or the system time zone is used if
+// --timezone-lookup=false.
+func ResolveLatLonZone(ctx context.Context, location string) (string, string, *time.Location, error) {
+	coords, displayName, timezone, err := resolveLatLon(ctx, location)
+	if err != nil {
+		return "", "", nil, err
+	}
+	if timezone != "" {
+		if loc, err := time.LoadLocation(timezone); err == nil {
+			return coords, displayName, loc, nil
+		}
+	}
+	if !timezoneLookup {
+		return coords, displayName, time.Local, nil
+	}
+	return coords, displayName, ResolveTimezone(ctx, coords), nil
 }
 
 // ResolveTimezone returns the time zone at coords ("lat,lon") for backends

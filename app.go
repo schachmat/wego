@@ -16,7 +16,7 @@ import (
 	"github.com/muesli/mango"
 	"github.com/muesli/mango/mflag"
 	"github.com/muesli/roff"
-	_ "github.com/schachmat/wego/backends"
+	"github.com/schachmat/wego/backends"
 	"github.com/schachmat/wego/frontends"
 	"github.com/schachmat/wego/iface"
 )
@@ -168,6 +168,7 @@ func runApp(args []string, stdout, stderr io.Writer) error {
 		flag.CommandLine = fs
 		defer func() { flag.CommandLine = origCL }()
 		frontends.Setup()
+		backends.Setup()
 		for _, be := range iface.AllBackends {
 			be.Setup()
 		}

@@ -292,3 +292,106 @@ func TestUTCOnlyBackendsUseLocalTime(t *testing.T) {
 		})
 	}
 }
+
+// stubGeocoder answers geocoding requests for "Tokyo" with a time zone and
+// for "Nozone" without one, and returns a counter of the requests made.
+func stubGeocoder(t *testing.T) *atomic.Int32 {
+	t.Helper()
+	requests := new(atomic.Int32)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		switch r.URL.Query().Get("name") {
+		case "Tokyo":
+			_, _ = w.Write([]byte(`{"results":[{"name":"Tokyo","country_code":"JP","latitude":35.6895,"longitude":139.69171,"timezone":"Asia/Tokyo"}]}`))
+		case "Nozone":
+			_, _ = w.Write([]byte(`{"results":[{"name":"Nozone","latitude":27.7172,"longitude":85.324}]}`))
+		default:
+			_, _ = w.Write([]byte(`{"results":[]}`))
+		}
+	}))
+	origURI := geocodeURI
+	geocodeURI = srv.URL + "?name=%s"
+	t.Cleanup(func() {
+		srv.Close()
+		geocodeURI = origURI
+	})
+	return requests
+}
+
+func setTimezoneLookup(t *testing.T, enabled bool) {
+	t.Helper()
+	orig := timezoneLookup
+	timezoneLookup = enabled
+	t.Cleanup(func() { timezoneLookup = orig })
+}
+
+func TestResolveLatLonZone(t *testing.T) {
+	zoneOf := func(t *testing.T, location string) string {
+		t.Helper()
+		_, _, loc, err := ResolveLatLonZone(context.Background(), location)
+		if err != nil {
+			t.Fatalf("ResolveLatLonZone(%q): %v", location, err)
+		}
+		return loc.String()
+	}
+
+	t.Run("city name uses the geocoder's zone without an extra request", func(t *testing.T) {
+		tzRequests := stubTimezone(t, "Asia/Kathmandu")
+		geoRequests := stubGeocoder(t)
+		for range 2 {
+			coords, name, loc, err := ResolveLatLonZone(context.Background(), "Tokyo")
+			if err != nil || coords != "35.6895,139.6917" || name != "Tokyo, JP" || loc.String() != "Asia/Tokyo" {
+				t.Errorf("got (%q, %q, %v, %v)", coords, name, loc, err)
+			}
+		}
+		if got := geoRequests.Load(); got != 1 {
+			t.Errorf("got %d geocoding requests, want 1 (second from the cache)", got)
+		}
+		if got := tzRequests.Load(); got != 0 {
+			t.Errorf("got %d time zone requests, want 0", got)
+		}
+	})
+
+	t.Run("lat,lon and city without zone are looked up", func(t *testing.T) {
+		tzRequests := stubTimezone(t, "Asia/Kathmandu")
+		stubGeocoder(t)
+		if zone := zoneOf(t, "27.7172,85.324"); zone != "Asia/Kathmandu" {
+			t.Errorf("lat,lon: got %s", zone)
+		}
+		if zone := zoneOf(t, "Nozone"); zone != "Asia/Kathmandu" {
+			t.Errorf("city without zone: got %s", zone)
+		}
+		if got := tzRequests.Load(); got != 1 {
+			t.Errorf("got %d time zone requests, want 1 (same rounded coordinates)", got)
+		}
+	})
+
+	t.Run("lookup disabled uses the system zone", func(t *testing.T) {
+		setTimezoneLookup(t, false)
+		tzRequests := stubTimezone(t, "Asia/Kathmandu")
+		stubGeocoder(t)
+		if zone := zoneOf(t, "27.7172,85.324"); zone != time.Local.String() {
+			t.Errorf("lat,lon: got %s, want %s", zone, time.Local)
+		}
+		if zone := zoneOf(t, "Nozone"); zone != time.Local.String() {
+			t.Errorf("city without zone: got %s, want %s", zone, time.Local)
+		}
+		if zone := zoneOf(t, "Tokyo"); zone != "Asia/Tokyo" {
+			t.Errorf("city with zone: got %s, want Asia/Tokyo", zone)
+		}
+		if got := tzRequests.Load(); got != 0 {
+			t.Errorf("got %d time zone requests, want 0", got)
+		}
+	})
+
+	t.Run("invalid zone from the geocoder is ignored", func(t *testing.T) {
+		stubTimezone(t, "Asia/Kathmandu")
+		stubGeocoder(t)
+		saveGeocodeCache(geocodeCachePath("Bogus"), geocodeCacheEntry{
+			Expires: time.Now().Add(time.Hour), Lat: 27.7, Lon: 85.3, DisplayName: "Bogus", Timezone: "../../etc/passwd",
+		})
+		if zone := zoneOf(t, "Bogus"); zone != "Asia/Kathmandu" {
+			t.Errorf("got %s, want Asia/Kathmandu", zone)
+		}
+	})
+}
