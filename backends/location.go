@@ -184,9 +184,13 @@ func ResolveLatLon(ctx context.Context, location string) (string, string, error)
 
 // ResolveTimezone returns the time zone at coords ("lat,lon") for backends
 // whose API only reports UTC times. It asks the keyless Open-Meteo API and
-// caches the zone name for 30 days, like GeocodeLocation does. If the lookup
-// fails, the reason is logged and time.UTC is returned.
+// caches the zone name for 30 days, like GeocodeLocation does. The coordinates
+// are rounded to about 10 km first, so Open-Meteo doesn't get the exact place.
+// If the lookup fails, the reason is logged and time.UTC is returned.
 func ResolveTimezone(ctx context.Context, coords string) *time.Location {
+	if lat, lon, ok := parseLatLon(coords); ok {
+		coords = fmt.Sprintf("%.1f,%.1f", lat, lon)
+	}
 	cachePath := geocodeCachePath("timezone " + coords)
 	if entry, ok := loadGeocodeCache(cachePath); ok && entry.Timezone != "" {
 		if loc, err := time.LoadLocation(entry.Timezone); err == nil {

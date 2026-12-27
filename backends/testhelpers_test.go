@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sync/atomic"
 	"testing"
 )
@@ -46,11 +47,16 @@ func loadFixture(t *testing.T, relPath string) []byte {
 
 // stubTimezone makes ResolveTimezone answer with zone for the rest of the test
 // instead of asking Open-Meteo, and returns a counter of the requests made.
+// It accepts only coordinates that are rounded to one decimal.
 func stubTimezone(t *testing.T, zone string) *atomic.Int32 {
 	t.Helper()
 	requests := new(atomic.Int32)
+	exact := regexp.MustCompile(`\.\d\d`)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requests.Add(1)
+		if exact.MatchString(r.URL.RawQuery) {
+			t.Errorf("exact coordinates in the time zone lookup: %s", r.URL.RawQuery)
+		}
 		_, _ = fmt.Fprintf(w, `{"timezone":%q}`, zone)
 	}))
 	origURI, origCache := timezoneURI, geocodeCacheDir

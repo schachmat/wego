@@ -215,8 +215,8 @@ func TestGeocodeCacheDefaultDir(t *testing.T) {
 
 func TestResolveTimezoneCacheAndFallback(t *testing.T) {
 	requests := stubTimezone(t, "Asia/Kathmandu")
-	for range 2 {
-		if loc := ResolveTimezone(context.Background(), "27.7172,85.324"); loc.String() != "Asia/Kathmandu" {
+	for _, coords := range []string{"27.7172,85.324", "27.6883,85.3491"} {
+		if loc := ResolveTimezone(context.Background(), coords); loc.String() != "Asia/Kathmandu" {
 			t.Errorf("got %v, want Asia/Kathmandu", loc)
 		}
 	}
