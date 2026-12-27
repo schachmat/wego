@@ -125,15 +125,16 @@ func TestSMHIParseForecastKeepsFinalDayAndCapsAt10(t *testing.T) {
 	}
 	resp := &smhiResponse{TimeSeries: series}
 
-	if days, err := c.parseForecast(resp, 15); err != nil || len(days) != 10 {
+	if days, err := c.parseForecast(resp, 15, time.UTC); err != nil || len(days) != 10 {
 		t.Fatalf("expected cap at 10 days, got %d (err=%v)", len(days), err)
 	}
-	if days, err := c.parseForecast(resp, 0); err != nil || len(days) != 0 {
+	if days, err := c.parseForecast(resp, 0, time.UTC); err != nil || len(days) != 0 {
 		t.Fatalf("numDays=0: got %d (err=%v)", len(days), err)
 	}
 }
 
 func TestSMHIFetchEndToEndAndErrors(t *testing.T) {
+	stubTimezone(t, "UTC")
 	fixture := loadFixture(t, "smhi/forecast.json")
 	var gotPath string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

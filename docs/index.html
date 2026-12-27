@@ -1280,6 +1280,7 @@ cache-ttl=0</code></pre>
                 Yes. <code>openmeteo</code>, <code>yrno</code>, <code>smhi</code>, <code>pirateweather</code>, <code>weatherxu</code>,
                 and <code>caiyun</code> automatically geocode city names using the keyless Open-Meteo Geocoding API (cached for 30 days).
                 You can also pass exact <code>lat,lon</code> pairs or define <a href="#aliases">Location Aliases</a> for instant offline lookup.
+                For <code>yrno</code> and <code>smhi</code>, which only report UTC times, the time zone of the place is looked up at Open-Meteo too (also cached for 30 days). Coordinates are rounded to about 10&nbsp;km for this.
               </p>
             </div>
           </details>

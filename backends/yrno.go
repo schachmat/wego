@@ -200,7 +200,7 @@ func (c *yrnoConfig) fetch(ctx context.Context, rawURL string) (*yrnoResponse, e
 	return &resp, nil
 }
 
-func (c *yrnoConfig) parseDaily(entries []yrnoEntry, numdays int) []iface.Day {
+func (c *yrnoConfig) parseDaily(entries []yrnoEntry, numdays int, loc *time.Location) []iface.Day {
 	if numdays <= 0 {
 		return nil
 	}
@@ -213,7 +213,7 @@ func (c *yrnoConfig) parseDaily(entries []yrnoEntry, numdays int) []iface.Day {
 		}
 		slots = append(slots, slot)
 	}
-	return groupSlotsByDay(slots, numdays, time.UTC)
+	return groupSlotsByDay(slots, numdays, loc)
 }
 
 func (c *yrnoConfig) parseCond(entry yrnoEntry) (iface.Cond, error) {
@@ -301,6 +301,8 @@ func (c *yrnoConfig) Fetch(ctx context.Context, location string, numdays int) (i
 	if err != nil {
 		return iface.Data{}, fmt.Errorf("yrno: failed to parse weather data: %w", err)
 	}
+	loc := ResolveTimezone(ctx, coords)
+	cur.Time = cur.Time.In(loc)
 	ret := iface.Data{
 		Current:  cur,
 		Location: displayName,
@@ -309,7 +311,7 @@ func (c *yrnoConfig) Fetch(ctx context.Context, location string, numdays int) (i
 	if numdays <= 0 {
 		return ret, nil
 	}
-	ret.Forecast = c.parseDaily(resp.Properties.Timeseries, numdays)
+	ret.Forecast = c.parseDaily(resp.Properties.Timeseries, numdays, loc)
 	return ret, nil
 }
 

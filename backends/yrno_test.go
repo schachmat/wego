@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/schachmat/wego/iface"
 )
@@ -95,16 +96,17 @@ func TestYrNoParseDaily(t *testing.T) {
 		{Dt: "2026-12-22T09:00:00Z"},
 	}
 
-	days := cfg.parseDaily(entries, 5)
+	days := cfg.parseDaily(entries, 5, time.UTC)
 	if len(days) != 3 || len(days[0].Slots) != 2 || len(days[1].Slots) != 1 || len(days[2].Slots) != 1 {
 		t.Fatalf("unexpected days: %+v", days)
 	}
-	if capped := cfg.parseDaily(entries, 2); len(capped) != 2 {
+	if capped := cfg.parseDaily(entries, 2, time.UTC); len(capped) != 2 {
 		t.Fatalf("capped: got %d, want 2", len(capped))
 	}
 }
 
 func TestYrNoFetchEndToEndAndErrors(t *testing.T) {
+	stubTimezone(t, "Europe/Oslo")
 	fixture := loadFixture(t, "yrno/forecast.json")
 	var gotUA string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
