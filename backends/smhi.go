@@ -121,7 +121,9 @@ func (c *smhiConfig) Fetch(ctx context.Context, location string, numDays int) (i
 	if err != nil {
 		return iface.Data{}, err
 	}
-	ret.Forecast, err = c.parseForecast(resp, numDays)
+	loc := ResolveTimezone(ctx, coords)
+	ret.Current.Time = ret.Current.Time.In(loc)
+	ret.Forecast, err = c.parseForecast(resp, numDays, loc)
 	if err != nil {
 		return iface.Data{}, err
 	}
@@ -135,7 +137,7 @@ func (c *smhiConfig) Fetch(ctx context.Context, location string, numDays int) (i
 	return ret, nil
 }
 
-func (c *smhiConfig) parseForecast(response *smhiResponse, numDays int) ([]iface.Day, error) {
+func (c *smhiConfig) parseForecast(response *smhiResponse, numDays int, loc *time.Location) ([]iface.Day, error) {
 	if numDays <= 0 {
 		return nil, nil
 	}
@@ -150,7 +152,7 @@ func (c *smhiConfig) parseForecast(response *smhiResponse, numDays int) ([]iface
 		}
 		slots = append(slots, cond)
 	}
-	return groupSlotsByDay(slots, numDays, time.UTC), nil
+	return groupSlotsByDay(slots, numDays, loc), nil
 }
 
 func (c *smhiConfig) parseCurrent(forecast *smhiResponse) (iface.Cond, error) {

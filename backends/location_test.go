@@ -2,6 +2,7 @@ package backends
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -119,6 +120,7 @@ func TestGeocodeLocationAndCache(t *testing.T) {
 }
 
 func TestGeocodeIntegrationOpenMeteoAndYrNo(t *testing.T) {
+	stubTimezone(t, "Europe/Oslo")
 	geoSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Query().Get("name") {
 		case "Paris":
@@ -208,5 +210,85 @@ func TestGeocodeCacheDefaultDir(t *testing.T) {
 	}
 	if got.DisplayName != want.DisplayName {
 		t.Errorf("DisplayName: got %q, want %q", got.DisplayName, want.DisplayName)
+	}
+}
+
+func TestResolveTimezoneCacheAndFallback(t *testing.T) {
+	requests := stubTimezone(t, "Asia/Kathmandu")
+	for range 2 {
+		if loc := ResolveTimezone(context.Background(), "27.7172,85.324"); loc.String() != "Asia/Kathmandu" {
+			t.Errorf("got %v, want Asia/Kathmandu", loc)
+		}
+	}
+	if *requests != 1 {
+		t.Errorf("got %d requests, want 1 (second lookup from the cache)", *requests)
+	}
+
+	timezoneURI = "http://127.0.0.1:0/?%s"
+	var loc *time.Location
+	logged := captureLogOutput(t, func() {
+		loc = ResolveTimezone(context.Background(), "34.05,-118.24")
+	})
+	if loc != time.UTC || !strings.Contains(logged, "time zone") {
+		t.Errorf("failed lookup: got %v, log %q", loc, logged)
+	}
+}
+
+// The columns of a day are picked by the hour of its slots, so slots and days
+// have to be in the time of the place and not in UTC.
+func TestUTCOnlyBackendsUseLocalTime(t *testing.T) {
+	// 2026-12-20 18:00 to 2026-12-22 17:00 in Los Angeles
+	start := time.Date(2026, 12, 21, 2, 0, 0, 0, time.UTC)
+	var yrno, smhi []string
+	for h := range 48 {
+		ts := start.Add(time.Duration(h) * time.Hour).Format(time.RFC3339)
+		yrno = append(yrno, fmt.Sprintf(`{"time":%q,"data":{"instant":{"details":{"air_temperature":%d}}}}`, ts, h))
+		smhi = append(smhi, fmt.Sprintf(`{"time":%q,"data":{"air_temperature":%d}}`, ts, h))
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/yrno") {
+			_, _ = fmt.Fprintf(w, `{"properties":{"timeseries":[%s]}}`, strings.Join(yrno, ","))
+			return
+		}
+		_, _ = fmt.Fprintf(w, `{"timeSeries":[%s]}`, strings.Join(smhi, ","))
+	}))
+	defer srv.Close()
+	stubTimezone(t, "America/Los_Angeles")
+
+	for name, backend := range map[string]iface.Backend{
+		"yrno": &yrnoConfig{userAgent: "wego-test/1.0", baseURL: srv.URL + "/yrno?%s"},
+		"smhi": &smhiConfig{baseURL: srv.URL + "/smhi/%s/%s"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			data, err := backend.Fetch(context.Background(), "34.05,-118.24", 5)
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if zone := data.Current.Time.Location().String(); zone != "America/Los_Angeles" {
+				t.Errorf("Current.Time is in %s", zone)
+			}
+			if len(data.Forecast) != 3 {
+				t.Fatalf("got %d days, want 3", len(data.Forecast))
+			}
+			for i, want := range []struct {
+				date     string
+				slots    int
+				noonTemp float32
+			}{
+				{"2026-12-20", 6, -1},
+				{"2026-12-21", 24, 18},
+				{"2026-12-22", 18, 42},
+			} {
+				day := data.Forecast[i]
+				if got := day.Date.Format(time.DateOnly); got != want.date || len(day.Slots) != want.slots {
+					t.Errorf("day %d: got %s with %d slots, want %s with %d", i, got, len(day.Slots), want.date, want.slots)
+				}
+				for _, s := range day.Slots {
+					if s.Time.Hour() == 12 && *s.TempC != want.noonTemp {
+						t.Errorf("%s 12:00: got %v degrees, want %v", want.date, *s.TempC, want.noonTemp)
+					}
+				}
+			}
+		})
 	}
 }

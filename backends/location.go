@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"log"
 	"math"
 	"net/url"
 	"os"
@@ -18,6 +19,7 @@ import (
 
 var (
 	geocodeURI      = "https://geocoding-api.open-meteo.com/v1/search?name=%s&count=1&language=en&format=json"
+	timezoneURI     = "https://api.open-meteo.com/v1/forecast?timezone=auto&%s"
 	geocodeCacheDir = ""
 )
 
@@ -37,6 +39,7 @@ type geocodeCacheEntry struct {
 	Lat         float32   `json:"lat"`
 	Lon         float32   `json:"lon"`
 	DisplayName string    `json:"display_name"`
+	Timezone    string    `json:"timezone,omitempty"`
 }
 
 func parseCoordPart(s string) (float64, bool) {
@@ -177,4 +180,34 @@ func ResolveLatLon(ctx context.Context, location string) (string, string, error)
 		return "", "", err
 	}
 	return fmt.Sprintf("%.4f,%.4f", lat, lon), displayName, nil
+}
+
+// ResolveTimezone returns the time zone at coords ("lat,lon") for backends
+// whose API only reports UTC times. It asks the keyless Open-Meteo API and
+// caches the zone name for 30 days, like GeocodeLocation does. If the lookup
+// fails, the reason is logged and time.UTC is returned.
+func ResolveTimezone(ctx context.Context, coords string) *time.Location {
+	cachePath := geocodeCachePath("timezone " + coords)
+	if entry, ok := loadGeocodeCache(cachePath); ok && entry.Timezone != "" {
+		if loc, err := time.LoadLocation(entry.Timezone); err == nil {
+			return loc
+		}
+	}
+
+	query, err := latLonQuery(coords, "latitude", "longitude")
+	var resp openmeteoResponse
+	if err == nil {
+		err = fetchJSON(ctx, fmt.Sprintf(timezoneURI, query), "", false, &resp)
+	}
+	if err != nil {
+		log.Printf("unable to look up the time zone of %s, showing times in UTC: %v", coords, err)
+		return time.UTC
+	}
+	if resp.Timezone != "" {
+		saveGeocodeCache(cachePath, geocodeCacheEntry{
+			Expires:  time.Now().Add(geocodeCacheTTL),
+			Timezone: resp.Timezone,
+		})
+	}
+	return openmeteoLocation(&resp)
 }

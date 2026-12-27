@@ -2,9 +2,12 @@ package backends
 
 import (
 	"bytes"
+	"fmt"
 	"io"
 	"log"
 	"math"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
@@ -38,6 +41,26 @@ func loadFixture(t *testing.T, relPath string) []byte {
 		t.Fatalf("failed to load fixture %s: %v", relPath, err)
 	}
 	return data
+}
+
+// stubTimezone makes ResolveTimezone answer with zone for the rest of the test
+// instead of asking Open-Meteo, and returns a counter of the requests made.
+func stubTimezone(t *testing.T, zone string) *int {
+	t.Helper()
+	requests := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests++
+		_, _ = fmt.Fprintf(w, `{"timezone":%q}`, zone)
+	}))
+	origURI, origCache := timezoneURI, geocodeCacheDir
+	timezoneURI = srv.URL + "?%s"
+	geocodeCacheDir = t.TempDir()
+	t.Cleanup(func() {
+		srv.Close()
+		timezoneURI = origURI
+		geocodeCacheDir = origCache
+	})
+	return &requests
 }
 
 func captureBackendStdout(t *testing.T, fn func()) string {

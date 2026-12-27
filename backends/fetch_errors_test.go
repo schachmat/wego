@@ -92,6 +92,7 @@ func TestFetchInvalidInputs(t *testing.T) {
 }
 
 func TestFetchZeroAndNegativeDays(t *testing.T) {
+	stubTimezone(t, "UTC")
 	owmFix := loadFixture(t, "owm/forecast.json")
 	omFix := loadFixture(t, "openmeteo/forecast.json")
 	smhiFix := loadFixture(t, "smhi/forecast.json")
