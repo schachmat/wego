@@ -220,8 +220,8 @@ func TestResolveTimezoneCacheAndFallback(t *testing.T) {
 			t.Errorf("got %v, want Asia/Kathmandu", loc)
 		}
 	}
-	if *requests != 1 {
-		t.Errorf("got %d requests, want 1 (second lookup from the cache)", *requests)
+	if got := requests.Load(); got != 1 {
+		t.Errorf("got %d requests, want 1 (second lookup from the cache)", got)
 	}
 
 	timezoneURI = "http://127.0.0.1:0/?%s"
