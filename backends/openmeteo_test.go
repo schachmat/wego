@@ -62,6 +62,7 @@ func TestOpenMeteoNilFieldsAndUnits(t *testing.T) {
 	now := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC).Unix()
 	cur := parseOpenMeteoCurrent(openmeteoCurrent{
 		Time:                now,
+		Interval:            900,
 		Temperature2M:       floatPtr(18.5),
 		ApparentTemperature: floatPtr(17.0),
 		RelativeHumidity2M:  intPtr(65),
@@ -71,7 +72,7 @@ func TestOpenMeteoNilFieldsAndUnits(t *testing.T) {
 		WindGusts10M:        floatPtr(25.0),
 		WindDirection10M:    intPtr(180),
 	}, time.UTC)
-	assertApprox(t, "current PrecipM", *cur.PrecipM, 0.0025)
+	assertApprox(t, "current PrecipM", *cur.PrecipM, 0.01) // 2.5 mm in 15 minutes
 	assertApprox(t, "current WindspeedKmph", *cur.WindspeedKmph, 14.0)
 	assertApprox(t, "current WindGustKmph", *cur.WindGustKmph, 25.0)
 	if *cur.Humidity != 65 || cur.Desc != "Slight rain" {
@@ -101,6 +102,7 @@ func TestOpenMeteoFetchFixtureTimezoneAndB9SunriseAlignment(t *testing.T) {
 	if _, offset := data.Current.Time.Zone(); offset != 9*3600 {
 		t.Errorf("expected Asia/Tokyo offset +32400, got %d", offset)
 	}
+	assertApprox(t, "current PrecipM", *data.Current.PrecipM, 0.004) // 1 mm in 15 minutes
 	if len(data.Forecast) != 2 {
 		t.Fatalf("got %d days, want 2", len(data.Forecast))
 	}
