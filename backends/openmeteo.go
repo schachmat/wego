@@ -212,7 +212,12 @@ func parseOpenMeteoCurrent(current openmeteoCurrent, loc *time.Location) iface.C
 	ret.FeelsLikeC = current.ApparentTemperature
 	ret.Humidity = current.RelativeHumidity2M
 	if current.Precipitation != nil {
-		ret.PrecipM = ptr(mmToM(float64(*current.Precipitation)))
+		mm := float64(*current.Precipitation)
+		if current.Interval > 0 {
+			// The sum of the last interval (15 minutes), PrecipM is per hour.
+			mm *= 3600 / float64(current.Interval)
+		}
+		ret.PrecipM = ptr(mmToM(mm))
 	}
 	ret.WindspeedKmph = current.WindSpeed10M
 	ret.WindGustKmph = current.WindGusts10M
