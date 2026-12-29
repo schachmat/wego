@@ -170,7 +170,15 @@ func TestWWOFetchEndToEnd(t *testing.T) {
 		t.Errorf("Current.Desc: got %q, want %q", data.Current.Desc, "Sonnig")
 	}
 	if len(data.Forecast) != 1 || data.Forecast[0].Slots[0].Desc != "Teilweise bewölkt" {
-		t.Errorf("unexpected forecast: %+v", data.Forecast)
+		t.Fatalf("unexpected forecast: %+v", data.Forecast)
+	}
+	want := iface.Astro{
+		Sunrise:  time.Date(2026, 6, 1, 4, 49, 0, 0, time.UTC),
+		Sunset:   time.Date(2026, 6, 1, 21, 19, 0, 0, time.UTC),
+		Moonrise: time.Date(2026, 6, 1, 22, 10, 0, 0, time.UTC),
+	}
+	if got := data.Forecast[0].Astronomy; got != want {
+		t.Errorf("Astronomy: got %+v, want %+v", got, want)
 	}
 }
 

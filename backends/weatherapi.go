@@ -55,17 +55,10 @@ type weatherapiCurrent struct {
 	VisKM         *float32 `json:"vis_km"`
 }
 
-type weatherapiAstro struct {
-	Sunrise  string `json:"sunrise"`
-	Sunset   string `json:"sunset"`
-	Moonrise string `json:"moonrise"`
-	Moonset  string `json:"moonset"`
-}
-
 type weatherapiForecastDay struct {
 	Date      string           `json:"date"`
 	DateEpoch int64            `json:"date_epoch"`
-	Astro     weatherapiAstro  `json:"astro"`
+	Astro     astroTimes       `json:"astro"`
 	Hour      []weatherapiHour `json:"hour"`
 }
 
@@ -164,19 +157,6 @@ func (c *weatherapiConfig) fetch(ctx context.Context, apiURL, apiKey string) (*w
 	return &resp, nil
 }
 
-func parseWeatherAPIAstroTime(date time.Time, raw string) time.Time {
-	s := strings.TrimSpace(raw)
-	if s == "" {
-		return time.Time{}
-	}
-	for _, layout := range []string{"03:04 PM", "3:04 PM"} {
-		if t, err := time.Parse(layout, s); err == nil {
-			return time.Date(date.Year(), date.Month(), date.Day(), t.Hour(), t.Minute(), 0, 0, date.Location())
-		}
-	}
-	return time.Time{}
-}
-
 func (c *weatherapiConfig) parseDaily(days []weatherapiForecastDay, numdays int, loc *time.Location) []iface.Day {
 	if numdays <= 0 {
 		return nil
@@ -196,13 +176,8 @@ func (c *weatherapiConfig) parseDaily(days []weatherapiForecastDay, numdays int,
 			baseDate = time.Unix(day.DateEpoch, 0).In(loc)
 		}
 		d := iface.Day{
-			Date: baseDate,
-			Astronomy: iface.Astro{
-				Sunrise:  parseWeatherAPIAstroTime(baseDate, day.Astro.Sunrise),
-				Sunset:   parseWeatherAPIAstroTime(baseDate, day.Astro.Sunset),
-				Moonrise: parseWeatherAPIAstroTime(baseDate, day.Astro.Moonrise),
-				Moonset:  parseWeatherAPIAstroTime(baseDate, day.Astro.Moonset),
-			},
+			Date:      baseDate,
+			Astronomy: day.Astro.onDate(baseDate),
 		}
 		for _, hour := range day.Hour {
 			d.Slots = append(d.Slots, c.parseHour(hour, loc))

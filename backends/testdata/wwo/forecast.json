@@ -25,6 +25,14 @@
     "weather": [
       {
         "date": "2026-06-01",
+        "astronomy": [
+          {
+            "sunrise": "04:49 AM",
+            "sunset": "9:19 PM",
+            "moonrise": "10:10 PM",
+            "moonset": "No moonset"
+          }
+        ],
         "hourly": [
           {
             "time": "1200",

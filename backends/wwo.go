@@ -31,14 +31,9 @@ type wwoCond struct {
 }
 
 type wwoDay struct {
-	Astronomy []struct {
-		Moonrise string
-		Moonset  string
-		Sunrise  string
-		Sunset   string
-	}
-	Date   string
-	Hourly []wwoCond
+	Astronomy []astroTimes
+	Date      string
+	Hourly    []wwoCond
 }
 
 type wwoResponse struct {
@@ -171,12 +166,14 @@ func wwoParseCond(cond wwoCond, date time.Time) (ret iface.Cond) {
 }
 
 func wwoParseDay(day wwoDay, index int) (ret iface.Day) {
-	//TODO: Astronomy
-
 	ret.Date = time.Now().Add(time.Hour * 24 * time.Duration(index))
 	date, err := time.Parse("2006-01-02", day.Date)
 	if err == nil {
 		ret.Date = date
+	}
+
+	if len(day.Astronomy) > 0 {
+		ret.Astronomy = day.Astronomy[0].onDate(ret.Date)
 	}
 
 	if len(day.Hourly) > 0 {
