@@ -51,7 +51,7 @@ type openmeteoHourly struct {
 	Precipitation            []*float32 `json:"precipitation"`
 	PrecipitationProbability []*int     `json:"precipitation_probability"`
 	Visibility               []*float32 `json:"visibility"`
-	WeatherCode              []int      `json:"weather_code"`
+	WeatherCode              []*int     `json:"weather_code"`
 	WindSpeed10M             []*float32 `json:"wind_speed_10m"`
 	WindGusts10M             []*float32 `json:"wind_gusts_10m"`
 	WindDirection10M         []*int     `json:"wind_direction_10m"`
@@ -159,8 +159,8 @@ func (c *openmeteoConfig) parseDaily(hourly openmeteoHourly, numdays int, loc *t
 		var cond iface.Cond
 		cond.Time = time.Unix(ts, 0).In(loc)
 		cond.Code = iface.CodeUnknown
-		if ind < len(hourly.WeatherCode) {
-			code := hourly.WeatherCode[ind]
+		if ind < len(hourly.WeatherCode) && hourly.WeatherCode[ind] != nil {
+			code := *hourly.WeatherCode[ind]
 			if val, ok := openmeteoCodes[code]; ok {
 				cond.Code = val
 			}
