@@ -192,3 +192,32 @@ func TestWeatherAPIDayDateNegativeUTCOffset(t *testing.T) {
 		t.Errorf("day 1 fallback Date = %v (unix %d), want unix 1781611200", d1.Date, d1.Date.Unix())
 	}
 }
+
+func TestWeatherAPIParseDailyAstronomy(t *testing.T) {
+	loc := time.FixedZone("UTC+10", 10*60*60)
+	day := weatherapiForecastDay{
+		// The forecast date falls on June 15 in the local time zone.
+		DateEpoch: time.Date(2026, 6, 14, 16, 0, 0, 0, time.UTC).Unix(),
+		Astro: astroTimes{
+			Sunrise:  "6:12 AM",
+			Sunset:   "05:47 PM",
+			Moonrise: "12:00 AM",
+			Moonset:  "12:00 PM",
+		},
+	}
+
+	c := &weatherapiConfig{}
+	got := c.parseDaily([]weatherapiForecastDay{day}, 1, loc)
+	if len(got) != 1 {
+		t.Fatalf("got %d forecast days, want 1", len(got))
+	}
+	want := iface.Astro{
+		Sunrise:  time.Date(2026, 6, 15, 6, 12, 0, 0, loc),
+		Sunset:   time.Date(2026, 6, 15, 17, 47, 0, 0, loc),
+		Moonrise: time.Date(2026, 6, 15, 0, 0, 0, 0, loc),
+		Moonset:  time.Date(2026, 6, 15, 12, 0, 0, 0, loc),
+	}
+	if got[0].Astronomy != want {
+		t.Errorf("Astronomy = %+v, want %+v", got[0].Astronomy, want)
+	}
+}
