@@ -1,9 +1,15 @@
-# wego
+<p align="center">
+  <img src="docs/logo.png" alt="wego raincoat gopher mascot" width="160">
+</p>
 
-[![Go Build and Test](https://github.com/schachmat/wego/actions/workflows/go-build-test.yml/badge.svg)](https://github.com/schachmat/wego/actions/workflows/go-build-test.yml)
-[![Go Version](https://img.shields.io/badge/Go-1.27+-00ADD8?logo=go&logoColor=white)](https://go.dev/)
-[![License: ISC](https://img.shields.io/badge/License-ISC-blue.svg)](LICENSE)
-[![User Guide](https://img.shields.io/badge/docs-User%20Guide-0b6bcb)](https://schachmat.github.io/wego/)
+<h1 align="center">wego</h1>
+
+<p align="center">
+  <a href="https://github.com/schachmat/wego/actions/workflows/go-build-test.yml"><img src="https://github.com/schachmat/wego/actions/workflows/go-build-test.yml/badge.svg" alt="Go Build and Test"></a>
+  <a href="https://go.dev/"><img src="https://img.shields.io/badge/Go-1.27+-00ADD8?logo=go&logoColor=white" alt="Go Version"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-ISC-blue.svg" alt="License: ISC"></a>
+  <a href="https://schachmat.github.io/wego/"><img src="https://img.shields.io/badge/docs-User%20Guide-0b6bcb" alt="User Guide"></a>
+</p>
 
 **wego** is a fast, hackable weather client for the terminal written in Go. It separates weather providers (*backends*) from output renderers (*frontends*) behind two small interfaces, keeping the codebase easy to read, test offline, and extend.
 

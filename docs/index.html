@@ -5,6 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>wego — User Guide &amp; Support</title>
   <meta name="description" content="Official user guide, configuration builder, backend reference, and troubleshooting docs for wego, a terminal weather client written in Go.">
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="logo.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="wego — User Guide &amp; Support">
+  <meta property="og:description" content="Official user guide, configuration builder, backend reference, and troubleshooting docs for wego, a terminal weather client written in Go.">
+  <meta property="og:url" content="https://schachmat.github.io/wego/">
+  <meta property="og:image" content="https://schachmat.github.io/wego/logo.png">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="wego — User Guide &amp; Support">
+  <meta name="twitter:description" content="Fast, readable weather forecasts right in your terminal, written in Go.">
+  <meta name="twitter:image" content="https://schachmat.github.io/wego/logo.png">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -13,7 +26,7 @@
   <!-- Mobile top bar -->
   <header class="mobile-bar">
     <a class="brand" href="#top">
-      <span class="brand-mark" aria-hidden="true">w</span>
+      <img class="brand-mark" src="logo.png" alt="" width="34" height="34">
       <span>wego</span>
     </a>
     <div class="mobile-bar-actions">
@@ -29,7 +42,7 @@
     <aside class="sidebar" id="sidebar" aria-label="Documentation navigation">
       <div class="sidebar-header">
         <a class="brand" href="#top">
-          <span class="brand-mark" aria-hidden="true">w</span>
+          <img class="brand-mark" src="logo.png" alt="" width="38" height="38">
           <span>wego</span>
         </a>
         <button type="button" class="icon-btn sidebar-close" id="menu-close" aria-label="Close navigation menu">✕</button>
@@ -88,7 +101,10 @@
       <section class="hero" aria-label="Introduction">
         <div>
           <span class="hero-eyebrow">Terminal weather client · Go</span>
-          <h1>wego</h1>
+          <div class="hero-heading">
+            <img class="hero-logo" src="logo.png" alt="wego raincoat gopher mascot" width="64" height="64">
+            <h1>wego</h1>
+          </div>
           <p class="hero-lead">
             Fast, readable weather forecasts right in your terminal. Choose from 10 weather backends
             (including free keyless providers), 4 output frontends, disk caching, location aliases,
@@ -1373,7 +1389,10 @@ cache-ttl=0</code></pre>
       </section>
 
       <footer class="site-footer">
-        <span><strong>wego</strong> · ISC License</span>
+        <span class="footer-brand">
+          <img class="footer-logo" src="logo.png" alt="" width="22" height="22">
+          <span><strong>wego</strong> · ISC License</span>
+        </span>
         <span>
           <a href="https://github.com/schachmat/wego" target="_blank" rel="noopener noreferrer">GitHub</a> ·
           <a href="https://github.com/schachmat/wego/issues" target="_blank" rel="noopener noreferrer">Issues</a> ·
