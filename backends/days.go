@@ -1,6 +1,7 @@
 package backends
 
 import (
+	"strings"
 	"time"
 
 	"github.com/schachmat/wego/iface"
@@ -40,4 +41,34 @@ func groupSlotsByDay(slots []iface.Cond, numdays int, loc *time.Location) []ifac
 		days = append(days, *cur)
 	}
 	return days
+}
+
+// WeatherAPI and World Weather Online return local clock times without a date.
+type astroTimes struct {
+	Sunrise  string `json:"sunrise"`
+	Sunset   string `json:"sunset"`
+	Moonrise string `json:"moonrise"`
+	Moonset  string `json:"moonset"`
+}
+
+func (a astroTimes) onDate(date time.Time) iface.Astro {
+	return iface.Astro{
+		Sunrise:  parseAstroTime(date, a.Sunrise),
+		Sunset:   parseAstroTime(date, a.Sunset),
+		Moonrise: parseAstroTime(date, a.Moonrise),
+		Moonset:  parseAstroTime(date, a.Moonset),
+	}
+}
+
+func parseAstroTime(date time.Time, raw string) time.Time {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return time.Time{}
+	}
+	for _, layout := range []string{"03:04 PM", "3:04 PM"} {
+		if t, err := time.Parse(layout, s); err == nil {
+			return time.Date(date.Year(), date.Month(), date.Day(), t.Hour(), t.Minute(), 0, 0, date.Location())
+		}
+	}
+	return time.Time{}
 }
