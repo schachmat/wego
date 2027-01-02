@@ -42,7 +42,7 @@ func TestOpenMeteoWMOCodesAndDescriptions(t *testing.T) {
 		if cur.Code != tc.wantCode || cur.Desc != tc.wantDesc {
 			t.Errorf("current(code=%d): got (%v, %q), want (%v, %q)", tc.code, cur.Code, cur.Desc, tc.wantCode, tc.wantDesc)
 		}
-		days := c.parseDaily(openmeteoHourly{Time: []int64{now}, WeatherCode: []int{tc.code}}, 1, time.UTC)
+		days := c.parseDaily(openmeteoHourly{Time: []int64{now}, WeatherCode: []*int{intPtr(tc.code)}}, 1, time.UTC)
 		if len(days) != 1 || days[0].Slots[0].Code != tc.wantCode || days[0].Slots[0].Desc != tc.wantDesc {
 			t.Errorf("daily(code=%d): got %+v", tc.code, days)
 		}
@@ -143,7 +143,7 @@ func TestOpenMeteoShortDailySlicesAndOffsetFallback(t *testing.T) {
 			TimezoneAbbreviation: "CEST",
 			Timezone:             "Invalid/Zone",
 			Current:              openmeteoCurrent{Time: 1780315200, WeatherCode: intPtr(0)},
-			Hourly:               openmeteoHourly{Time: []int64{1780315200, 1780401600}, WeatherCode: []int{0, 1}},
+			Hourly:               openmeteoHourly{Time: []int64{1780315200, 1780401600}, WeatherCode: []*int{intPtr(0), intPtr(1)}},
 		}
 		_ = json.NewEncoder(w).Encode(resp)
 	}))
@@ -158,5 +158,47 @@ func TestOpenMeteoShortDailySlicesAndOffsetFallback(t *testing.T) {
 	}
 	if len(data.Forecast) != 2 {
 		t.Errorf("expected 2 days with empty Daily slices, got %d", len(data.Forecast))
+	}
+}
+
+func TestOpenMeteoNullHourlyWeatherCode(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{
+			"latitude": 48.8566,
+			"longitude": 2.3522,
+			"timezone": "UTC",
+			"current": {"time": 1780315200, "weather_code": null},
+			"hourly": {
+				"time": [1780315200, 1780318800, 1780322400],
+				"weather_code": [null, 0, 61]
+			}
+		}`))
+	}))
+	defer srv.Close()
+
+	data, err := (&openmeteoConfig{baseURL: srv.URL + "?"}).Fetch(context.Background(), "48.8566,2.3522", 1)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if data.Current.Code != iface.CodeUnknown || data.Current.Desc != "" {
+		t.Errorf("current(null): got (%v, %q), want (%v, %q)", data.Current.Code, data.Current.Desc, iface.CodeUnknown, "")
+	}
+	if len(data.Forecast) != 1 || len(data.Forecast[0].Slots) != 3 {
+		t.Fatalf("unexpected forecast shape: %+v", data.Forecast)
+	}
+
+	want := []struct {
+		code iface.WeatherCode
+		desc string
+	}{
+		{iface.CodeUnknown, ""},
+		{iface.CodeSunny, "Clear sky"},
+		{iface.CodeLightShowers, "Slight rain"},
+	}
+	for i, tc := range want {
+		slot := data.Forecast[0].Slots[i]
+		if slot.Code != tc.code || slot.Desc != tc.desc {
+			t.Errorf("slot %d: got (%v, %q), want (%v, %q)", i, slot.Code, slot.Desc, tc.code, tc.desc)
+		}
 	}
 }
