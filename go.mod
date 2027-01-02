@@ -4,10 +4,10 @@ go 1.27
 
 require (
 	github.com/mattn/go-colorable v0.1.16
-	github.com/mattn/go-runewidth v0.0.33
+	github.com/mattn/go-runewidth v0.0.34
 	github.com/muesli/mango v0.2.0
 	github.com/muesli/roff v0.1.0
-	golang.org/x/sys v0.29.0
+	golang.org/x/sys v0.51.0
 )
 
 require (
