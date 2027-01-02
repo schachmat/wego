@@ -204,16 +204,16 @@ a:hover {
 }
 
 .brand-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 7px;
-  background: var(--accent);
-  color: var(--accent-text);
-  font-size: 0.95rem;
-  font-weight: 700;
+  display: block;
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.mobile-bar .brand-mark {
+  width: 34px;
+  height: 34px;
 }
 
 /* Layout shell */
@@ -405,8 +405,23 @@ a:hover {
   font-weight: 600;
 }
 
-.hero h1 {
+.hero-heading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
   margin: 0 0 12px;
+}
+
+.hero-logo {
+  display: block;
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.hero h1 {
+  margin: 0;
   font-size: clamp(2rem, 3.2vw, 2.6rem);
   line-height: 1.12;
   letter-spacing: -0.03em;
@@ -1158,10 +1173,25 @@ td code {
   border-top: 1px solid var(--border);
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   font-size: 0.86rem;
   color: var(--text-muted);
+}
+
+.footer-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.footer-logo {
+  display: block;
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  flex-shrink: 0;
 }
 
 .site-footer a {
